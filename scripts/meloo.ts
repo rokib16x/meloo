@@ -15,6 +15,7 @@ import { snapshotAllContracts } from "../modules/coldstorage/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 import { applyBundle, planBundle } from "../src/bundles/apply";
 import { BUNDLES } from "../src/bundles";
+import { deliverPending, envTransport } from "../src/platform/mail/outbox";
 
 const USAGE = `meloo <command>
 
@@ -26,6 +27,8 @@ const USAGE = `meloo <command>
   modules install   --tenant <slug> <module...>
   modules disable   --tenant <slug> <module>
   modules uninstall --tenant <slug> <module>      (deletes the tenant's data in those modules)
+  outbox list    --tenant <slug>
+  outbox deliver --tenant <slug>        (send waiting mail; needs MELOO_SMTP_URL)
   bundle list
   bundle plan  --tenant <slug> <bundle>
   bundle apply --tenant <slug> --user <email> <bundle> [--demo]   (switch on a business type's apps, roles and optionally sample data)
@@ -74,6 +77,20 @@ async function main() {
     if (userFlags.role) await assignRole(tid, id, userFlags.role);
     console.log(`Created user ${userFlags.email}`);
     return;
+  }
+  if (group === "outbox") {
+    const tid = await tenantId();
+    if (cmd === "list") {
+      const rows = await withTenant(tid, async (tx) => (await tx.query("SELECT to_email, subject, status, attempts, body FROM outbox ORDER BY created_at DESC LIMIT 20")).rows);
+      for (const r of rows) console.log(`${r.status.padEnd(8)} ${r.to_email}  ${r.subject}\n${process.env.NODE_ENV === "production" ? "" : r.body + "\n"}`);
+      return;
+    }
+    if (cmd === "deliver") {
+      const r = await deliverPending(tid, await envTransport());
+      console.log(`sent ${r.sent}, failed ${r.failed}, waiting ${r.waiting}`);
+      return;
+    }
+    return console.log(USAGE);
   }
   if (group === "bundle") {
     if (cmd === "list") {
