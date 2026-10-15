@@ -71,9 +71,18 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Business-type bundles: pick restaurant, coffee shop, supershop, pharmacy, chain and franchise, interior company, cold chain trading, or trading and distribution; Meloo switches on the right apps (with their glue), gives the person setting up the roles to use them (only if they may manage roles), and can add sample data that runs through the same permission checks as any user; a new company is offered the choice on its first screen; also `npm run meloo -- bundle apply --tenant <slug> --user <email> <bundle> --demo` | `src/bundles/`, `src/app/apps/bundles/` | setup is recorded per company, so sample data is never added twice |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
-## Not built yet (planned in Phase 0/1)
-Self-service password reset by email and TOTP, per-IP rate limiting, field-level permissions, approvals,
-custom fields, jobs, files, i18n, field-level permissions, approvals. Still to build: landed cost and LC, asset depreciation, document-level analytic tags on orders, then the packs (coldchain, POS and food, retail and pharmacy, chain, interior). Record rules apply to read, write and delete; create-time checks come with the first real module.
+## Not built yet
+All the planned packs and the Phase 0 platform work are built. Known gaps, found in QA:
+
+- Offline-capable POS (no web manifest or service worker yet).
+- Printing and PDF for receipts, invoices and quotations.
+- CSV import and export of products, contacts and ledgers.
+- Promotions and loyalty, product variants, reorder points.
+- Multi-currency and a tax master (rates, withholding).
+- Public API and webhooks, client portal, bank reconciliation screen.
+- Email invitations for new users.
+- Bangla coverage of the pack pages and service error messages; field rules apply only to products and contacts.
+- Malware scanning of uploads; the background worker is not started by the dev server (`/api/jobs/run`).
 
 | Doc | What it covers |
 |---|---|

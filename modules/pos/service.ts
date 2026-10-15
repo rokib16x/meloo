@@ -291,7 +291,8 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     ).rows[0] as PosOrder;
     let seq = 1;
     for (const l of resolved) {
-      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, extra) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [ctx.tenantId, order.id, seq++, l.productId, l.description ?? null, l.qty, l.price, l.discountPct, l.tax, JSON.stringify(l.extra ?? {})]);
+      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, extra, line_subtotal, tax_amount)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10, x.sub, round(x.sub * $9::numeric / 100, 2) FROM (SELECT round($6::numeric * $7::numeric * (1 - $8::numeric / 100), 2) AS sub) x`, [ctx.tenantId, order.id, seq++, l.productId, l.description ?? null, l.qty, l.price, l.discountPct, l.tax, JSON.stringify(l.extra ?? {})]);
     }
     // The change comes out of cash, so the drawer records only what stayed in it.
     let remainingChange = change;
@@ -334,15 +335,27 @@ export async function refundOrder(ctx: Ctx, raw: z.input<typeof refundInput>): P
     await assertCanActAt(tx, ctx, catalogue, ORDER, "refund", orig.outlet_id);
     if (orig.kind !== "sale") throw new UserError("A refund can't be refunded again.");
     if (orig.outlet_id !== session.outlet_id) throw new UserError("Refund at the outlet where the sale was made.");
-    const picked: { src: Record<string, any>; qty: string; restock: boolean }[] = [];
+    const picked: { src: Record<string, any>; qty: string; restock: boolean; sub?: string; tax?: string }[] = [];
     for (const l of d.lines) {
-      const src = (await tx.query("SELECT id, product_id, description, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate, refunded_qty::text AS refunded_qty, extra FROM pos_line WHERE id = $1 AND order_id = $2", [l.lineId, orig.id])).rows[0];
+      const src = (await tx.query("SELECT id, product_id, description, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate, refunded_qty::text AS refunded_qty, line_subtotal::text AS line_subtotal, tax_amount::text AS tax_amount, extra FROM pos_line WHERE id = $1 AND order_id = $2", [l.lineId, orig.id])).rows[0];
       if (!src) throw new UserError("One of the items isn't on that sale.");
       const left = await sql(tx, "$1::numeric - $2::numeric", [src.qty, src.refunded_qty]);
       if (Number(await sql(tx, "$1::numeric - $2::numeric", [left, l.qty])) < 0) throw new UserError(`Only ${left.replace(/\.?0+$/, "")} left to refund for one of the items.`);
       picked.push({ src, qty: l.qty, restock: l.restock });
     }
-    const t = await totalsOf(tx, picked.map((p) => ({ qty: p.qty, price: p.src.unit_price!, disc: p.src.discount_pct!, tax: p.src.tax_rate! })));
+    // Each piece refunded is a pro-rata share of what the line was charged: the share up to now less the share already given back,
+    // so refunding a line in any number of pieces adds up to exactly what was taken.
+    const share = async (amount: string, qtyAfter: string, qtyBefore: string, qtyAll: string) =>
+      sql(tx, "round($1::numeric * $2::numeric / $4::numeric, 2) - round($1::numeric * $3::numeric / $4::numeric, 2)", [amount, qtyAfter, qtyBefore, qtyAll]);
+    for (const p of picked) {
+      const after = await sql(tx, "$1::numeric + $2::numeric", [p.src.refunded_qty, p.qty]);
+      p.sub = await share(p.src.line_subtotal, after, p.src.refunded_qty, p.src.qty);
+      p.tax = await share(p.src.tax_amount, after, p.src.refunded_qty, p.src.qty);
+    }
+    const t = { subtotal: "0", tax: "0", total: "0" };
+    t.subtotal = (await tx.query("SELECT COALESCE(sum(v::numeric), 0)::numeric(20, 2)::text AS s FROM unnest($1::text[]) v", [picked.map((p) => p.sub)])).rows[0].s;
+    t.tax = (await tx.query("SELECT COALESCE(sum(v::numeric), 0)::numeric(20, 2)::text AS s FROM unnest($1::text[]) v", [picked.map((p) => p.tax)])).rows[0].s;
+    t.total = await sql(tx, "$1::numeric + $2::numeric", [t.subtotal, t.tax]);
     if (Number(t.total) <= 0) throw new UserError("The refund total is zero.");
     const number = await nextNumber(tx, ctx.tenantId, "pos.order", "R");
     const order = (
@@ -356,8 +369,8 @@ export async function refundOrder(ctx: Ctx, raw: z.input<typeof refundInput>): P
     let seq = 1;
     for (const p of picked) {
       const ins = await tx.query(
-        `INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, refund_of_line, extra) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-        [ctx.tenantId, order.id, seq++, p.src.product_id, p.src.description, p.qty, p.src.unit_price, p.src.discount_pct, p.src.tax_rate, p.src.id, JSON.stringify(p.src.extra ?? {})],
+        `INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, refund_of_line, extra, line_subtotal, tax_amount) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [ctx.tenantId, order.id, seq++, p.src.product_id, p.src.description, p.qty, p.src.unit_price, p.src.discount_pct, p.src.tax_rate, p.src.id, JSON.stringify(p.src.extra ?? {}), p.sub, p.tax],
       );
       await tx.query("UPDATE pos_line SET refunded_qty = refunded_qty + $2 WHERE id = $1", [p.src.id, p.qty]);
       if (p.restock) restock.add(ins.rows[0].id as string);

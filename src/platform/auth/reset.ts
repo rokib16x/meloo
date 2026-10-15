@@ -22,6 +22,8 @@ export function appBaseUrl(): string {
  * account exists. If it does, a one-hour link is queued by email; older unused links stop working.
  */
 export async function requestPasswordReset(slug: string, email: string): Promise<void> {
+  // Resolve the link address first: a misconfigured server then fails the same way for every request, not only for real accounts.
+  const base = appBaseUrl();
   const t = await appPool().query("SELECT tenant_id_by_slug($1) AS id", [slug.trim().toLowerCase()]);
   const tenantId = t.rows[0]?.id as string | null;
   if (!tenantId) return;
@@ -31,7 +33,7 @@ export async function requestPasswordReset(slug: string, email: string): Promise
     await tx.query("UPDATE password_reset SET used_at = now() WHERE user_id = $1 AND used_at IS NULL", [u.id]);
     const secret = randomBytes(32).toString("base64url");
     await tx.query("INSERT INTO password_reset (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, u.id, sha256(secret), new Date(Date.now() + RESET_TTL_MS)]);
-    const link = `${appBaseUrl()}/login/reset?token=${tenantId}.${secret}`;
+    const link = `${base}/login/reset?token=${tenantId}.${secret}`;
     await queueMail(tx, tenantId, {
       to: u.email,
       subject: "Reset your Meloo password",

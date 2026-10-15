@@ -47,8 +47,6 @@ export const APP_NAV: Record<string, AppNav> = {
   "/fleet": { icon: "fleet", color: "#b45309", sections: [{ label: "Vans and profit", href: "/fleet" }, { label: "Trips", href: "/fleet/trips" }, { label: "Crew pay", href: "/fleet/crew" }] },
   "/assets": { icon: "assets", color: "#6b6b2a", sections: [{ label: "Fixed assets", href: "/assets" }] },
   "/coldchain": { icon: "coldchain", color: "#1b1740", sections: [{ label: "Reports", href: "/coldchain" }] },
-  "/notes": { icon: "notes", color: "#e0a100", sections: [{ label: "Notes", href: "/notes" }] },
-  "/notes/digest": { icon: "notes", color: "#e0a100", sections: [{ label: "Digest", href: "/notes/digest" }] },
   "/apps": { icon: "apps", color: "#5e5a75", sections: [{ label: "Apps", href: "/apps" }] },
   "/settings": {
     icon: "settings",

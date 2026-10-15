@@ -1,3 +1,4 @@
+import { notFound, redirect } from "next/navigation";
 import { getProject } from "@modules/interior/service";
 import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../../ui/form";
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
 export default async function NewQuote({ searchParams }: { searchParams: Promise<{ project?: string; kind?: string }> }) {
   const sp = await searchParams;
   const s = await requireSession();
-  const p = await orNotFound(getProject(s, sp.project ?? ""));
+  if (!sp.project) redirect("/interior");
+  const p = await orNotFound(getProject(s, sp.project).catch((e) => { if (/invalid input syntax/.test(String(e?.message))) notFound(); throw e; }));
   const kind = sp.kind === "variation" ? "variation" : "original";
   return (
     <main style={{ maxWidth: 980 }}>
