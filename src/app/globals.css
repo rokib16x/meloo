@@ -241,3 +241,32 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .till-charge { width: 100%; }
 .till-receipt { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--ok-100); color: var(--ok); }
 @media (max-width: 900px) { .till { grid-template-columns: 1fr; } .till-cart { position: static; } }
+
+/* ---------- Restaurant ---------- */
+.floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.floor-table { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 14px 16px; display: grid; gap: 6px; align-content: start; border-top: 4px solid var(--ok); }
+.floor-table.busy { border-top-color: var(--accent); }
+.floor-table header { display: flex; justify-content: space-between; align-items: baseline; }
+.floor-table p { margin: 0; }
+.floor-form, .floor-inline { gap: 8px; }
+.floor-inline { display: inline-grid; }
+.till-lines li.voided { opacity: .45; text-decoration: line-through; }
+.till-void { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
+.sheet-scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: grid; place-items: end center; animation: fade 180ms ease-out; }
+.sheet { width: min(520px, 100%); max-height: 86vh; overflow: auto; background: var(--glass); -webkit-backdrop-filter: blur(40px) saturate(180%); backdrop-filter: blur(40px) saturate(180%);
+  border-radius: 22px 22px 0 0; padding: 20px 22px 26px; box-shadow: var(--shadow-2); display: grid; gap: 14px; animation: sheet-up 420ms var(--ease-spring); }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.chip-btn { all: unset; cursor: pointer; font: 600 .875rem var(--font-sans); padding: 8px 14px; border-radius: var(--radius-pill); background: var(--fill); transition: transform 100ms var(--ease-out), background-color 120ms; }
+.chip-btn:active { transform: scale(0.95); }
+.chip-btn.on { background: var(--primary); color: var(--on-primary); }
+.chip-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); }
+.kds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.kds-col { display: grid; gap: 12px; align-content: start; }
+.kds-col h2 { margin: 0; }
+.kds-ticket { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 14px 16px; display: grid; gap: 10px; border-left: 5px solid var(--info); }
+.kds-ticket.late { border-left-color: var(--bad); }
+.kds-ticket header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.kds-ticket ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 1.05rem; font-weight: 600; }
+.kds-ticket li.voided { opacity: .5; text-decoration: line-through; }
+@media (max-width: 900px) { .kds { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-scrim { animation: fade 160ms ease-out; } }

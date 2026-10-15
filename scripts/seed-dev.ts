@@ -8,6 +8,7 @@ import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
 import { createRegister } from "../modules/pos/service";
+import { addModifier, attachGroup, createModifierGroup, createTable, saveRecipe, setStation } from "../modules/restaurant/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 import { createParty } from "../modules/contacts/service";
 import { createCategory, createProduct, listUnits } from "../modules/catalog/service";
@@ -32,7 +33,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -65,6 +66,7 @@ async function main() {
   await assignRole(tenantId, owner, "Billing Manager");
   await assignRole(tenantId, owner, "Cold Chain Manager");
   await assignRole(tenantId, owner, "POS Manager (stock)");
+  await assignRole(tenantId, owner, "Restaurant Manager (stock)");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -73,9 +75,20 @@ async function main() {
   await createRegister(actor, { outletId: root, name: "Counter 1", defaultTaxRate: "15" });
   const units = Object.fromEntries((await listUnits(actor)).units.map((u) => [u.name, u.id]));
   const frozen = await createCategory(actor, "Frozen");
-  await createProduct(actor, { sku: "FRY-25", name: "Crinkle Fries 2.5kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "1250", cost: "980", tracking: "lot_expiry" });
-  await createProduct(actor, { sku: "WNG-1", name: "Chicken Wings 1kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "480", cost: "390", tracking: "lot_expiry" });
+  const fries = await createProduct(actor, { sku: "FRY-25", name: "Crinkle Fries 2.5kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "1250", cost: "980", tracking: "lot_expiry" });
+  const wings = await createProduct(actor, { sku: "WNG-1", name: "Chicken Wings 1kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "480", cost: "390", tracking: "lot_expiry" });
   await createProduct(actor, { sku: "DEL-1", name: "Delivery charge", uomId: units.pcs!, kind: "service", salePrice: "100" });
+
+  // A small menu: a wings basket made from stock, a drink for the bar, sauce choices, four tables.
+  const basket = await createProduct(actor, { sku: "BSK-1", name: "Wings basket", uomId: units.pcs!, kind: "service", salePrice: "450" });
+  const cola = await createProduct(actor, { sku: "COL-1", name: "Cola", uomId: units.pcs!, kind: "service", salePrice: "80" });
+  await saveRecipe(actor, { productId: basket.id, lines: [{ productId: wings.id, qty: "0.25" }, { productId: fries.id, qty: "0.2" }] });
+  await setStation(actor, cola.id, "bar");
+  const sauce = await createModifierGroup(actor, { name: "Sauce", minSelect: 1, maxSelect: 1 });
+  await addModifier(actor, { groupId: sauce.id, name: "BBQ" });
+  await addModifier(actor, { groupId: sauce.id, name: "Hot", extraPrice: "10" });
+  await attachGroup(actor, basket.id, sauce.id);
+  for (const n of ["T1", "T2", "T3", "T4"]) await createTable(actor, { outletId: root, name: n, seats: 4 });
 
   const main = (await listLocations(actor)).find((l) => l.name === "Main stock")!;
   const prods = await import("../modules/catalog/service").then((m) => m.listProducts(actor, { pageSize: 50 }));

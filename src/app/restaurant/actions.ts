@@ -1,0 +1,109 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, moveTab, openTab, payTab, saveRecipe, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
+} from "@modules/restaurant/service";
+import { requireSession } from "@/platform/auth/next";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
+
+async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
+  try {
+    await work();
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    return failure(e);
+  }
+  revalidatePath("/restaurant", "layout");
+  revalidatePath("/pos", "layout");
+  revalidatePath("/inventory", "layout");
+  if (to) redirect(to);
+  return { ok: true, message: ok };
+}
+
+// ---- floor and setup (forms)
+export async function openTabAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  let id = "";
+  const r = await run(async () => { id = (await openTab(s, { outletId: str(f, "outletId"), tableId: str(f, "tableId"), guests: str(f, "guests") || "1" })).id; }, "Tab opened.");
+  if (r && !r.ok) return r;
+  redirect(`/restaurant/tabs/${id}`);
+}
+export async function addTableAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createTable(s, { outletId: str(f, "outletId"), name: str(f, "name"), seats: str(f, "seats") || "2" }), "Table added.");
+}
+export async function addGroupAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createModifierGroup(s, { name: str(f, "name"), minSelect: str(f, "minSelect") || "0", maxSelect: str(f, "maxSelect") || "1" }), "Group added.");
+}
+export async function addOptionAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const ing = str(f, "ingredientId");
+  return run(() => addModifier(s, { groupId: str(f, "groupId"), name: str(f, "name"), extraPrice: str(f, "extraPrice") || "0", ingredients: ing ? [{ productId: ing, qty: str(f, "ingredientQty") || "1" }] : [] }), "Option added.");
+}
+export async function attachGroupAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => attachGroup(s, str(f, "productId"), str(f, "groupId")), "Choices attached.");
+}
+export async function stationAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => setStation(s, str(f, "productId"), str(f, "station") as "bar"), "Station saved.");
+}
+export async function recipeAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const lines = [0, 1, 2, 3, 4, 5].map((i) => ({ productId: str(f, `ing${i}`), qty: str(f, `qty${i}`) })).filter((l) => l.productId && l.qty);
+  return run(() => saveRecipe(s, { productId: str(f, "productId"), yieldQty: str(f, "yieldQty") || "1", lines }), "Recipe saved.");
+}
+
+// ---- the tab screen (called from client code; each returns a message or ok)
+type Out = { ok: true } | { ok: false; message: string };
+async function call(work: () => Promise<unknown>): Promise<Out> {
+  try {
+    await work();
+  } catch (e) {
+    const r = failure(e);
+    return { ok: false, message: r?.message ?? "Something went wrong." };
+  }
+  revalidatePath("/restaurant", "layout");
+  revalidatePath("/inventory", "layout");
+  return { ok: true };
+}
+export async function addLineAction(input: { tabId: string; productId: string; modifierIds: string[]; note?: string }): Promise<Out> {
+  const s = await requireSession();
+  return call(() => addLine(s, input));
+}
+export async function qtyAction(lineId: string, qty: string): Promise<Out> {
+  const s = await requireSession();
+  return call(() => setLineQty(s, lineId, qty));
+}
+export async function voidLineAction(lineId: string): Promise<Out> {
+  const s = await requireSession();
+  return call(() => voidLine(s, lineId));
+}
+export async function sendAction(tabId: string): Promise<Out> {
+  const s = await requireSession();
+  return call(() => sendToKitchen(s, tabId));
+}
+export async function moveAction(tabId: string, tableId: string): Promise<Out> {
+  const s = await requireSession();
+  return call(() => moveTab(s, tabId, tableId));
+}
+export async function voidTabAction(tabId: string): Promise<Out> {
+  const s = await requireSession();
+  const r = await call(() => voidTab(s, tabId));
+  if (r.ok) redirect("/restaurant");
+  return r;
+}
+export async function payAction(input: { tabId: string; sessionId: string; method: "cash" | "card" | "mobile"; amount: string }): Promise<Out> {
+  const s = await requireSession();
+  return call(() => payTab(s, { tabId: input.tabId, sessionId: input.sessionId, payments: [{ method: input.method, amount: input.amount }] }));
+}
+export async function advanceAction(ticketId: string): Promise<Out> {
+  const s = await requireSession();
+  return call(() => advanceTicket(s, ticketId));
+}

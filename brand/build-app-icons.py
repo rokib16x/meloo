@@ -46,6 +46,7 @@ ICONS = {
     "apps": ("Apps", "#5e5a75", lambda k: '<rect x="72" y="72" width="50" height="50" rx="13"/><rect x="134" y="72" width="50" height="50" rx="13"/><rect x="72" y="134" width="50" height="50" rx="13"/><rect x="134" y="134" width="50" height="50" rx="13" fill="#fff"/>'),
     "settings": ("Settings", "#5e5a75", lambda k: c(128, 128, 22) + c(128, 128, 46) + f'<path stroke-width="22" d="{spokes(128, 128, 56, 60, 8, 22.5)}"/>'),
     "pos": ("Point of sale", "#2f9e44", lambda k: '<rect x="74" y="64" width="108" height="52" rx="12"/><path d="M92 116V140H164V116"/><rect x="72" y="140" width="112" height="52" rx="12"/><path d="M98 166H116M140 166H158"/>'),
+    "restaurant": ("Restaurant", "#e8590c", lambda k: c(128, 128, 44) + c(128, 128, 22) + '<path d="M70 70V110M82 70V110M94 70V110M70 110Q82 124 94 110M82 110V190M178 70Q166 90 166 118H178V190"/>'),
     "notes": ("Notes", "#e0a100", lambda k: '<path d="M82 64H148L178 94V192H82Z"/><path d="M148 64V94H178M104 132H156M104 158H146"/>'),
 }
 

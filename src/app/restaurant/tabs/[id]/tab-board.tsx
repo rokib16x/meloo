@@ -1,0 +1,153 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
+import { addLineAction, moveAction, payAction, qtyAction, sendAction, voidLineAction, voidTabAction } from "../../actions";
+
+export interface BoardItem {
+  id: string; name: string; price: string; station: string;
+  groups: { id: string; name: string; min: number; max: number; options: { id: string; name: string; extra: string }[] }[];
+}
+export interface BoardLine { id: string; name: string; qty: string; unit: string; total: string; options: string; note: string | null; status: "new" | "sent" | "void" }
+
+const num = (s: string) => String(Number(s));
+
+export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts, freeTables, canVoidSent, final }: {
+  tabId: string; open: boolean; items: BoardItem[]; lines: BoardLine[]; subtotal: string; taxRate: string;
+  shifts: { id: string; label: string }[]; freeTables: { id: string; name: string }[]; canVoidSent: boolean; final?: { tax: string; total: string };
+}) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [picking, setPicking] = useState<BoardItem | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [method, setMethod] = useState<"cash" | "card" | "mobile">("cash");
+  const [shift, setShift] = useState(shifts[0]?.id ?? "");
+  const [tendered, setTendered] = useState("");
+  const [pending, start] = useTransition();
+
+  const shown = useMemo(() => items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [items, q]);
+  // A visual aid only: the till recomputes the VAT and total in the database.
+  const sub = Math.round(Number(subtotal) * 100);
+  const tax = Math.round((sub * Number(taxRate)) / 100);
+  const total = final ? Number(final.total) : (sub + tax) / 100;
+  const taxShown = final ? final.tax : (tax / 100).toFixed(2);
+
+  const act = (work: () => Promise<{ ok: boolean; message?: string }>) => {
+    setError("");
+    start(async () => {
+      const r = await work();
+      if (!r.ok) setError(r.message ?? "Something went wrong.");
+      else router.refresh();
+    });
+  };
+
+  const tap = (item: BoardItem) => {
+    if (!open) return;
+    if (item.groups.length === 0) return act(() => addLineAction({ tabId, productId: item.id, modifierIds: [] }));
+    setPicking(item); setChosen(new Set()); setNote("");
+  };
+  const toggle = (g: BoardItem["groups"][number], id: string) => {
+    setChosen((c) => {
+      const n = new Set(c);
+      const inGroup = g.options.filter((o) => n.has(o.id)).map((o) => o.id);
+      if (n.has(id)) n.delete(id);
+      else {
+        if (g.max === 1) inGroup.forEach((x) => n.delete(x));
+        else if (inGroup.length >= g.max) return n;
+        n.add(id);
+      }
+      return n;
+    });
+  };
+  const confirmPick = () => {
+    if (!picking) return;
+    const item = picking;
+    start(async () => {
+      const r = await addLineAction({ tabId, productId: item.id, modifierIds: [...chosen], note: note || undefined });
+      if (!r.ok) { setError(r.message); return; }
+      setPicking(null); router.refresh();
+    });
+  };
+
+  return (
+    <div className="till">
+      <section className="till-products" aria-label="Menu">
+        <input className="till-search" type="search" placeholder="Search the menu" value={q} onChange={(e) => setQ(e.target.value)} disabled={!open} />
+        <div className="till-grid">
+          {shown.map((i) => (
+            <button key={i.id} type="button" className="till-item" disabled={!open} onClick={() => tap(i)}>
+              <span className="till-item-name">{i.name}{i.station === "bar" && <span className="badge" style={{ marginLeft: 6 }}>bar</span>}</span>
+              <span className="till-item-price num">{num(i.price)}{i.groups.length > 0 ? " · choices" : ""}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <aside className="till-cart" aria-label="Tab">
+        <ul className="till-lines">
+          {lines.map((l) => (
+            <li key={l.id} className={l.status === "void" ? "voided" : ""}>
+              <div className="till-line-name">{l.name}{l.status === "sent" && <span className="badge ok" style={{ marginLeft: 6 }}>sent</span>}{l.status === "void" && <span className="badge bad" style={{ marginLeft: 6 }}>void</span>}
+                <div className="muted">{[l.options, l.note].filter(Boolean).join(" · ")}</div></div>
+              <div className="till-qty">
+                {open && l.status === "new" ? (<><button type="button" aria-label="Less" onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) - 1)))}>−</button><span className="num">{num(l.qty)}</span><button type="button" aria-label="More" onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) + 1)))}>+</button></>) : <span className="num">×{num(l.qty)}</span>}
+              </div>
+              <div className="num till-line-total">{l.total}</div>
+              {open && l.status !== "void" && (l.status === "new" || canVoidSent) && <button type="button" className="btn ghost small till-void" onClick={() => act(() => voidLineAction(l.id))}>Void</button>}
+            </li>
+          ))}
+          {lines.length === 0 && <li className="muted">Tap an item to add it.</li>}
+        </ul>
+        <dl className="till-totals num">
+          <div><dt>Subtotal</dt><dd>{subtotal}</dd></div>
+          <div><dt>VAT{final ? "" : ` ${taxRate}%`}</dt><dd>{taxShown}</dd></div>
+          <div className="big"><dt>Total</dt><dd>{total.toFixed(2)}</dd></div>
+        </dl>
+        {error && <p role="alert" className="badge bad msg">{error}</p>}
+        {open && (
+          <>
+            <button className="btn ghost" type="button" disabled={pending || !lines.some((l) => l.status === "new")} onClick={() => act(() => sendAction(tabId))}>Send to kitchen</button>
+            {freeTables.length > 0 && (
+              <label className="till-tender">Move to table
+                <select defaultValue="" onChange={(e) => e.target.value && act(() => moveAction(tabId, e.target.value))}><option value="">—</option>{freeTables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+              </label>
+            )}
+            {shifts.length === 0 ? <p className="note">Open a shift in Point of sale to take payment.</p> : (
+              <>
+                <div className="till-methods" role="radiogroup" aria-label="Payment method">
+                  {(["cash", "card", "mobile"] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
+                </div>
+                {shifts.length > 1 && <select value={shift} onChange={(e) => setShift(e.target.value)}>{shifts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
+                {method === "cash" && <label className="till-tender">Cash received<input inputMode="decimal" placeholder={total.toFixed(2)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>}
+                <button className="btn lg till-charge" type="button" disabled={pending || lines.every((l) => l.status === "void") || lines.length === 0}
+                  onClick={() => act(() => payAction({ tabId, sessionId: shift, method, amount: method === "cash" && tendered ? tendered : total.toFixed(2) }))}>{pending ? "Working…" : `Pay ${total.toFixed(2)}`}</button>
+              </>
+            )}
+            <button className="btn ghost small" type="button" style={{ marginLeft: 0 }} onClick={() => confirm("Cancel this tab?") && act(() => voidTabAction(tabId))}>Cancel tab</button>
+          </>
+        )}
+      </aside>
+
+      {picking && (
+        <div className="sheet-scrim" role="presentation" onClick={() => setPicking(null)}>
+          <div className="sheet" role="dialog" aria-label={picking.name} onClick={(e) => e.stopPropagation()}>
+            <h2>{picking.name}</h2>
+            {picking.groups.map((g) => (
+              <fieldset key={g.id}>
+                <legend>{g.name} <span className="muted">{g.min > 0 ? "choose " + g.min : "optional"}{g.max > 1 ? `, up to ${g.max}` : ""}</span></legend>
+                <div className="chips">
+                  {g.options.map((o) => <button key={o.id} type="button" className={`chip-btn ${chosen.has(o.id) ? "on" : ""}`} aria-pressed={chosen.has(o.id)} onClick={() => toggle(g, o.id)}>{o.name}{Number(o.extra) > 0 ? ` +${num(o.extra)}` : ""}</button>)}
+                </div>
+              </fieldset>
+            ))}
+            <label className="till-tender">Note for the kitchen<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} /></label>
+            {error && <p role="alert" className="badge bad msg">{error}</p>}
+            <div className="actions"><button className="btn" type="button" disabled={pending} onClick={confirmPick}>Add to tab</button><button className="btn ghost" type="button" onClick={() => setPicking(null)}>Cancel</button></div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
