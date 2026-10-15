@@ -1,0 +1,91 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
+} from "@modules/accounting/service";
+import { requireSession } from "@/platform/auth/next";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
+
+async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
+  try {
+    await work();
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    return failure(e);
+  }
+  revalidatePath("/accounting", "layout");
+  if (to) redirect(to);
+  return { ok: true, message: ok };
+}
+
+export async function saveEntryAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let rows: { accountId: string; partyId?: string; debit: string; credit: string; description?: string; tags?: Record<string, string> }[] = [];
+  try {
+    rows = JSON.parse(str(f, "lines"));
+  } catch {
+    /* handled by validation */
+  }
+  let id = str(f, "id");
+  const r = await run(async () => {
+    const m = await saveDraftMove(s, {
+      id,
+      journalId: str(f, "journalId"),
+      outletId: str(f, "outletId"),
+      date: str(f, "date"),
+      ref: str(f, "ref"),
+      narration: str(f, "narration"),
+      lines: rows.map((l) => ({ accountId: l.accountId, partyId: l.partyId || null, debit: l.debit || "0", credit: l.credit || "0", description: l.description, tags: l.tags })),
+    });
+    id = m.id;
+  }, "Draft saved.");
+  if (r && !r.ok) return r;
+  if (!str(f, "id")) redirect(`/accounting/entries/${id}`);
+  return r;
+}
+export async function postEntryAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => postMove(s, str(f, "id")), "Entry posted.");
+}
+export async function deleteEntryAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => deleteDraftMove(s, str(f, "id")), "Deleted.", "/accounting/entries");
+}
+export async function reverseEntryAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => reverseMove(s, str(f, "id"), { date: str(f, "date") || undefined }), "Reversed.");
+}
+
+export async function addAccountAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createAccount(s, { code: str(f, "code"), name: str(f, "name"), type: str(f, "type") as "asset", subtype: (str(f, "subtype") || null) as "bank" | null }), "Account added.");
+}
+export async function toggleAccountAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => updateAccount(s, str(f, "id"), { isActive: f.get("active") === "yes" }), "Saved.");
+}
+export async function lockAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => setLockDate(s, str(f, "date")), "The books are closed up to that date.");
+}
+export async function addJournalAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createJournal(s, { code: str(f, "code"), name: str(f, "name"), kind: str(f, "kind") as "general" }), "Journal added.");
+}
+export async function addDimensionAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createDimension(s, { key: str(f, "key"), name: str(f, "name") }), "Tag category added.");
+}
+export async function addValueAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => addDimensionValue(s, { dimensionKey: str(f, "dimensionKey"), code: str(f, "code"), name: str(f, "name") }), "Tag added.");
+}
+export async function setSettingAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => setSetting(s, str(f, "key"), str(f, "accountId")), "Saved.");
+}

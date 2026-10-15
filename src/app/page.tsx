@@ -7,7 +7,7 @@ import { visibleMenus } from "@/platform/security/authorize";
 export const dynamic = "force-dynamic";
 
 // Pages that exist so far; other menu entries are shown but not linked until their modules ship screens.
-const BUILT = new Set(["/apps", "/settings", "/contacts", "/catalog/products", "/inventory", "/purchase", "/sales"]);
+const BUILT = new Set(["/apps", "/settings", "/contacts", "/catalog/products", "/inventory", "/purchase", "/sales", "/accounting"]);
 
 export default async function Home() {
   const session = await currentSession();

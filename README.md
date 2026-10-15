@@ -48,6 +48,7 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Purchasing + Inventory (glue, installs itself): goods receipts that put stock in at the order's price, partial receipts, all-or-nothing | `modules/purchase_stock/` | role: Goods Receiver |
 | Sales: quotes → orders (confirm), exact totals with discount and tax, discounts only with the `discount` permission, frozen once confirmed, service lines count as delivered | `modules/sales/`, `src/app/sales/` | salespeople see own, managers all; roles: Reader, Salesperson, Manager |
 | Sales + Inventory (glue, installs itself): deliveries that issue stock earliest-expiry-first (or FIFO), recording each batch's cost; partial deliveries, all-or-nothing | `modules/sales_stock/` | role: Deliverer |
+| Accounting core: chart of accounts (starter chart), journals, double-entry ledger (draft → posted, balanced, numbered, frozen after posting in the database), reversals, period lock, analytic tags on every line (business line, vehicle, cold room...), trial balance, profit and loss (per tag too), balance sheet, general ledger, customer/supplier balances | `modules/accounting/`, `src/app/accounting/` | outlet-scoped accountants; roles: Reader, Accountant, Chief Accountant (reverse, lock, configure) |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)

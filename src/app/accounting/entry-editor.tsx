@@ -1,0 +1,99 @@
+"use client";
+
+import { useState } from "react";
+
+export interface Opt {
+  id: string;
+  label: string;
+}
+export interface EditorLine {
+  accountId: string;
+  partyId: string;
+  debit: string;
+  credit: string;
+  description: string;
+  tags: Record<string, string>;
+}
+export interface DimensionOpt {
+  id: string;
+  name: string;
+  values: Opt[];
+}
+
+/** Journal entry lines. Shows running totals so the entry can be balanced before saving. */
+export function EntryEditor({ accounts, parties, dimensions, initial }: { accounts: Opt[]; parties: Opt[]; dimensions: DimensionOpt[]; initial: EditorLine[] }) {
+  const blank = (): EditorLine => ({ accountId: accounts[0]?.id ?? "", partyId: "", debit: "", credit: "", description: "", tags: {} });
+  const [rows, setRows] = useState<EditorLine[]>(initial.length ? initial : [blank(), blank()]);
+  const set = (i: number, patch: Partial<EditorLine>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  // Totals are only a visual aid (cents as integers); the database checks the real balance when posting.
+  const cents = (v: string) => Math.round(Number(v || 0) * 100);
+  const d = rows.reduce((n, r) => n + cents(r.debit), 0);
+  const c = rows.reduce((n, r) => n + cents(r.credit), 0);
+  const fmt = (n: number) => (n / 100).toFixed(2);
+
+  return (
+    <div>
+      <input type="hidden" name="lines" value={JSON.stringify(rows)} />
+      <div className="scroll">
+        <table className="data">
+          <thead>
+            <tr><th>Account</th><th>Customer / supplier</th><th>Debit</th><th>Credit</th><th>Note</th>{dimensions.map((x) => <th key={x.id}>{x.name}</th>)}<th /></tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td>
+                  <select value={r.accountId} onChange={(e) => set(i, { accountId: e.target.value })} aria-label="Account">
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>{a.label}</option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <select value={r.partyId} onChange={(e) => set(i, { partyId: e.target.value })} aria-label="Customer or supplier">
+                    <option value="">—</option>
+                    {parties.map((p) => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                </td>
+                <td><input value={r.debit} inputMode="decimal" onChange={(e) => set(i, { debit: e.target.value, credit: e.target.value ? "" : r.credit })} style={{ width: 100 }} aria-label="Debit" /></td>
+                <td><input value={r.credit} inputMode="decimal" onChange={(e) => set(i, { credit: e.target.value, debit: e.target.value ? "" : r.debit })} style={{ width: 100 }} aria-label="Credit" /></td>
+                <td><input value={r.description} onChange={(e) => set(i, { description: e.target.value })} aria-label="Note" /></td>
+                {dimensions.map((dim) => (
+                  <td key={dim.id}>
+                    <select
+                      value={r.tags[dim.id] ?? ""}
+                      aria-label={dim.name}
+                      onChange={(e) => {
+                        const tags = { ...r.tags };
+                        if (e.target.value) tags[dim.id] = e.target.value;
+                        else delete tags[dim.id];
+                        set(i, { tags });
+                      }}
+                    >
+                      <option value="">—</option>
+                      {dim.values.map((v) => (
+                        <option key={v.id} value={v.id}>{v.label}</option>
+                      ))}
+                    </select>
+                  </td>
+                ))}
+                <td><button type="button" className="btn ghost small" onClick={() => setRows((rs) => (rs.length > 2 ? rs.filter((_, j) => j !== i) : rs))} aria-label="Remove line">✕</button></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={2}><strong>Totals</strong></td>
+              <td className="num"><strong>{fmt(d)}</strong></td>
+              <td className="num"><strong>{fmt(c)}</strong></td>
+              <td colSpan={dimensions.length + 2}>{d === c ? <span className="badge ok">Balanced</span> : <span className="badge warn">Out by {fmt(Math.abs(d - c))}</span>}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p><button type="button" className="btn ghost small" style={{ marginLeft: 0 }} onClick={() => setRows((rs) => [...rs, blank()])}>+ Add line</button></p>
+    </div>
+  );
+}

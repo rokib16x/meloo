@@ -13,6 +13,7 @@ import { createCategory, createProduct, listUnits } from "../modules/catalog/ser
 import { listLocations, receiveStock } from "../modules/inventory/service";
 import { confirmPurchaseOrder, savePurchaseOrder } from "../modules/purchase/service";
 import { confirmSalesOrder, saveSalesOrder } from "../modules/sales/service";
+import * as acc from "../modules/accounting/service";
 
 const DEV_PASSWORD = "meloo-dev-password";
 const SLUG = "demo";
@@ -29,7 +30,7 @@ async function main() {
   let tenantId = await findTenantId(SLUG);
   if (tenantId) await withAdmin((tx) => tx.query("DELETE FROM tenant WHERE id = $1", [tenantId]));
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -58,6 +59,7 @@ async function main() {
   await assignRole(tenantId, owner, "Goods Receiver");
   await assignRole(tenantId, owner, "Sales Manager");
   await assignRole(tenantId, owner, "Deliverer");
+  await assignRole(tenantId, owner, "Chief Accountant");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -86,6 +88,24 @@ async function main() {
   const so = await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(14), lines: [{ productId: sku("FRY-25"), qty: "20", unitPrice: "1250", taxRate: "15" }, { productId: sku("DEL-1"), qty: "1", unitPrice: "100" }] });
   await confirmSalesOrder(actor, so.id);
   await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(7), lines: [{ productId: sku("WNG-1"), qty: "10", unitPrice: "480", discountPct: "5", taxRate: "15" }] });
+
+  // Books: three business lines and a few entries so the reports are not empty.
+  const ac = Object.fromEntries((await acc.listAccounts(actor)).map((a) => [a.code, a.id]));
+  const gen = (await acc.listJournals(actor)).find((j) => j.code === "GEN")!.id;
+  const dimId = (await acc.listDimensions(actor)).find((d) => d.key === "business_line")!.id;
+  const bl: Record<string, string> = {};
+  for (const [code, name] of [["TRD", "Trading"], ["CLD", "Cold storage"], ["TRN", "Transport"]] as const) bl[code] = (await acc.addDimensionValue(actor, { dimensionKey: "business_line", code, name })).id;
+  const tag = (code: string) => ({ [dimId]: bl[code]! });
+  const post = (date: string, lines: { a: string; d?: string; c?: string; t?: string }[]) =>
+    acc.saveDraftMove(actor, { journalId: gen, outletId: root, date, lines: lines.map((l) => ({ accountId: ac[l.a]!, debit: l.d ?? "0", credit: l.c ?? "0", tags: l.t ? tag(l.t) : undefined })) }).then((m) => acc.postMove(actor, m.id));
+  const y = new Date().getFullYear();
+  await post(`${y}-01-02`, [{ a: "1010", d: "5000000" }, { a: "3000", c: "5000000" }]);
+  await post(`${y}-02-10`, [{ a: "1010", d: "575000" }, { a: "4000", c: "500000", t: "TRD" }, { a: "2100", c: "75000" }]);
+  await post(`${y}-02-11`, [{ a: "5000", d: "390000", t: "TRD" }, { a: "1200", c: "390000" }]);
+  await post(`${y}-02-15`, [{ a: "1010", d: "180000" }, { a: "4100", c: "180000", t: "CLD" }]);
+  await post(`${y}-02-20`, [{ a: "5500", d: "60000", t: "CLD" }, { a: "1010", c: "60000" }]);
+  await post(`${y}-02-25`, [{ a: "1010", d: "90000" }, { a: "4200", c: "90000", t: "TRN" }]);
+  await post(`${y}-02-26`, [{ a: "5200", d: "30000", t: "TRN" }, { a: "5300", d: "20000", t: "TRN" }, { a: "1010", c: "50000" }]);
 
   console.log(`Demo company "${SLUG}" ready. Sign in as owner@demo.test, ${USERS.map((u) => u.email).join(", ")}.`);
   console.log("Password for all of them: see DEV_PASSWORD in scripts/seed-dev.ts");
