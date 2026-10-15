@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { catalogue } from "@modules/index";
+import { listDimensions } from "@modules/accounting/service";
+import { listProducts } from "@modules/catalog/service";
+import { listParties } from "@modules/contacts/service";
+import { requireSession } from "@/platform/auth/next";
+import { outletChoices } from "@/platform/org/outlets";
+import { userCan } from "../../ui/can";
+import { InvoiceForm } from "../invoice-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function NewInvoice({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const sp = await searchParams;
+  const kind = sp.kind === "in_bill" ? "in_bill" : "out_invoice";
+  const s = await requireSession();
+  if (!(await userCan(s, "billing.invoice", "create"))) notFound();
+  const [{ rows: parties }, { rows: products }, outlets, dimensions] = await Promise.all([
+    listParties(s, { role: kind === "in_bill" ? "supplier" : "customer", pageSize: 300 }),
+    listProducts(s, { pageSize: 500 }),
+    outletChoices(s, catalogue, "billing.invoice", "create"),
+    listDimensions(s).catch(() => []),
+  ]);
+  return (
+    <main style={{ maxWidth: 900 }}>
+      <p><Link href={`/billing?type=${kind === "in_bill" ? "supplier" : "customer"}`}>← Back</Link></p>
+      <h1>{kind === "in_bill" ? "New supplier bill" : "New customer invoice"}</h1>
+      <div className="card"><InvoiceForm kind={kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} /></div>
+    </main>
+  );
+}

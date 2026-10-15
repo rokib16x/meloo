@@ -1,0 +1,47 @@
+import type { Product } from "@modules/catalog/service";
+import type { Party } from "@modules/contacts/service";
+import type { Dimension } from "@modules/accounting/service";
+import type { InvoiceView } from "@modules/billing/service";
+import { Form } from "../ui/form";
+import { LinesEditor } from "../ui/lines-editor";
+import { saveInvoiceAction } from "./actions";
+
+export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensions }: {
+  invoice?: InvoiceView;
+  kind: string;
+  parties: Party[];
+  products: Product[];
+  outlets: { id: string; name: string }[];
+  dimensions: Dimension[];
+}) {
+  const out = kind === "out_invoice" || kind === "out_refund";
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <Form action={saveInvoiceAction} submit={invoice ? "Save draft" : "Create draft"}>
+      <input type="hidden" name="id" value={invoice?.id ?? ""} />
+      <input type="hidden" name="kind" value={kind} />
+      <label>{out ? "Customer" : "Supplier"}<select name="partyId" defaultValue={invoice?.party_id} required>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>Outlet<select name="outletId" defaultValue={invoice?.outlet_id}>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+      <label>Date<input name="invoiceDate" type="date" defaultValue={invoice?.invoice_date ?? today} required /></label>
+      <label>Payment terms (days until due)<input name="termsDays" type="number" min={0} max={365} defaultValue={invoice ? 0 : 0} /></label>
+      {!out && <label>Supplier&apos;s invoice number<input name="ref" defaultValue={invoice?.ref ?? ""} /></label>}
+      {dimensions.map((d) => (
+        <label key={d.id}>
+          {d.name} (tag for the whole document)
+          <select name="tag" defaultValue={invoice?.tags[d.id] ? `${d.id}:${invoice.tags[d.id]}` : ""}>
+            <option value="">—</option>
+            {d.values.filter((v) => v.is_active).map((v) => <option key={v.id} value={`${d.id}:${v.id}`}>{v.name}</option>)}
+          </select>
+        </label>
+      ))}
+      <LinesEditor
+        products={products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, price: out ? p.sale_price : p.cost }))}
+        initial={(invoice?.lines ?? []).filter((l) => l.product_id).map((l) => ({ productId: l.product_id!, qty: String(Number(l.qty)), price: l.unit_price, discount: String(Number(l.discount_pct)), taxRate: String(Number(l.tax_rate)) }))}
+        priceLabel="Price each"
+        withDiscount={out}
+        defaultTax="15"
+      />
+      <label>Note<textarea name="note" defaultValue={invoice?.note ?? ""} rows={2} /></label>
+    </Form>
+  );
+}

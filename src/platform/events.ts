@@ -1,0 +1,32 @@
+import type { Tx } from "./db/pool";
+import type { Ctx } from "./security/authorize";
+
+/**
+ * In-process events that run inside the caller's transaction, so a document and everything it triggers
+ * (stock movement -> ledger entry, invoice -> order status) commit together or not at all.
+ * A handler belongs to a module and only runs for companies that have that module installed and active.
+ */
+export type EventHandler = (tx: Tx, ctx: Ctx, payload: never) => Promise<void>;
+
+interface Registration {
+  module: string;
+  handler: (tx: Tx, ctx: Ctx, payload: any) => Promise<void>; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+const holder = globalThis as unknown as { __melooEvents?: Map<string, Registration[]> };
+const registry = (): Map<string, Registration[]> => (holder.__melooEvents ??= new Map());
+
+export function onEvent<P>(name: string, module: string, handler: (tx: Tx, ctx: Ctx, payload: P) => Promise<void>): void {
+  const list = registry().get(name) ?? [];
+  // Registering twice (module graph evaluated twice in dev) must not double-run handlers.
+  if (!list.some((r) => r.module === module && r.handler.toString() === handler.toString())) list.push({ module, handler });
+  registry().set(name, list);
+}
+
+export async function emit<P>(tx: Tx, ctx: Ctx, name: string, payload: P): Promise<void> {
+  const list = registry().get(name) ?? [];
+  if (!list.length) return;
+  const active = await tx.query("SELECT module FROM module_state WHERE state = 'installed'");
+  const on = new Set(active.rows.map((r) => r.module as string));
+  for (const r of list) if (on.has(r.module)) await r.handler(tx, ctx, payload);
+}

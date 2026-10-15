@@ -1,0 +1,118 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { invoiceSalesOrder } from "@modules/sales_billing/service";
+import { billPurchaseOrder } from "@modules/purchase_billing/service";
+import { requireSession } from "@/platform/auth/next";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
+
+function lines(f: FormData) {
+  try {
+    const rows = JSON.parse(str(f, "lines")) as { productId: string; qty: string; price: string; taxRate: string; discount?: string }[];
+    return rows.map((r) => ({ productId: r.productId, qty: r.qty, unitPrice: r.price, taxRate: r.taxRate, discountPct: r.discount ?? "0" }));
+  } catch {
+    return [];
+  }
+}
+
+async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
+  try {
+    await work();
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    return failure(e);
+  }
+  revalidatePath("/billing", "layout");
+  revalidatePath("/sales", "layout");
+  revalidatePath("/purchase", "layout");
+  if (to) redirect(to);
+  return { ok: true, message: ok };
+}
+
+export async function saveInvoiceAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let id = str(f, "id");
+  const r = await run(async () => {
+    const inv = await saveInvoice(s, {
+      id,
+      kind: str(f, "kind") as InvoiceKind,
+      outletId: str(f, "outletId"),
+      partyId: str(f, "partyId"),
+      invoiceDate: str(f, "invoiceDate"),
+      termsDays: Number(str(f, "termsDays") || 0),
+      ref: str(f, "ref"),
+      note: str(f, "note"),
+      originalInvoiceId: str(f, "originalInvoiceId"),
+      tags: Object.fromEntries(f.getAll("tag").map(String).filter(Boolean).map((v) => v.split(":") as [string, string])),
+      lines: lines(f),
+    });
+    id = inv.id;
+  }, "Draft saved.");
+  if (r && !r.ok) return r;
+  if (!str(f, "id")) redirect(`/billing/${id}`);
+  return r;
+}
+export async function postInvoiceAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => postInvoice(s, str(f, "id")), "Posted.");
+}
+export async function cancelInvoiceAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => cancelInvoice(s, str(f, "id")), "Cancelled and reversed in the books.");
+}
+export async function deleteInvoiceAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => deleteDraftInvoice(s, str(f, "id")), "Deleted.", "/billing");
+}
+export async function invoiceOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let to = "";
+  const r = await run(async () => {
+    to = `/billing/${(await invoiceSalesOrder(s, str(f, "orderId"))).id}`;
+  }, "Invoice drafted.");
+  if (r && !r.ok) return r;
+  redirect(to);
+}
+export async function billOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let to = "";
+  const r = await run(async () => {
+    to = `/billing/${(await billPurchaseOrder(s, str(f, "orderId"), { supplierRef: str(f, "supplierRef") || undefined })).id}`;
+  }, "Bill drafted.");
+  if (r && !r.ok) return r;
+  redirect(to);
+}
+
+export async function registerPaymentAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const invoiceId = str(f, "invoiceId");
+  return run(
+    () =>
+      registerPayment(s, {
+        kind: str(f, "kind") === "out" ? "out" : "in",
+        partyId: str(f, "partyId"),
+        amount: str(f, "amount"),
+        date: str(f, "date"),
+        journalId: str(f, "journalId"),
+        outletId: str(f, "outletId"),
+        ref: str(f, "ref"),
+        allocations: invoiceId ? [{ invoiceId, amount: str(f, "amount") }] : [],
+        autoApply: !invoiceId && f.get("autoApply") === "yes",
+      }),
+    "Payment recorded.",
+    str(f, "after") || undefined,
+  );
+}
+export async function unapplyAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => unallocate(s, str(f, "id")), "Un-applied.");
+}
+export async function cancelPaymentAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => cancelPayment(s, str(f, "id")), "Payment cancelled.");
+}

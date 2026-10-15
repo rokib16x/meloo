@@ -11,6 +11,7 @@ import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
+import { invoiceOrderAction } from "../../billing/actions";
 import { cancelOrderAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
 import { OrderForm } from "../order-form";
 
@@ -23,6 +24,8 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_stock' AND state = 'installed'")).rowCount)) === 1;
   const [canConfirm, canCancel, canDiscount] = await Promise.all([userCan(s, "sales.order", "confirm"), userCan(s, "sales.order", "cancel"), userCan(s, "sales.order", "discount")]);
   const isDraft = order.status === "draft";
+  const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_billing' AND state = 'installed'")).rowCount)) === 1;
+  const canInvoice = billing && (await userCan(s, "billing.invoice", "create")) && (order.status === "confirmed" || order.status === "delivered" || order.status === "done");
   const deliveries = glue ? await listDeliveries(s, id).catch(() => []) : [];
   const places = glue ? (await listLocations(s).catch(() => [])).filter((l) => l.kind === "internal" && l.is_active && !l.owner_party_id) : [];
   const [{ rows: customers }, { rows: products }, outlets] = isDraft
@@ -65,6 +68,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
         {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {isDraft && <Form action={deleteOrderAction} submit="Delete quote" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {canInvoice && <Form action={invoiceOrderAction} submit="Create invoice for what was delivered" className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
       </div>
 
       {glue && open && remaining.length > 0 && places.length > 0 && (

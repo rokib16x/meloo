@@ -621,3 +621,81 @@ export async function partyBalances(ctx: Ctx, kind: "receivable" | "payable", as
     return r.rows;
   });
 }
+
+// ---------------------------------------------------------------- trusted posting for other modules
+
+export interface SystemEntry {
+  journalCode: string;
+  outletId: string;
+  date: string;
+  ref?: string;
+  narration?: string;
+  sourceType?: string;
+  sourceId?: string;
+  lines: { accountId: string; partyId?: string | null; debit?: string; credit?: string; description?: string; dueDate?: string | null; tags?: Record<string, string> }[];
+}
+
+/**
+ * Book an entry on behalf of another module (an invoice, a payment, a stock movement), as that module's own
+ * trusted code: the person who clicked "post invoice" need not hold accounting permissions. The database still
+ * enforces balance, numbering, the period lock and immutability. Never expose this to request input directly.
+ */
+export async function postSystemEntryTx(tx: Tx, ctx: Ctx, e: SystemEntry): Promise<{ id: string; number: string }> {
+  const j = await tx.query("SELECT id FROM journal WHERE code = $1", [e.journalCode]);
+  if (!j.rowCount) throw new UserError(`The ${e.journalCode} journal is missing. Ask an accounting manager to set it up.`);
+  const m = await tx.query(
+    `INSERT INTO move (tenant_id, outlet_id, journal_id, move_date, ref, narration, source_type, source_id, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [ctx.tenantId, e.outletId, j.rows[0].id, e.date, e.ref ?? null, e.narration ?? null, e.sourceType ?? null, e.sourceId ?? null, ctx.userId],
+  );
+  const id = m.rows[0].id as string;
+  let seq = 0;
+  for (const l of e.lines) {
+    const debit = l.debit ?? "0";
+    const credit = l.credit ?? "0";
+    if (Number(debit) === 0 && Number(credit) === 0) continue; // zero lines carry no information
+    const r = await tx.query(
+      `INSERT INTO move_line (tenant_id, move_id, seq, outlet_id, account_id, party_id, description, debit, credit, due_date)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [ctx.tenantId, id, ++seq, e.outletId, l.accountId, l.partyId ?? null, l.description ?? null, debit, credit, l.dueDate ?? null],
+    );
+    for (const [dimension, value] of Object.entries(l.tags ?? {})) {
+      await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) VALUES ($1,$2,$3,$4)", [ctx.tenantId, r.rows[0].id, dimension, value]);
+    }
+  }
+  const year = e.date.slice(0, 4);
+  const number = await nextNumber(tx, ctx.tenantId, `accounting.move.${e.journalCode}.${year}`, `${e.journalCode}/${year}`);
+  await tx.query("UPDATE move SET status = 'posted', number = $2, posted_by = $3, posted_at = now() WHERE id = $1", [id, number, ctx.userId]);
+  return { id, number };
+}
+
+/** Reverse a posted entry as trusted code (cancelling an invoice or payment). */
+export async function reverseSystemEntryTx(tx: Tx, ctx: Ctx, moveId: string, date: string): Promise<{ id: string; number: string }> {
+  const m = (await tx.query("SELECT outlet_id, journal_id, number, narration, source_type, source_id, status, reverses_move_id FROM move WHERE id = $1", [moveId])).rows[0];
+  if (!m || m.status !== "posted") throw new UserError("Only posted entries can be reversed.");
+  if (m.reverses_move_id) throw new UserError("A reversal can't be reversed.");
+  const lines = await tx.query("SELECT id, outlet_id, account_id, party_id, description, debit::text AS debit, credit::text AS credit, due_date::text AS due_date FROM move_line WHERE move_id = $1 ORDER BY seq", [moveId]);
+  const rev = await tx.query(
+    `INSERT INTO move (tenant_id, outlet_id, journal_id, move_date, ref, narration, source_type, source_id, reverses_move_id, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+    [ctx.tenantId, m.outlet_id, m.journal_id, date, `Reversal of ${m.number}`, m.narration, m.source_type, m.source_id, moveId, ctx.userId],
+  );
+  let seq = 0;
+  for (const l of lines.rows) {
+    const nl = await tx.query(
+      "INSERT INTO move_line (tenant_id, move_id, seq, outlet_id, account_id, party_id, description, debit, credit, due_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+      [ctx.tenantId, rev.rows[0].id, ++seq, l.outlet_id, l.account_id, l.party_id, l.description, l.credit, l.debit, l.due_date],
+    );
+    await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) SELECT tenant_id, $2, dimension_id, value_id FROM move_line_tag WHERE line_id = $1", [l.id, nl.rows[0].id]);
+  }
+  const code = (await tx.query("SELECT code FROM journal WHERE id = $1", [m.journal_id])).rows[0].code as string;
+  const number = await nextNumber(tx, ctx.tenantId, `accounting.move.${code}.${date.slice(0, 4)}`, `${code}/${date.slice(0, 4)}`);
+  await tx.query("UPDATE move SET status = 'posted', number = $2, posted_by = $3, posted_at = now() WHERE id = $1", [rev.rows[0].id, number, ctx.userId]);
+  return { id: rev.rows[0].id as string, number };
+}
+
+/** Account ids for the system purposes (receivable, vat_output...). Trusted-code read, no permission check. */
+export async function settingsTx(tx: Tx): Promise<Record<string, string>> {
+  const r = await tx.query("SELECT key, account_id FROM account_setting");
+  return Object.fromEntries(r.rows.map((x) => [x.key, x.account_id as string]));
+}

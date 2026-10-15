@@ -11,6 +11,7 @@ import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
+import { billOrderAction } from "../../billing/actions";
 import { cancelOrderAction, confirmOrderAction, createReceiptAction, deleteOrderAction, deleteReceiptAction, validateReceiptAction } from "../actions";
 import { OrderForm } from "../order-form";
 
@@ -23,6 +24,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'purchase_stock' AND state = 'installed'")).rowCount)) === 1;
   const [canConfirm, canCancel] = await Promise.all([userCan(s, "purchase.order", "confirm"), userCan(s, "purchase.order", "cancel")]);
   const isDraft = order.status === "draft";
+  const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'purchase_billing' AND state = 'installed'")).rowCount)) === 1;
+  const canBill = billing && (await userCan(s, "billing.invoice", "create")) && (order.status === "confirmed" || order.status === "received" || order.status === "done");
 
   const receipts = glue ? await listReceipts(s, id).catch(() => []) : [];
   const places = glue ? (await listLocations(s).catch(() => [])).filter((l) => l.kind === "internal" && l.is_active) : [];
@@ -64,6 +67,12 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {isDraft && <Form action={deleteOrderAction} submit="Delete draft" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {canBill && (
+          <Form action={billOrderAction} submit="Create bill for what was received" className="">
+            <input type="hidden" name="orderId" value={order.id} />
+            <label>Supplier&apos;s invoice no. <input name="supplierRef" /></label>
+          </Form>
+        )}
       </div>
 
       {glue && open && remaining.length > 0 && places.length > 0 && (

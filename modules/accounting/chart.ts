@@ -61,4 +61,5 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   cash: "1000",
   customer_advance: "2200",
   retained_earnings: "3100",
+  purchase_expense: "5900",
 };

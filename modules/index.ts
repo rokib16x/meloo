@@ -11,6 +11,14 @@ import purchase_stock from "./purchase_stock/manifest";
 import sales from "./sales/manifest";
 import sales_stock from "./sales_stock/manifest";
 import accounting from "./accounting/manifest";
+import billing from "./billing/manifest";
+import sales_billing from "./sales_billing/manifest";
+import purchase_billing from "./purchase_billing/manifest";
+import stock_account from "./stock_account/manifest";
+// Event handlers register themselves when imported.
+import "./sales_billing/hooks";
+import "./purchase_billing/hooks";
+import "./stock_account/hooks";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account]);

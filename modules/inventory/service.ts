@@ -3,6 +3,7 @@ import type { Tx } from "@/platform/db/pool";
 import { withTenant } from "@/platform/db/tx";
 import { getRow, insertRow, listRows, updateRow } from "@/platform/data/crud";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
+import { emit } from "@/platform/events";
 import { assertCan, assertCanActAt, assertCanCreateAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import type { Product } from "../catalog/service";
@@ -138,7 +139,7 @@ async function recordMove(
   // The person must be allowed to create movements at the outlet that loses stock and at the one that gains it.
   await assertCanCreateAt(tx, ctx, catalogue, MOVE, m.from.outlet_id);
   if (m.to.outlet_id !== m.from.outlet_id) await assertCanCreateAt(tx, ctx, catalogue, MOVE, m.to.outlet_id);
-  return insertRow<Move>(
+  const move = await insertRow<Move>(
     tx,
     ctx,
     catalogue,
@@ -159,6 +160,9 @@ async function recordMove(
     },
     { audit: false },
   );
+  // Modules that care about stock changes (stock valuation in the ledger, ...) react inside this same transaction.
+  await emit(tx, ctx, "stock.move", { move, from: m.from, to: m.to });
+  return move;
 }
 
 async function product(tx: Tx, ctx: Ctx, id: string): Promise<Product> {
