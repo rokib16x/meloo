@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
 import { adminResetTwoFactor } from "@/platform/auth/twofactor";
+import { retryJob } from "@/platform/jobs";
 import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
@@ -129,4 +130,11 @@ export async function resetTwoFactorAction(_p: Result, form: FormData): Promise<
     return failure(err);
   }
   return { ok: true, message: "Two-factor removed. They were signed out and can set it up again." };
+}
+
+export async function retryJobAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireGroup("base.security_admin");
+  const ok = await retryJob(s.tenantId, str(form, "id")).catch(() => false);
+  revalidatePath("/settings/jobs");
+  return ok ? { ok: true, message: "Queued to run again." } : { ok: false, message: "That job can't be retried." };
 }

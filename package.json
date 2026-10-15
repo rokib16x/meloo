@@ -18,7 +18,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "meloo": "tsx --env-file-if-exists=.env scripts/meloo.ts",
     "seed:dev": "tsx --env-file-if-exists=.env scripts/seed-dev.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "jobs": "tsx --env-file-if-exists=.env scripts/jobs.ts"
   },
   "dependencies": {
     "next": "^16.4.1",
