@@ -9,11 +9,13 @@ import {
   planUninstall,
   uninstallModule,
 } from "../src/platform/modules/installer";
-import { findTenantId, provisionTenant } from "../src/platform/tenants";
+import { setPassword } from "../src/platform/auth/session";
+import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 
 const USAGE = `meloo <command>
 
   tenant create <name> <slug>
+  user create --tenant <slug> --email <e> --name <n> [--role <role>]   (password from MELOO_NEW_PASSWORD)
   modules list      --tenant <slug>
   modules plan      --tenant <slug> install <module...>
   modules plan      --tenant <slug> uninstall <module>
@@ -30,7 +32,8 @@ const flag = (name: string): string | undefined => {
   return v;
 };
 
-const tenantSlug = flag("tenant"); // take the flag out before positional parsing
+const tenantSlug = flag("tenant");
+const userFlags = { email: flag("email"), name: flag("name"), role: flag("role") }; // take the flag out before positional parsing
 
 async function tenantId(): Promise<string> {
   const slug = tenantSlug;
@@ -46,6 +49,17 @@ async function main() {
     const [name, slug] = rest;
     if (!name || !slug) throw new Error("usage: tenant create <name> <slug>");
     console.log(`Created tenant ${slug}: ${await provisionTenant(catalogue, { name, slug })}`);
+    return;
+  }
+  if (group === "user" && cmd === "create") {
+    const password = process.env.MELOO_NEW_PASSWORD;
+    if (!userFlags.email || !userFlags.name) throw new Error("--email and --name are required");
+    if (!password) throw new Error("Set MELOO_NEW_PASSWORD (kept out of shell history and the process list)");
+    const tid = await tenantId();
+    const id = await createUser(tid, { email: userFlags.email, name: userFlags.name });
+    await setPassword(tid, id, password);
+    if (userFlags.role) await assignRole(tid, id, userFlags.role);
+    console.log(`Created user ${userFlags.email}`);
     return;
   }
   if (group !== "modules") return console.log(USAGE);

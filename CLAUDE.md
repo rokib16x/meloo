@@ -5,7 +5,7 @@ Modular business platform (see README and `docs/`). TypeScript, Next.js, direct 
 ## Commands
 - `npm run db:up` / `db:down` / `db:reset`: Postgres in Docker on port 55432.
 - `npm run db:migrate`: apply all module migrations (idempotent, checksummed).
-- `npm run meloo -- <cmd>`: tenant and module CLI.
+- `npm run meloo -- <cmd>`: tenant, user and module CLI. `npm run seed:dev` makes a demo company with logins (see `scripts/seed-dev.ts`).
 - `npm test`: vitest; DB tests need `db:up`. They TRUNCATE the `tenant` table, so never point them at real data.
 - `npm run typecheck`, `npm run build`.
 
@@ -17,3 +17,5 @@ Modular business platform (see README and `docs/`). TypeScript, Next.js, direct 
 - Access checks go through `src/platform/security/authorize.ts` (`can`, `selectScoped`, `assertRowAccess`), never raw SQL on business tables from request code.
 - Money is `numeric`, never float. Ledger and stock are append-only (see `docs/02-architecture.md`).
 - Brand tokens live in `brand/tokens.css`; use the variables, not raw colours.
+- Anything a signed-in person triggers must pass their user id as the actor (`installModules(..., session.userId)`) so the permission check and audit trail happen inside the transaction.
+- Sessions: only `src/platform/auth/session.ts` touches the `session` table. Never log or store raw session tokens or passwords.

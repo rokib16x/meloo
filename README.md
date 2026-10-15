@@ -5,8 +5,8 @@ Restaurants, coffee shops, supershops, pharmacies, interior firms, restaurant ch
 cold-chain trading/logistics companies (like Bonton Foods) all run on the same engines;
 a pack is the set of modules, screens, roles and seed data for one kind of business.
 
-Status: **Phase 0 (foundation) in progress.** The module system, tenancy and permission core work and are tested;
-there is no sign-in, no business app and no install button in the browser yet.
+Status: **Phase 0 (foundation) in progress.** The module system, tenancy, permissions and sign-in work and are tested.
+You can sign in and install, disable or uninstall apps from the browser. There are no business apps yet.
 
 ## Quick start
 Needs Node 22+ and Docker.
@@ -16,13 +16,13 @@ npm install
 cp .env.example .env
 npm run db:up          # Postgres 17 in Docker (port 55432)
 npm run db:migrate     # apply every module's SQL migrations
-npm run meloo -- tenant create "Demo Co" demo
-npm run meloo -- modules install --tenant demo notes_tags
-npm run dev            # http://localhost:3000/apps
+npm run seed:dev       # demo company + sample users (dev logins are listed in scripts/seed-dev.ts)
+MELOO_COOKIE_SECURE=false npm run dev   # http://localhost:3000, sign in with company "demo"
 npm test               # unit + database tests (needs db:up)
 ```
 
-CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo …` (run with no arguments for help).
+CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo …`, `tenant create`, `user create`
+(run with no arguments for help). `MELOO_COOKIE_SECURE=false` is only for plain-http local testing; cookies are `Secure` in production.
 
 ## What exists
 | Area | Where | Notes |
@@ -33,12 +33,13 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | SQL migrations per module, checksummed | `src/platform/db/migrate.ts` | edited-after-applied migrations are refused |
 | Tenant isolation | Postgres row-level security + `withTenant()` | app role is not superuser, cannot bypass RLS |
 | Permissions: groups, roles, ACL, record rules, menus | `src/platform/security/` | custom actions supported; deny by default |
+| Sign-in: scrypt passwords, server-side sessions, lockout after 5 failures | `src/platform/auth/` | tokens stored as hashes; all failures look identical; changing a password ends sessions |
+| Apps screen: install / disable / enable / uninstall with preview | `src/app/apps/` | needs `base.apps_admin`, checked again inside the database transaction; uninstall shows the data it will delete and needs a confirmation tick |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)
-Sign-in and sessions, Apps screen actions (install/disable from the browser), role editor UI, field-level
-permissions, approvals, outlet/region scopes, custom fields, jobs, files, i18n, "last admin" lockout guard,
-module upgrades, CI. Record rules apply to read, write and delete; create-time checks come with the first real module.
+Role editor UI, user management, password reset and TOTP, per-IP rate limiting, field-level permissions, approvals,
+outlet/region scopes, custom fields, jobs, files, i18n, "last admin" lockout guard, module upgrades, CI. Record rules apply to read, write and delete; create-time checks come with the first real module.
 
 | Doc | What it covers |
 |---|---|
