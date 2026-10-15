@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
+import { listDimensions } from "@modules/accounting/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { listLocations } from "@modules/inventory/service";
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
 export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireSession();
+  const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   const order = await getPurchaseOrder(s, id).catch(() => notFound());
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'purchase_stock' AND state = 'installed'")).rowCount)) === 1;
   const [canConfirm, canCancel] = await Promise.all([userCan(s, "purchase.order", "confirm"), userCan(s, "purchase.order", "cancel")]);
@@ -42,7 +44,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       <p className="lead">{order.supplier_name} · total {order.total} (tax {order.tax_total})</p>
 
       {isDraft ? (
-        <div className="card"><OrderForm order={order} suppliers={suppliers} products={products} outlets={outlets} /></div>
+        <div className="card"><OrderForm dimensions={dimensions} order={order} suppliers={suppliers} products={products} outlets={outlets} /></div>
       ) : (
         <div className="scroll">
           <table className="data">

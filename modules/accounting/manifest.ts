@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "Accounting",
   category: "Finance",
   application: true,
@@ -58,6 +58,9 @@ export default defineModule({
   },
   /** Companies installed before a default existed get it now, without touching anything they changed. */
   async upgrade({ tx, tenantId }) {
+    for (const a of STARTER_ACCOUNTS) {
+      await tx.query("INSERT INTO account (tenant_id, code, name, type, subtype) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id, code) DO NOTHING", [tenantId, a.code, a.name, a.type, a.subtype ?? null]);
+    }
     for (const [key, code] of Object.entries(DEFAULT_SETTINGS)) {
       await tx.query(
         "INSERT INTO account_setting (tenant_id, key, account_id) SELECT $1, $2, id FROM account WHERE code = $3 ON CONFLICT (tenant_id, key) DO NOTHING",

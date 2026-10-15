@@ -22,7 +22,7 @@ function lines(f: FormData) {
 export async function saveOrderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   try {
-    const o = await saveSalesOrder(s, { id: str(f, "id"), outletId: str(f, "outletId"), customerId: str(f, "customerId"), validUntil: str(f, "validUntil"), note: str(f, "note"), lines: lines(f) });
+    const o = await saveSalesOrder(s, { id: str(f, "id"), outletId: str(f, "outletId"), customerId: str(f, "customerId"), validUntil: str(f, "validUntil"), note: str(f, "note"), tags: Object.fromEntries(f.getAll("tag").map(String).filter(Boolean).map((v) => v.split(":") as [string, string])), lines: lines(f) });
     revalidatePath("/sales");
     if (!str(f, "id")) redirect(`/sales/${o.id}`);
   } catch (e) {

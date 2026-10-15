@@ -29,6 +29,7 @@ export async function invoiceSalesOrder(ctx: Ctx, orderId: string, opts: { terms
       ref: order.number,
       sourceType: "sales_order",
       sourceId: order.id,
+      tags: order.tags,
       lines: lines.map(({ l }) => ({
         productId: l.product_id,
         description: l.description || l.product_name,

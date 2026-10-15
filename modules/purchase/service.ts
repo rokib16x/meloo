@@ -28,6 +28,7 @@ export interface PurchaseOrder {
   total: string;
   created_by: string;
   confirmed_at: string | null;
+  tags: Record<string, string>;
 }
 export interface PurchaseLine {
   id: string;
@@ -64,6 +65,7 @@ const orderInput = z.object({
   supplierId: uuid("Choose a supplier."),
   expectedDate: isoDate.optional().or(z.literal("").transform(() => undefined)),
   note: z.string().trim().max(2000).optional(),
+  tags: z.record(z.string().uuid(), z.string().uuid()).optional(),
   lines: z.array(lineInput).min(1, "Add at least one line.").max(200),
 });
 export type PurchaseOrderInput = z.input<typeof orderInput>;
@@ -120,7 +122,7 @@ export async function savePurchaseOrder(ctx: Ctx, input: PurchaseOrderInput): Pr
     if (d.id) {
       const cur = await getRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, d.id);
       if (cur.status !== "draft") throw new UserError("Only draft orders can be changed.");
-      order = await updateRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, d.id, { outlet_id: d.outletId, supplier_id: d.supplierId, expected_date: d.expectedDate ?? null, note: d.note || null });
+      order = await updateRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, d.id, { outlet_id: d.outletId, supplier_id: d.supplierId, expected_date: d.expectedDate ?? null, note: d.note || null, tags: JSON.stringify(d.tags ?? {}) });
     } else {
       order = await insertRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, {
         outlet_id: d.outletId,
@@ -128,6 +130,7 @@ export async function savePurchaseOrder(ctx: Ctx, input: PurchaseOrderInput): Pr
         supplier_id: d.supplierId,
         expected_date: d.expectedDate ?? null,
         note: d.note || null,
+        tags: JSON.stringify(d.tags ?? {}),
         created_by: ctx.userId,
       });
     }

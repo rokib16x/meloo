@@ -4,6 +4,7 @@ import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { catalogue } from "@modules/index";
+import { listDimensions } from "@modules/accounting/service";
 import { outletChoices } from "@/platform/org/outlets";
 import { userCan } from "../../ui/can";
 import { OrderForm } from "../order-form";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewOrder() {
   const s = await requireSession();
+  const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   if (!(await userCan(s, "purchase.order", "create"))) notFound();
   const [{ rows: suppliers }, { rows: products }, outlets] = await Promise.all([
     listParties(s, { role: "supplier", pageSize: 200 }),
@@ -23,7 +25,7 @@ export default async function NewOrder() {
       <p><Link href="/purchase">← Purchase orders</Link></p>
       <h1>New purchase order</h1>
       {suppliers.length === 0 ? <p className="note">Add a supplier in Contacts first (tick &ldquo;Supplier&rdquo;).</p> : (
-        <div className="card"><OrderForm suppliers={suppliers} products={products} outlets={outlets} /></div>
+        <div className="card"><OrderForm dimensions={dimensions} suppliers={suppliers} products={products} outlets={outlets} /></div>
       )}
     </main>
   );

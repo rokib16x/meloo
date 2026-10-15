@@ -28,6 +28,7 @@ export interface SalesOrder {
   total: string;
   created_by: string;
   confirmed_at: string | null;
+  tags: Record<string, string>;
 }
 export interface SalesLine {
   id: string;
@@ -66,6 +67,7 @@ const orderInput = z.object({
   customerId: uuid("Choose a customer."),
   validUntil: isoDate.optional().or(z.literal("").transform(() => undefined)),
   note: z.string().trim().max(2000).optional(),
+  tags: z.record(z.string().uuid(), z.string().uuid()).optional(),
   lines: z.array(lineInput).min(1, "Add at least one line.").max(200),
 });
 export type SalesOrderInput = z.input<typeof orderInput>;
@@ -107,7 +109,7 @@ export async function saveSalesOrder(ctx: Ctx, raw: SalesOrderInput): Promise<Sa
     if (d.id) {
       const cur = await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, d.id);
       if (cur.status !== "draft") throw new UserError("Only quotes (drafts) can be changed.");
-      order = await updateRow<SalesOrder>(tx, ctx, catalogue, ORDER, d.id, { outlet_id: d.outletId, customer_id: d.customerId, valid_until: d.validUntil ?? null, note: d.note || null });
+      order = await updateRow<SalesOrder>(tx, ctx, catalogue, ORDER, d.id, { outlet_id: d.outletId, customer_id: d.customerId, valid_until: d.validUntil ?? null, note: d.note || null, tags: JSON.stringify(d.tags ?? {}) });
     } else {
       order = await insertRow<SalesOrder>(tx, ctx, catalogue, ORDER, {
         outlet_id: d.outletId,
@@ -115,6 +117,7 @@ export async function saveSalesOrder(ctx: Ctx, raw: SalesOrderInput): Promise<Sa
         customer_id: d.customerId,
         valid_until: d.validUntil ?? null,
         note: d.note || null,
+        tags: JSON.stringify(d.tags ?? {}),
         created_by: ctx.userId,
       });
     }

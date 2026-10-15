@@ -1,3 +1,4 @@
+import type { Tx } from "@/platform/db/pool";
 import { onEvent } from "@/platform/events";
 import { UserError } from "@/platform/errors";
 import { mapLedgerError, postSystemEntryTx, settingsTx } from "../accounting/service";
@@ -30,6 +31,7 @@ onEvent<{ move: Move; from: Location; to: Location }>("stock.move", "stock_accou
   const amount = (await tx.query("SELECT round($1::numeric * $2::numeric, 2)::text AS a", [move.qty, move.unit_cost])).rows[0].a as string;
   if (Number(amount) === 0) return;
   const sku = (await tx.query("SELECT sku FROM product WHERE id = $1", [move.product_id])).rows[0]?.sku as string | undefined;
+  const tags = await orderTags(tx, move.ref_type, move.ref_id);
   try {
     await postSystemEntryTx(tx, ctx, {
       journalCode: "STK",
@@ -40,11 +42,23 @@ onEvent<{ move: Move; from: Location; to: Location }>("stock.move", "stock_accou
       sourceType: "stock_move",
       sourceId: move.id,
       lines: [
-        { accountId: debit, debit: amount, description: sku },
-        { accountId: credit, credit: amount, description: sku },
+        { accountId: debit, debit: amount, description: sku, tags },
+        { accountId: credit, credit: amount, description: sku, tags },
       ],
     });
   } catch (err) {
     mapLedgerError(err);
   }
 });
+
+/** A delivery or receipt belongs to an order; its business-line / vehicle tags follow the goods into the books. */
+async function orderTags(tx: Tx, refType: string | null, refId: string | null): Promise<Record<string, string>> {
+  if (!refType || !refId) return {};
+  const table = refType === "delivery" ? ["delivery", "sales_order"] : refType === "receipt" ? ["receipt", "purchase_order"] : null;
+  if (!table) return {};
+  const [doc, order] = table as [string, string];
+  const present = await tx.query("SELECT to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL AS ok", [doc, order]);
+  if (!present.rows[0].ok) return {};
+  const r = await tx.query(`SELECT o.tags FROM ${doc} d JOIN ${order} o ON o.id = d.order_id WHERE d.id = $1`, [refId]);
+  return (r.rows[0]?.tags as Record<string, string> | undefined) ?? {};
+}

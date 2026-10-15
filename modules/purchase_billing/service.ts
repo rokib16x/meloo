@@ -36,6 +36,7 @@ export async function billPurchaseOrder(ctx: Ctx, orderId: string, opts: { suppl
       ref: opts.supplierRef ?? order.number,
       sourceType: "purchase_order",
       sourceId: order.id,
+      tags: order.tags,
       lines: order.lines
         .filter((l) => left.has(l.id))
         .map((l) => ({
