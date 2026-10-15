@@ -5,59 +5,61 @@ import { listWebhooks, WEBHOOK_EVENTS } from "@/platform/webhooks";
 import { Form } from "../../ui/form";
 import { when } from "../../ui/time";
 import { createTokenAction, createWebhookAction, deleteWebhookAction, revokeTokenAction, toggleWebhookAction } from "../actions";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ApiPage() {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   const a = { tenantId: s.tenantId, userId: s.userId };
   const [tokens, hooks] = await Promise.all([listApiTokens(a), listWebhooks(a)]);
   return (
     <main>
-      <p><Link href="/settings">← Settings</Link></p>
-      <h1>API and webhooks</h1>
+      <p><Link href="/settings">← {t("Settings")}</Link></p>
+      <h1>{t("API and webhooks")}</h1>
 
-      <h2>API tokens</h2>
-      <p className="muted">A token lets your software read products, contacts and stock (<code>GET /api/v1/products</code>, <code>/contacts</code>, <code>/stock</code>) and, with write access, create them (<code>POST</code> a JSON body to <code>/products</code> or <code>/contacts</code>) as you, with your permissions. Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+      <h2>{t("API tokens")}</h2>
+      <p className="muted">{t("A token lets your software read products, contacts and stock (GET /api/v1/products, /contacts, /stock) and, with write access, create them (POST a JSON body to /products or /contacts) as you, with your permissions. Send it as Authorization: Bearer <token>.")}</p>
       <div className="scroll"><table className="data">
-        <thead><tr><th>Name</th><th>Access</th><th>Owner</th><th>Created</th><th>Last used</th><th /></tr></thead>
+        <thead><tr><th>{t("Name")}</th><th>{t("Access")}</th><th>{t("Owner")}</th><th>{t("Created")}</th><th>{t("Last used")}</th><th /></tr></thead>
         <tbody>
-          {tokens.map((t) => (
-            <tr key={t.id}>
-              <td>{t.name}</td><td>{t.scope === "write" ? "Read and write" : "Read only"}</td><td>{t.user_name}</td><td>{when(t.created_at)}</td><td>{t.last_used_at ? when(t.last_used_at) : "Never"}</td>
-              <td>{t.revoked_at ? <span className="badge bad">Revoked</span> : <form action={revokeTokenAction}><input type="hidden" name="id" value={t.id} /><button className="btn ghost" type="submit">Revoke</button></form>}</td>
+          {tokens.map((k) => (
+            <tr key={k.id}>
+              <td>{k.name}</td><td>{k.scope === "write" ? t("Read and write") : t("Read only")}</td><td>{k.user_name}</td><td>{when(k.created_at)}</td><td>{k.last_used_at ? when(k.last_used_at) : t("Never")}</td>
+              <td>{k.revoked_at ? <span className="badge bad">{t("Revoked")}</span> : <form action={revokeTokenAction}><input type="hidden" name="id" value={k.id} /><button className="btn ghost" type="submit">{t("Revoke")}</button></form>}</td>
             </tr>
           ))}
-          {tokens.length === 0 && <tr><td colSpan={6} className="muted">No tokens yet.</td></tr>}
+          {tokens.length === 0 && <tr><td colSpan={6} className="muted">{t("No tokens yet.")}</td></tr>}
         </tbody>
       </table></div>
       <div className="card" style={{ maxWidth: 520 }}>
-        <Form action={createTokenAction} submit="Create token"><label>Name<input name="name" required placeholder="Accounting export" /></label><label>Access<select name="scope"><option value="read">Read only</option><option value="write">Read and write (create products and contacts)</option></select></label></Form>
+        <Form action={createTokenAction} submit={t("Create token")}><label>{t("Name")}<input name="name" required placeholder={t("Accounting export")} /></label><label>{t("Access")}<select name="scope"><option value="read">{t("Read only")}</option><option value="write">{t("Read and write (create products and contacts)")}</option></select></label></Form>
       </div>
 
-      <h2>Webhooks</h2>
-      <p className="muted">Meloo sends a signed JSON message to your address when one of the chosen things happens. Check the <code>X-Meloo-Signature</code> header: HMAC-SHA256 of <code>timestamp.body</code> with the secret. Failed deliveries are retried.</p>
+      <h2>{t("Webhooks")}</h2>
+      <p className="muted">{t("Meloo sends a signed JSON message to your address when one of the chosen things happens. Check the X-Meloo-Signature header: HMAC-SHA256 of timestamp.body with the secret. Failed deliveries are retried.")}</p>
       <div className="scroll"><table className="data">
-        <thead><tr><th>Address</th><th>Events</th><th>Last delivery</th><th /></tr></thead>
+        <thead><tr><th>{t("Address")}</th><th>{t("Events")}</th><th>{t("Last delivery")}</th><th /></tr></thead>
         <tbody>
           {hooks.map((h) => (
             <tr key={h.id}>
               <td className="mono">{h.url}</td>
               <td><div className="chips">{h.events.map((e) => <span className="chip" key={e}>{e}</span>)}</div></td>
-              <td>{h.last_at ? <>{h.last_status} · {when(h.last_at)}</> : <span className="muted">Not yet</span>}</td>
+              <td>{h.last_at ? <>{h.last_status} · {when(h.last_at)}</> : <span className="muted">{t("Not yet")}</span>}</td>
               <td style={{ whiteSpace: "nowrap" }}>
-                <form action={toggleWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><input type="hidden" name="active" value={h.is_active ? "no" : "yes"} /><button className="btn ghost" type="submit">{h.is_active ? "Pause" : "Resume"}</button></form>{" "}
-                <form action={deleteWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><button className="btn ghost" type="submit">Delete</button></form>
+                <form action={toggleWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><input type="hidden" name="active" value={h.is_active ? "no" : "yes"} /><button className="btn ghost" type="submit">{h.is_active ? t("Pause") : t("Resume")}</button></form>{" "}
+                <form action={deleteWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><button className="btn ghost" type="submit">{t("Delete")}</button></form>
               </td>
             </tr>
           ))}
-          {hooks.length === 0 && <tr><td colSpan={4} className="muted">No webhooks yet.</td></tr>}
+          {hooks.length === 0 && <tr><td colSpan={4} className="muted">{t("No webhooks yet.")}</td></tr>}
         </tbody>
       </table></div>
       <div className="card" style={{ maxWidth: 520 }}>
-        <Form action={createWebhookAction} submit="Add webhook">
-          <label>Address<input name="url" type="url" required placeholder="https://example.com/meloo-hook" /></label>
-          <fieldset><legend>Events</legend><div className="checks">{WEBHOOK_EVENTS.map((e) => <label key={e}><input type="checkbox" name="events" value={e} /> {e}</label>)}</div></fieldset>
+        <Form action={createWebhookAction} submit={t("Add webhook")}>
+          <label>{t("Address")}<input name="url" type="url" required placeholder="https://example.com/meloo-hook" /></label>
+          <fieldset><legend>{t("Events")}</legend><div className="checks">{WEBHOOK_EVENTS.map((e) => <label key={e}><input type="checkbox" name="events" value={e} /> {e}</label>)}</div></fieldset>
         </Form>
       </div>
     </main>

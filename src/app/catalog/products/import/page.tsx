@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { userCan } from "../../../ui/can";
 import { ImportForm } from "../../../ui/import-form";
@@ -9,15 +10,16 @@ export const dynamic = "force-dynamic";
 
 export default async function ImportProducts() {
   const s = await requireSession();
+  const t = await getT();
   if (!(await userCan(s, "catalog.product", "create"))) notFound();
   return (
     <main style={{ maxWidth: 640 }}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
-      <h1>Import products</h1>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">{t("← Products")}</Link></nav>
+      <h1>{t("Import products")}</h1>
       <div className="card">
-        <ImportForm action={importProductsAction} columns="sku, name, unit (required); barcode, kind, category, sale_price, cost, tracking, active" />
+        <ImportForm action={importProductsAction} columns={t("sku, name, unit (required); barcode, kind, category, sale_price, cost, tracking, active")} />
       </div>
-      <p className="muted">Each row is checked like the product form. Rows that fail are skipped and listed; the rest are created. Need a template? <a href="/api/export/products">Export</a> your products and edit the file.</p>
+      <p className="muted">{t("Each row is checked like the product form. Rows that fail are skipped and listed; the rest are created.")} {t("Need a template? Export your products, then edit the file.")} <a href="/api/export/products">{t("Export CSV")}</a></p>
     </main>
   );
 }

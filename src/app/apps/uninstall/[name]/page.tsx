@@ -6,6 +6,7 @@ import { withTenant } from "@/platform/db/tx";
 import { planUninstall } from "@/platform/modules/installer";
 import { ActionForm } from "../../action-form";
 import { uninstallAction } from "../../actions";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,13 +17,14 @@ export default async function UninstallPage({ params }: { params: Promise<{ name
   const session = await requireSession();
   if (!(await userHasGroup(session, "base.apps_admin"))) notFound();
 
+  const t = await getT();
   const plan = await withTenant(session.tenantId, (tx) => planUninstall(tx, catalogue, name));
-  const label = (n: string) => catalogue.get(n)?.label ?? n;
+  const label = (n: string) => t(catalogue.get(n)?.label ?? n);
   const rows = plan.dataImpact.reduce((sum, d) => sum + d.rows, 0);
 
   return (
     <main style={{ maxWidth: 640 }}>
-      <h1>Uninstall {m.label}?</h1>
+      <h1>{t("Uninstall {app}?", { app: t(m.label) })}</h1>
       {plan.blockers.length > 0 ? (
         <>
           {plan.blockers.map((b) => (
@@ -31,42 +33,42 @@ export default async function UninstallPage({ params }: { params: Promise<{ name
             </p>
           ))}
           <p>
-            <Link href="/apps">Back to apps</Link>
+            <Link href="/apps">{t("Back to apps")}</Link>
           </p>
         </>
       ) : plan.keptRecords.length > 0 ? (
         <>
           <p className="badge bad msg">
-            {m.label} can&apos;t be uninstalled because it holds records that are part of your history ({plan.keptRecords.map((k) => `${k.rows} in ${k.table}`).join(", ")}).
+            {t("{app} can't be uninstalled because it holds records that are part of your history ({records}).", { app: t(m.label), records: plan.keptRecords.map((k) => t("{rows} in {table}", { rows: k.rows, table: k.table })).join(", ") })}
           </p>
-          <p>Disable it instead: it disappears for everyone, your records stay, and you can switch it back on any time.</p>
+          <p>{t("Disable it instead: it disappears for everyone, your records stay, and you can switch it back on any time.")}</p>
           <p>
-            <Link href="/apps">Back to apps</Link>
+            <Link href="/apps">{t("Back to apps")}</Link>
           </p>
         </>
       ) : (
         <>
           <p className="lead">
-            This removes {plan.remove.map(label).join(", ")}, their permissions and their menus.{" "}
-            <strong>{rows} record{rows === 1 ? "" : "s"} will be deleted</strong> and cannot be recovered.
+            {t("This removes {apps}, their permissions and their menus.", { apps: plan.remove.map(label).join(", ") })}{" "}
+            <strong>{rows === 1 ? t("{n} record will be deleted and cannot be recovered.", { n: rows }) : t("{n} records will be deleted and cannot be recovered.", { n: rows })}</strong>
           </p>
           {plan.dataImpact.length > 0 && (
             <ul>
               {plan.dataImpact.map((d) => (
                 <li key={d.table}>
-                  {label(d.module)}: {d.rows} record{d.rows === 1 ? "" : "s"}
+                  {d.rows === 1 ? t("{app}: {n} record", { app: label(d.module), n: d.rows }) : t("{app}: {n} records", { app: label(d.module), n: d.rows })}
                 </li>
               ))}
             </ul>
           )}
-          <p className="muted">Want to keep your data? Disable the app instead; you can turn it back on any time.</p>
-          <ActionForm action={uninstallAction} module={name} label="Delete data and uninstall">
+          <p className="muted">{t("Want to keep your data? Disable the app instead; you can turn it back on any time.")}</p>
+          <ActionForm action={uninstallAction} module={name} label={t("Delete data and uninstall")}>
             <label style={{ display: "block", margin: "12px 0" }}>
-              <input type="checkbox" name="confirm" value="yes" /> I understand this deletes the data listed above.
+              <input type="checkbox" name="confirm" value="yes" /> {t("I understand this deletes the data listed above.")}
             </label>
           </ActionForm>
           <Link className="btn ghost" href="/apps">
-            Cancel
+            {t("Cancel")}
           </Link>
         </>
       )}

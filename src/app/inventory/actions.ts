@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { applyCount, cancelCount, saveCounts, startCount } from "@modules/inventory/counts";
 import { adjustStock, createLocation, issueSerials, issueStock, receiveSerials, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -15,19 +16,21 @@ const done = (message: string): Result => {
 
 export async function receiveAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await receiveStock(s, { productId: str(f, "productId"), toLocationId: str(f, "locationId"), qty: str(f, "qty"), unitCost: str(f, "unitCost") || undefined, lotCode: str(f, "lotCode") || undefined, expiryDate: str(f, "expiryDate") });
   } catch (e) {
     return failure(e);
   }
-  return done("Stock received.");
+  return done(t("Stock received."));
 }
 
 export async function issueAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const moves = await issueStock(s, { productId: str(f, "productId"), fromLocationId: str(f, "locationId"), qty: str(f, "qty"), strategy: str(f, "strategy") === "fifo" ? "fifo" : "fefo" });
-    return done(`Issued from ${moves.length} batch${moves.length === 1 ? "" : "es"}.`);
+    return done(moves.length === 1 ? t("Issued from 1 batch.") : t("Issued from {n} batches.", { n: moves.length }));
   } catch (e) {
     return failure(e);
   }
@@ -35,19 +38,21 @@ export async function issueAction(_p: Result, f: FormData): Promise<Result> {
 
 export async function transferAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await transferStock(s, { productId: str(f, "productId"), fromLocationId: str(f, "locationId"), toLocationId: str(f, "toLocationId"), qty: str(f, "qty") });
   } catch (e) {
     return failure(e);
   }
-  return done("Stock moved.");
+  return done(t("Stock moved."));
 }
 
 export async function adjustAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const m = await adjustStock(s, { productId: str(f, "productId"), locationId: str(f, "locationId"), lotId: str(f, "lotId") || null, countedQty: str(f, "qty") });
-    return done(m ? "Count saved; the difference was booked." : "Nothing to correct: the count matches.");
+    return done(m ? t("Count saved; the difference was booked.") : t("Nothing to correct: the count matches."));
   } catch (e) {
     return failure(e);
   }
@@ -55,42 +60,46 @@ export async function adjustAction(_p: Result, f: FormData): Promise<Result> {
 
 export async function reverseAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await reverseMove(s, str(f, "id"));
   } catch (e) {
     return failure(e);
   }
-  return done("Reversed.");
+  return done(t("Reversed."));
 }
 
 export async function addLocationAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await createLocation(s, { outletId: str(f, "outletId"), name: str(f, "name"), ownerPartyId: str(f, "ownerPartyId") || null });
   } catch (e) {
     return failure(e);
   }
-  return done("Location added.");
+  return done(t("Location added."));
 }
 
 export async function toggleLocationAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await renameLocation(s, str(f, "id"), { isActive: f.get("active") === "yes" });
   } catch (e) {
     return failure(e);
   }
-  return done("Saved.");
+  return done(t("Saved."));
 }
 
 export async function setReorderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await setReorderPoint(s, { productId: str(f, "productId"), minQty: str(f, "minQty"), reorderQty: str(f, "reorderQty") || "0" });
   } catch (e) {
     return failure(e);
   }
-  return done("Saved.");
+  return done(t("Saved."));
 }
 
 export async function removeReorderAction(f: FormData): Promise<void> {
@@ -110,6 +119,7 @@ export async function startCountAction(f: FormData): Promise<void> {
 
 export async function saveCountsAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const id = str(f, "id");
   try {
     const entries: { lineId?: string; productId?: string; counted: string }[] = [];
@@ -119,13 +129,13 @@ export async function saveCountsAction(_p: Result, f: FormData): Promise<Result>
     if (str(f, "apply") === "yes") {
       const r = await applyCount(s, id);
       revalidatePath("/inventory", "layout");
-      return { ok: true, message: `Applied. ${r.adjusted} adjustment${r.adjusted === 1 ? "" : "s"} made.` };
+      return { ok: true, message: r.adjusted === 1 ? t("Applied. 1 adjustment made.") : t("Applied. {n} adjustments made.", { n: r.adjusted }) };
     }
   } catch (e) {
     return failure(e);
   }
   revalidatePath("/inventory", "layout");
-  return { ok: true, message: "Counts saved." };
+  return { ok: true, message: t("Counts saved.") };
 }
 
 export async function cancelCountAction(f: FormData): Promise<void> {
@@ -137,9 +147,10 @@ export async function cancelCountAction(f: FormData): Promise<void> {
 
 export async function receiveSerialsAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const r = await receiveSerials(s, { productId: str(f, "productId"), toLocationId: str(f, "locationId"), serials: str(f, "serials").split(/[\r\n,]+/), unitCost: str(f, "unitCost") || undefined });
-    return done(`${r.received} unit${r.received === 1 ? "" : "s"} received.`);
+    return done(r.received === 1 ? t("1 unit received.") : t("{n} units received.", { n: r.received }));
   } catch (e) {
     return failure(e);
   }
@@ -147,9 +158,10 @@ export async function receiveSerialsAction(_p: Result, f: FormData): Promise<Res
 
 export async function issueSerialsAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const r = await issueSerials(s, { productId: str(f, "productId"), locationId: str(f, "locationId"), serials: str(f, "serials").split(/[\r\n,]+/) });
-    return done(`${r.issued} unit${r.issued === 1 ? "" : "s"} taken out.`);
+    return done(r.issued === 1 ? t("1 unit taken out.") : t("{n} units taken out.", { n: r.issued }));
   } catch (e) {
     return failure(e);
   }

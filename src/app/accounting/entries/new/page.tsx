@@ -4,6 +4,7 @@ import { catalogue } from "@modules/index";
 import { listAccounts, listDimensions, listJournals } from "@modules/accounting/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
 import { userCan } from "../../../ui/can";
 import { EntryForm } from "../../entry-form";
@@ -12,12 +13,13 @@ export const dynamic = "force-dynamic";
 
 export default async function NewEntry() {
   const s = await requireSession();
+  const t = await getT();
   if (!(await userCan(s, "accounting.move", "create"))) notFound();
   const [accounts, journals, dims, parties, outlets] = await Promise.all([listAccounts(s), listJournals(s), listDimensions(s), listParties(s, { pageSize: 500 }), outletChoices(s, catalogue, "accounting.move", "create")]);
   return (
     <main style={{ maxWidth: 1100 }}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/accounting/entries">← Journal entries</Link></nav>
-      <h1>New journal entry</h1>
+      <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href="/accounting/entries">← {t("Journal entries")}</Link></nav>
+      <h1>{t("New journal entry")}</h1>
       <div className="card">
         <EntryForm
           journals={journals.filter((j) => j.is_active).map((j) => ({ id: j.id, label: `${j.code} · ${j.name}` }))}

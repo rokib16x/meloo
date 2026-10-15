@@ -89,10 +89,10 @@ The full list, app by app, is in [08-feature-comparison](docs/08-feature-compari
 
 - Instalment payment terms and early-payment cash discounts; tax groups and withholding; bank feeds.
 - Putaway rules, packages, multi-step warehouse routes.
-- Coupons by code, splitting a bill by item at the till.
+- Splitting a bill by item at the till.
 - Blanket orders, drop shipping, drawn signatures.
 - A pivot or dashboard builder.
-- Some service error messages are still English.
+- Messages raised by services (not screens) are still English.
 
 | Doc | What it covers |
 |---|---|

@@ -7,8 +7,9 @@ import {
 } from "@modules/accounting/service";
 import { addCurrency, setCurrencyActive, setRate } from "@modules/accounting/currency";
 import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
-import { autoMatch, importStatement, matchLine, unmatchLine } from "@modules/accounting/bank";
+import { autoMatch, importStatement, matchLine, matchMany, unmatchLine } from "@modules/accounting/bank";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { UserError } from "@/platform/errors";
 import { importOutcome } from "../ui/import-outcome";
 import { failure, type Result } from "../ui/result";
@@ -30,6 +31,7 @@ async function run(work: () => Promise<unknown>, ok: string, to?: string): Promi
 
 export async function saveEntryAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let rows: { accountId: string; partyId?: string; debit: string; credit: string; description?: string; tags?: Record<string, string> }[] = [];
   try {
     rows = JSON.parse(str(f, "lines"));
@@ -48,51 +50,61 @@ export async function saveEntryAction(_p: Result, f: FormData): Promise<Result> 
       lines: rows.map((l) => ({ accountId: l.accountId, partyId: l.partyId || null, debit: l.debit || "0", credit: l.credit || "0", description: l.description, tags: l.tags })),
     });
     id = m.id;
-  }, "Draft saved.");
+  }, t("Draft saved."));
   if (r && !r.ok) return r;
   if (!str(f, "id")) redirect(`/accounting/entries/${id}`);
   return r;
 }
 export async function postEntryAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => postMove(s, str(f, "id")), "Entry posted.");
+  const t = await getT();
+  return run(() => postMove(s, str(f, "id")), t("Entry posted."));
 }
 export async function deleteEntryAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => deleteDraftMove(s, str(f, "id")), "Deleted.", "/accounting/entries");
+  const t = await getT();
+  return run(() => deleteDraftMove(s, str(f, "id")), t("Deleted."), "/accounting/entries");
 }
 export async function reverseEntryAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => reverseMove(s, str(f, "id"), { date: str(f, "date") || undefined }), "Reversed.");
+  const t = await getT();
+  return run(() => reverseMove(s, str(f, "id"), { date: str(f, "date") || undefined }), t("Reversed."));
 }
 
 export async function addAccountAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => createAccount(s, { code: str(f, "code"), name: str(f, "name"), type: str(f, "type") as "asset", subtype: (str(f, "subtype") || null) as "bank" | null }), "Account added.");
+  const t = await getT();
+  return run(() => createAccount(s, { code: str(f, "code"), name: str(f, "name"), type: str(f, "type") as "asset", subtype: (str(f, "subtype") || null) as "bank" | null }), t("Account added."));
 }
 export async function toggleAccountAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => updateAccount(s, str(f, "id"), { isActive: f.get("active") === "yes" }), "Saved.");
+  const t = await getT();
+  return run(() => updateAccount(s, str(f, "id"), { isActive: f.get("active") === "yes" }), t("Saved."));
 }
 export async function lockAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => setLockDate(s, str(f, "date")), "The books are closed up to that date.");
+  const t = await getT();
+  return run(() => setLockDate(s, str(f, "date")), t("The books are closed up to that date."));
 }
 export async function addJournalAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => createJournal(s, { code: str(f, "code"), name: str(f, "name"), kind: str(f, "kind") as "general" }), "Journal added.");
+  const t = await getT();
+  return run(() => createJournal(s, { code: str(f, "code"), name: str(f, "name"), kind: str(f, "kind") as "general" }), t("Journal added."));
 }
 export async function addDimensionAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => createDimension(s, { key: str(f, "key"), name: str(f, "name") }), "Tag category added.");
+  const t = await getT();
+  return run(() => createDimension(s, { key: str(f, "key"), name: str(f, "name") }), t("Tag category added."));
 }
 export async function addValueAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => addDimensionValue(s, { dimensionKey: str(f, "dimensionKey"), code: str(f, "code"), name: str(f, "name") }), "Tag added.");
+  const t = await getT();
+  return run(() => addDimensionValue(s, { dimensionKey: str(f, "dimensionKey"), code: str(f, "code"), name: str(f, "name") }), t("Tag added."));
 }
 export async function setSettingAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => setSetting(s, str(f, "key"), str(f, "accountId")), "Saved.");
+  const t = await getT();
+  return run(() => setSetting(s, str(f, "key"), str(f, "accountId")), t("Saved."));
 }
 
 // ---------------------------------------------------------------- bank reconciliation
@@ -126,6 +138,18 @@ export async function matchAction(form: FormData): Promise<void> {
   revalidatePath("/accounting/reconcile");
 }
 
+export async function matchManyAction(form: FormData): Promise<void> {
+  const s = await requireSession();
+  const account = String(form.get("accountId") ?? "");
+  try {
+    await matchMany(s, String(form.get("statementLineId") ?? ""), form.getAll("ledgerLineIds").map(String));
+  } catch (e) {
+    if (e instanceof UserError) redirect(`/accounting/reconcile?account=${encodeURIComponent(account)}&error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/accounting/reconcile");
+}
+
 export async function unmatchAction(form: FormData): Promise<void> {
   const s = await requireSession();
   await unmatchLine(s, String(form.get("statementLineId") ?? ""));
@@ -136,17 +160,19 @@ export async function unmatchAction(form: FormData): Promise<void> {
 
 export async function setBudgetAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await setBudget(s, { accountId: str(f, "accountId"), fromMonth: str(f, "fromMonth"), toMonth: str(f, "toMonth"), amount: str(f, "amount") });
   } catch (e) {
     return failure(e);
   }
   revalidatePath("/accounting/budget");
-  return { ok: true, message: "Budget saved." };
+  return { ok: true, message: t("Budget saved.") };
 }
 
 export async function createRecurringAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const amount = str(f, "amount");
   try {
     await createRecurring(s, {
@@ -158,7 +184,7 @@ export async function createRecurringAction(_p: Result, f: FormData): Promise<Re
     return failure(e);
   }
   revalidatePath("/accounting/recurring");
-  return { ok: true, message: "Saved. It runs on its own from the first date." };
+  return { ok: true, message: t("Saved. It runs on its own from the first date.") };
 }
 
 export async function toggleRecurringAction(f: FormData): Promise<void> {
@@ -169,10 +195,11 @@ export async function toggleRecurringAction(f: FormData): Promise<void> {
 
 export async function closeYearAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const r = await closeFiscalYear(s, { yearEnd: str(f, "yearEnd"), lockBooks: f.get("lockBooks") === "on" });
     revalidatePath("/accounting", "layout");
-    return { ok: true, message: `Year closed. Profit moved to retained earnings: ${r.profit}.` };
+    return { ok: true, message: t("Year closed. Profit moved to retained earnings: {profit}.", { profit: r.profit }) };
   } catch (e) {
     return failure(e);
   }
@@ -180,23 +207,25 @@ export async function closeYearAction(_p: Result, f: FormData): Promise<Result> 
 
 export async function addCurrencyAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await addCurrency(s, { code: str(f, "code"), name: str(f, "name"), symbol: str(f, "symbol") });
   } catch (e) {
     return failure(e);
   }
   revalidatePath("/accounting/currencies");
-  return { ok: true, message: "Currency added. Now give it a rate." };
+  return { ok: true, message: t("Currency added. Now give it a rate.") };
 }
 export async function setRateAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await setRate(s, { code: str(f, "code"), date: str(f, "date"), rate: str(f, "rate") });
   } catch (e) {
     return failure(e);
   }
   revalidatePath("/accounting/currencies");
-  return { ok: true, message: "Rate saved." };
+  return { ok: true, message: t("Rate saved.") };
 }
 export async function toggleCurrencyAction(f: FormData): Promise<void> {
   const s = await requireSession();

@@ -1,7 +1,7 @@
 import { onEvent } from "@/platform/events";
 import { UserError } from "@/platform/errors";
 import { retailPriceTx } from "../retail/service";
-import type { BarcodePayload, PaidPayload, PricePayload, TenderPayload } from "../pos/service";
+import type { BarcodePayload, CheckPayload, PaidPayload, PricePayload, TenderPayload } from "../pos/service";
 
 /**
  * Price lists. For each line the till has not priced by hand, look for the best list price:
@@ -10,11 +10,37 @@ import type { BarcodePayload, PaidPayload, PricePayload, TenderPayload } from ".
 onEvent<PricePayload>("pos.price", "retail_pos", async (tx, _ctx, p) => {
   for (const l of p.lines) {
     if (l.fixed) continue;
-    l.price = await retailPriceTx(tx, l.productId, l.qty, p.customerId, l.price);
+    l.price = await retailPriceTx(tx, l.productId, l.qty, p.customerId, l.price, p.coupons);
+  }
+});
+
+// Coupons: refuse a code that is unknown, used up or of no use to this basket, before anything is written.
+onEvent<CheckPayload>("pos.checkout.check", "retail_pos", async (tx, _ctx, p) => {
+  for (const code of p.coupons) {
+    const promo = (await tx.query("SELECT id, product_id, is_active, max_uses, starts_on, ends_on, (SELECT count(*)::int FROM retail_coupon_use u WHERE u.promo_id = retail_promo.id) AS uses FROM retail_promo WHERE code = $1", [code])).rows[0];
+    const today = new Date().toISOString().slice(0, 10);
+    if (!promo || !promo.is_active) throw new UserError(`Coupon ${code} isn't valid.`);
+    if ((promo.starts_on && String(promo.starts_on).slice(0, 10) > today) || (promo.ends_on && new Date(promo.ends_on).toISOString().slice(0, 10) < today)) throw new UserError(`Coupon ${code} isn't valid today.`);
+    if (promo.max_uses !== null && promo.uses >= promo.max_uses) throw new UserError(`Coupon ${code} has been used up.`);
+    if (!p.lines.some((l) => l.productId === promo.product_id)) throw new UserError(`Coupon ${code} doesn't apply to anything in this sale.`);
   }
 });
 
 // Loyalty: a customer earns a point for every `spend_per_point` spent. A refund takes back the points it earned.
+// Remember which coupons a sale used, and stop a capped coupon from being used by two sales at once.
+onEvent<PaidPayload>("pos.order.paid", "retail_pos", async (tx, _ctx, { order }) => {
+  const codes = (order as unknown as { coupons?: string[] }).coupons ?? [];
+  if (order.kind !== "sale" || !codes.length) return;
+  for (const code of codes) {
+    const promo = (await tx.query("SELECT id, max_uses FROM retail_promo WHERE code = $1", [code])).rows[0];
+    if (!promo) continue;
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`coupon:${promo.id}`]);
+    const uses = (await tx.query("SELECT count(*)::int AS n FROM retail_coupon_use WHERE promo_id = $1", [promo.id])).rows[0].n as number;
+    if (promo.max_uses !== null && uses >= promo.max_uses) throw new UserError(`Coupon ${code} has just been used up.`);
+    await tx.query("INSERT INTO retail_coupon_use (tenant_id, promo_id, order_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [_ctx.tenantId, promo.id, order.id]);
+  }
+});
+
 onEvent<PaidPayload>("pos.order.paid", "retail_pos", async (tx, ctx, { order, payments }) => {
   if (!order.customer_id) return;
   const set = (await tx.query("SELECT enabled, spend_per_point FROM retail_loyalty_setting")).rows[0];

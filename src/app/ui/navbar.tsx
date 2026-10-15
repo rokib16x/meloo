@@ -44,7 +44,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
 
   return (
     <>
-    {open === "apps" && <button className="scrim" aria-label="Close apps" tabIndex={-1} onClick={() => setOpen(null)} />}
+    {open === "apps" && <button className="scrim" aria-label={t("Close apps")} tabIndex={-1} onClick={() => setOpen(null)} />}
     <header className="topbar" ref={ref}>
       <div className="topbar-main">
         {user && (
@@ -52,7 +52,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
             <Icon name="grid" size={20} />
           </button>
         )}
-        <Link href="/" className="brand" aria-label="Meloo home">
+        <Link href="/" className="brand" aria-label={t("Meloo home")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="logo-light" src="/brand/meloo-symbol.svg" alt="" />
           <span>{app ? t(app.label) : t("Meloo")}</span>

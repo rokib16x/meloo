@@ -48,8 +48,8 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
       </form>
       {demo && (
         <div className="card demo-hint">
-          <h3>Local demo</h3>
-          <p className="muted">Made by <code>npm run seed:dev</code>. Pick a person to fill the form, then press Sign in.</p>
+          <h3>{t("Local demo")}</h3>
+          <p className="muted">{t("Made by seed:dev. Pick a person to fill the form, then press Sign in.")}</p>
           <div className="chips">
             {demo.accounts.map((a) => (
               <button key={a.email} type="button" className="btn ghost small" style={{ marginLeft: 0 }} onClick={() => setV({ company: demo.company, email: a.email, password: demo.password })}>

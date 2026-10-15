@@ -123,27 +123,27 @@ async function totalsOf(tx: Tx, rows: { qty: string; price: string; disc: string
   return r.rows[0];
 }
 
-export interface CheckPayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; extra: Record<string, string> }[] }
+export interface CheckPayload { outletId: string; customerId: string | null; coupons: string[]; lines: { productId: string; qty: string; extra: Record<string, string> }[] }
 /** Mutable on purpose: handlers set `price` on the lines they know a better price for. */
-export interface PricePayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; price: string; /** The product's own price, for handlers that only act when nobody else has priced the line. */ base: string; fixed: boolean }[] }
+export interface PricePayload { outletId: string; customerId: string | null; /** Coupon codes typed at the till. */ coupons: string[]; lines: { productId: string; qty: string; price: string; /** The product's own price, for handlers that only act when nobody else has priced the line. */ base: string; fixed: boolean }[] }
 export interface BarcodePayload { code: string; hit: { productId: string; qty: string } | null }
 
 /** What each line costs: the product's price, unless a pack (price lists) improves on it. A price typed by a manager is never touched. */
-async function priceLines(tx: Tx, ctx: Ctx, outletId: string, customerId: string | undefined | null, lines: Omit<PricePayload["lines"][number], "base">[]): Promise<string[]> {
-  const payload: PricePayload = { outletId, customerId: customerId ?? null, lines: lines.map((l) => ({ ...l, base: l.price })) };
+async function priceLines(tx: Tx, ctx: Ctx, outletId: string, customerId: string | undefined | null, lines: Omit<PricePayload["lines"][number], "base">[], coupons: string[] = []): Promise<string[]> {
+  const payload: PricePayload = { outletId, customerId: customerId ?? null, coupons, lines: lines.map((l) => ({ ...l, base: l.price })) };
   await emit<PricePayload>(tx, ctx, "pos.price", payload);
   return payload.lines.map((l) => l.price);
 }
 
 /** Prices the till should show for what is in the basket (the same answer checkout will use). */
-export async function quotePrices(ctx: Ctx, input: { outletId: string; customerId?: string; lines: { productId: string; qty: string }[] }): Promise<string[]> {
-  const d = check(z.object({ outletId: uuid(), customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), lines: z.array(z.object({ productId: uuid(), qty: quantity })).max(200) }), input, UserError);
+export async function quotePrices(ctx: Ctx, input: { outletId: string; customerId?: string; coupons?: string[]; lines: { productId: string; qty: string }[] }): Promise<string[]> {
+  const d = check(z.object({ outletId: uuid(), customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), lines: z.array(z.object({ productId: uuid(), qty: quantity })).max(200), coupons: z.array(couponCode).max(5).default([]) }), input, UserError);
   if (!d.lines.length) return [];
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "create");
     const base = await tx.query("SELECT id, sale_price::text AS price FROM product WHERE id = ANY($1::uuid[])", [d.lines.map((l) => l.productId)]);
     const price = new Map(base.rows.map((r) => [r.id as string, r.price as string]));
-    return priceLines(tx, ctx, d.outletId, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: price.get(l.productId) ?? "0", fixed: false })));
+    return priceLines(tx, ctx, d.outletId, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: price.get(l.productId) ?? "0", fixed: false })), d.coupons);
   });
 }
 
@@ -231,7 +231,10 @@ const saleLine = z.object({
   taxRate: percent.optional(),
 });
 const payment = z.object({ method: z.enum(["cash", "card", "mobile", "other", "gift_card", "loyalty"]), amount: money, reference: z.string().trim().max(80).optional() });
+const couponCode = z.string().trim().toUpperCase().max(30);
 const checkoutInput = z.object({
+  /** Coupon codes the customer handed over. */
+  coupons: z.array(couponCode).max(5).default([]),
   /** Made by the till for this sale, so sending it twice rings it up once. */
   clientId: z.string().uuid().optional(),
   sessionId: uuid("Open a shift first."),
@@ -281,8 +284,8 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     }
 
     // Packs may price lines (price lists, quantity breaks) and may refuse a sale (prescription rules) before anything is written.
-    const priced = await priceLines(tx, ctx, session.outlet_id, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.unitPrice ?? byId.get(l.productId)!.sale_price, fixed: l.unitPrice !== undefined })));
-    await emit<CheckPayload>(tx, ctx, "pos.checkout.check", { outletId: session.outlet_id, customerId: d.customerId ?? null, lines: d.lines.map((l) => ({ productId: l.productId, qty: l.qty, extra: l.extra ?? {} })) });
+    const priced = await priceLines(tx, ctx, session.outlet_id, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.unitPrice ?? byId.get(l.productId)!.sale_price, fixed: l.unitPrice !== undefined })), d.coupons);
+    await emit<CheckPayload>(tx, ctx, "pos.checkout.check", { outletId: session.outlet_id, customerId: d.customerId ?? null, coupons: d.coupons, lines: d.lines.map((l) => ({ productId: l.productId, qty: l.qty, extra: l.extra ?? {} })) });
     const resolved = d.lines.map((l, i) => ({ ...l, price: priced[i]!, tax: l.taxRate ?? reg.default_tax_rate }));
     const t = await totalsOf(tx, resolved.map((l) => ({ qty: l.qty, price: l.price, disc: l.discountPct, tax: l.tax })));
     const total = t.total;
@@ -301,9 +304,9 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     const number = await nextNumber(tx, ctx.tenantId, "pos.order", "R");
     const order = (
       await tx.query(
-        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by, client_id)
-         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId, d.clientId ?? null],
+        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by, client_id, coupons)
+         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId, d.clientId ?? null, d.coupons],
       )
     ).rows[0] as PosOrder;
     let seq = 1;

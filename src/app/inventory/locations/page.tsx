@@ -1,5 +1,6 @@
 import { listLocations } from "@modules/inventory/service";
 import { listParties } from "@modules/contacts/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { listOutlets } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LocationsPage() {
   const s = await requireSession();
+  const t = await getT();
   const locations = (await orNotFound(listLocations(s))).filter((l) => l.kind === "internal");
   const canEdit = await userCan(s, "inventory.location", "create");
   const outlets = canEdit ? await listOutlets(s).catch(() => []) : [];
@@ -18,20 +20,20 @@ export default async function LocationsPage() {
   const owner = new Map(clients.map((c) => [c.id, c.name]));
   return (
     <main>
-      <h1>Locations</h1>
+      <h1>{t("Locations")}</h1>
       <div className="scroll">
         <table className="data">
-          <thead><tr><th>Name</th><th>Outlet</th><th>Owner</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{t("Name")}</th><th>{t("Outlet")}</th><th>{t("Owner")}</th><th>{t("Status")}</th><th /></tr></thead>
           <tbody>
             {locations.map((l) => (
               <tr key={l.id}>
                 <td>{l.name}</td>
                 <td>{outletName.get(l.outlet_id) ?? ""}</td>
-                <td>{l.owner_party_id ? owner.get(l.owner_party_id) ?? "Client" : "Our own stock"}</td>
-                <td>{l.is_active ? <span className="badge ok">Active</span> : <span className="badge bad">Off</span>}</td>
+                <td>{l.owner_party_id ? owner.get(l.owner_party_id) ?? t("Client") : t("Our own stock")}</td>
+                <td>{l.is_active ? <span className="badge ok">{t("Active")}</span> : <span className="badge bad">{t("Off")}</span>}</td>
                 <td>
                   {canEdit && (
-                    <Form action={toggleLocationAction} submit={l.is_active ? "Switch off" : "Switch on"} className="">
+                    <Form action={toggleLocationAction} submit={l.is_active ? t("Switch off") : t("Switch on")} className="">
                       <input type="hidden" name="id" value={l.id} />
                       {!l.is_active && <input type="hidden" name="active" value="yes" />}
                     </Form>
@@ -44,12 +46,12 @@ export default async function LocationsPage() {
       </div>
       {canEdit && (
         <>
-          <h2>Add a location</h2>
+          <h2>{t("Add a location")}</h2>
           <div className="card" style={{ maxWidth: 480 }}>
-            <Form action={addLocationAction} submit="Add location">
-              <label>Name<input name="name" required /></label>
+            <Form action={addLocationAction} submit={t("Add location")}>
+              <label>{t("Name")}<input name="name" required /></label>
               <label>
-                Outlet
+                {t("Outlet")}
                 <select name="outletId">
                   {outlets.filter((o) => o.isActive).map((o) => (
                     <option key={o.id} value={o.id}>{"— ".repeat(o.depth)}{o.name}</option>
@@ -57,9 +59,9 @@ export default async function LocationsPage() {
                 </select>
               </label>
               <label>
-                Belongs to a client? (cold storage)
+                {t("Belongs to a client? (cold storage)")}
                 <select name="ownerPartyId">
-                  <option value="">No, it&apos;s our own stock</option>
+                  <option value="">{t("No, it's our own stock")}</option>
                   {clients.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { billLandedCost, deleteDraftLandedCost, openLc, postLandedCost, saveLandedCost, settleLc } from "@modules/landed_cost/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -23,19 +24,22 @@ async function run(work: () => Promise<unknown>, ok: string, to?: string): Promi
 
 export async function openLcAction(_p: Result, f: FormData) {
   const s = await requireSession();
+  const t = await getT();
   return run(
     () => openLc(s, { outletId: str(f, "outletId"), lcNo: str(f, "lcNo"), purchaseOrderId: str(f, "purchaseOrderId"), bankName: str(f, "bankName"), openedOn: str(f, "openedOn"), lcAmount: str(f, "lcAmount"), marginAmount: str(f, "marginAmount") || "0", chargesAmount: str(f, "chargesAmount") || "0", journalId: str(f, "journalId"), note: str(f, "note") }),
-    "LC opened.",
+    t("LC opened."),
     "/imports",
   );
 }
 export async function settleLcAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => settleLc(s, str(f, "id")), "LC settled.");
+  const t = await getT();
+  return run(() => settleLc(s, str(f, "id")), t("LC settled."));
 }
 
 export async function saveCostAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let id = str(f, "id");
   const kinds = f.getAll("kind").map(String);
   const labels = f.getAll("label").map(String);
@@ -54,25 +58,28 @@ export async function saveCostAction(_p: Result, f: FormData): Promise<Result> {
       lines,
     });
     id = c.id;
-  }, "Draft saved.");
+  }, t("Draft saved."));
   if (r && !r.ok) return r;
   if (!str(f, "id")) redirect(`/imports/costs/${id}`);
   return r;
 }
 export async function postCostAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => postLandedCost(s, str(f, "id")), "Spread onto the goods and booked.");
+  const t = await getT();
+  return run(() => postLandedCost(s, str(f, "id")), t("Spread onto the goods and booked."));
 }
 export async function deleteCostAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => deleteDraftLandedCost(s, str(f, "id")), "Deleted.", "/imports/costs");
+  const t = await getT();
+  return run(() => deleteDraftLandedCost(s, str(f, "id")), t("Deleted."), "/imports/costs");
 }
 export async function billCostAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let to = "";
   const r = await run(async () => {
     to = `/billing/${(await billLandedCost(s, str(f, "id"), { supplierId: str(f, "supplierId"), supplierRef: str(f, "supplierRef") || undefined })).id}`;
-  }, "Bill drafted.");
+  }, t("Bill drafted."));
   if (r && !r.ok) return r;
   redirect(to);
 }

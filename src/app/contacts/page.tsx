@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listParties } from "@modules/contacts/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../ui/can";
 
@@ -10,6 +11,7 @@ type Search = { q?: string; role?: string; inactive?: string; page?: string };
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const s = await requireSession();
+  const t = await getT();
   const page = Math.max(Number(sp.page) || 1, 1);
   const role = sp.role === "customer" || sp.role === "supplier" ? sp.role : undefined;
   const { rows, total } = await orNotFound(listParties(s, { q: sp.q, role, includeInactive: sp.inactive === "1", page }));
@@ -19,37 +21,37 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
 
   return (
     <main>
-      <h1>Contacts</h1>
+      <h1>{t("Contacts")}</h1>
       <form className="toolbar" action="/contacts">
-        <input name="q" defaultValue={sp.q ?? ""} placeholder="Search name, email, phone, BIN" aria-label="Search" style={{ minWidth: 260 }} />
-        <select name="role" defaultValue={role ?? ""} aria-label="Filter">
-          <option value="">Everyone</option>
-          <option value="customer">Customers</option>
-          <option value="supplier">Suppliers</option>
+        <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search name, email, phone, BIN")} aria-label={t("Search")} style={{ minWidth: 260 }} />
+        <select name="role" defaultValue={role ?? ""} aria-label={t("Filter")}>
+          <option value="">{t("Everyone")}</option>
+          <option value="customer">{t("Customers")}</option>
+          <option value="supplier">{t("Suppliers")}</option>
         </select>
         <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" name="inactive" value="1" defaultChecked={sp.inactive === "1"} /> Show inactive
+          <input type="checkbox" name="inactive" value="1" defaultChecked={sp.inactive === "1"} /> {t("Show inactive")}
         </label>
-        <button className="btn ghost" type="submit">Search</button>
-        {canAdd && <Link className="btn" href="/contacts/new">New contact</Link>}
-        {canAdd && <Link href="/contacts/import">Import CSV</Link>}
-        <a href="/api/export/contacts">Export CSV</a>
+        <button className="btn ghost" type="submit">{t("Search")}</button>
+        {canAdd && <Link className="btn" href="/contacts/new">{t("New contact")}</Link>}
+        {canAdd && <Link href="/contacts/import">{t("Import CSV")}</Link>}
+        <a href="/api/export/contacts">{t("Export CSV")}</a>
       </form>
       <div className="scroll">
         <table className="data">
           <thead>
-            <tr><th>Name</th><th>Type</th><th>Phone</th><th>Email</th><th>City</th></tr>
+            <tr><th>{t("Name")}</th><th>{t("Type")}</th><th>{t("Phone")}</th><th>{t("Email")}</th><th>{t("City")}</th></tr>
           </thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <Link href={`/contacts/${p.id}`}>{p.name}</Link> {!p.is_active && <span className="badge bad">Inactive</span>}
+                  <Link href={`/contacts/${p.id}`}>{p.name}</Link> {!p.is_active && <span className="badge bad">{t("Inactive")}</span>}
                 </td>
                 <td>
                   <div className="chips">
-                    {p.is_customer && <span className="chip">Customer</span>}
-                    {p.is_supplier && <span className="chip">Supplier</span>}
+                    {p.is_customer && <span className="chip">{t("Customer")}</span>}
+                    {p.is_supplier && <span className="chip">{t("Supplier")}</span>}
                   </div>
                 </td>
                 <td>{p.phone}</td>
@@ -58,14 +60,14 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="muted">No contacts match.</td></tr>
+              <tr><td colSpan={5} className="muted">{t("No contacts match.")}</td></tr>
             )}
           </tbody>
         </table>
       </div>
       <p className="muted">
-        {total} contact{total === 1 ? "" : "s"} · page {page} of {pages}{" "}
-        {page > 1 && <Link href={link(page - 1)}>← Previous</Link>} {page < pages && <Link href={link(page + 1)}>Next →</Link>}
+        {total === 1 ? t("1 contact") : t("{n} contacts", { n: total })} · {t("page {page} of {pages}", { page, pages })}{" "}
+        {page > 1 && <Link href={link(page - 1)}>{t("← Previous")}</Link>} {page < pages && <Link href={link(page + 1)}>{t("Next →")}</Link>}
       </p>
     </main>
   );

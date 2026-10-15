@@ -11,7 +11,7 @@ function Codes({ codes }: { codes: string[] }) {
   return (
     <div className="card" role="status">
       <h3>{t("Your recovery codes")}</h3>
-      <p>Keep these somewhere safe. Each one signs you in once if you lose your phone. They are shown only now.</p>
+      <p>{t("Keep these somewhere safe. Each one signs you in once if you lose your phone. They are shown only now.")}</p>
       <ul className="mono" style={{ columns: 2, listStyle: "none", padding: 0 }}>{codes.map((c) => <li key={c}>{c}</li>)}</ul>
     </div>
   );
@@ -31,7 +31,7 @@ export function SecurityManager({ enabled, recoveryLeft }: { enabled: boolean; r
   if (!enabled && !enrollment) {
     return (
       <div className="card">
-        <p>Add a second step to signing in: a 6-digit code from an authenticator app on your phone.</p>
+        <p>{t("Add a second step to signing in: a 6-digit code from an authenticator app on your phone.")}</p>
         <button className="btn" type="button" disabled={pending} onClick={() => start(async () => { const r = await startAction(); if (r.ok) setEnrollment(r.enrollment); else setMsg(r.message); })}>{t("Set up two-factor")}</button>
         {msg && <p role="alert" className="badge bad msg">{msg}</p>}
       </div>
@@ -41,11 +41,11 @@ export function SecurityManager({ enabled, recoveryLeft }: { enabled: boolean; r
   if (!enabled && enrollment) {
     return (
       <div className="card form">
-        <p>1. Scan this with your authenticator app (Google Authenticator, Authy, 1Password…).</p>
+        <p>{t("1. Scan this with your authenticator app (Google Authenticator, Authy, 1Password…).")}</p>
         <div dangerouslySetInnerHTML={{ __html: enrollment.qrSvg }} style={{ width: 192, background: "#fff", padding: 6, borderRadius: 8 }} />
-        <p className="muted">Or enter this key by hand: <span className="mono">{enrollment.secret}</span></p>
-        <p>2. Enter the 6-digit code it shows.</p>
-        <label>Code<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></label>
+        <p className="muted">{t("Or enter this key by hand:")} <span className="mono">{enrollment.secret}</span></p>
+        <p>{t("2. Enter the 6-digit code it shows.")}</p>
+        <label>{t("Code")}<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" /></label>
         {msg && <p role="alert" className="badge bad msg">{msg}</p>}
         <button className="btn" type="button" disabled={pending} onClick={() => start(async () => { const r = await confirmAction(code); if (r.ok) setCodes(r.recoveryCodes); else setMsg(r.message); })}>{t("Turn on")}</button>
       </div>
@@ -56,13 +56,13 @@ export function SecurityManager({ enabled, recoveryLeft }: { enabled: boolean; r
     <div className="grid">
       <div className="card form">
         <h3><span className="badge ok">{t("Yes")}</span> {t("Two-factor sign-in")}</h3>
-        <p className="muted">{recoveryLeft} recovery code(s) left.</p>
-        <label>A current code (or a recovery code)<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" /></label>
-        <button className="btn ghost" type="button" disabled={pending || !code} onClick={() => start(async () => { const r = await regenerateAction(code); if (r.ok) setCodes(r.recoveryCodes); else setMsg(r.message); })}>Make new recovery codes</button>
+        <p className="muted">{t("{n} recovery code(s) left.", { n: recoveryLeft })}</p>
+        <label>{t("A current code (or a recovery code)")}<input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" /></label>
+        <button className="btn ghost" type="button" disabled={pending || !code} onClick={() => start(async () => { const r = await regenerateAction(code); if (r.ok) setCodes(r.recoveryCodes); else setMsg(r.message); })}>{t("Make new recovery codes")}</button>
       </div>
       <div className="card form">
-        <h3>Turn it off</h3>
-        <label>Your password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
+        <h3>{t("Turn it off")}</h3>
+        <label>{t("Your password")}<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         <button className="btn ghost" type="button" disabled={pending || !code || !password} onClick={() => start(async () => { const r = await disableAction(password, code); setMsg(r.message); if (r.ok) location.reload(); })}>{t("Turn off two-factor")}</button>
         {msg && <p role="status" className="badge msg">{msg}</p>}
       </div>

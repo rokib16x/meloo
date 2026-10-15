@@ -10,6 +10,7 @@ import { listLocations } from "@modules/inventory/service";
 import { getPurchaseOrder } from "@modules/purchase/service";
 import { listReceipts } from "@modules/purchase_stock/service";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
@@ -23,6 +24,7 @@ export const dynamic = "force-dynamic";
 export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireSession();
+  const t = await getT();
   const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   const order = await getPurchaseOrder(s, id).catch(() => notFound());
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'purchase_stock' AND state = 'installed'")).rowCount)) === 1;
@@ -41,15 +43,15 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   return (
     <main style={{ maxWidth: 860 }}>
-      <PageHeader printable back={{ href: "/purchase", label: "Purchase orders" }} title={order.number} sub={<>{order.supplier_name} · total {order.total} (tax {order.tax_total})</>}
-        status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "confirmed", label: "Ordered" }, { key: "received", label: "Received" }, { key: "done", label: "Done" }]} current={order.status} cancelled={order.status === "cancelled"} />} />
+      <PageHeader printable back={{ href: "/purchase", label: t("Purchase orders") }} title={order.number} sub={<>{order.supplier_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</>}
+        status={<StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "confirmed", label: t("Ordered") }, { key: "received", label: t("Received") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
       {isDraft ? (
         <div className="card"><OrderForm dimensions={dimensions} order={order} suppliers={suppliers} products={products} outlets={outlets} /></div>
       ) : (
         <div className="scroll">
           <table className="data">
-            <thead><tr><th>Product</th><th style={{ textAlign: "right" }}>Ordered</th><th style={{ textAlign: "right" }}>Received</th><th style={{ textAlign: "right" }}>Cost</th><th style={{ textAlign: "right" }}>Tax</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
+            <thead><tr><th>{t("Product")}</th><th style={{ textAlign: "right" }}>{t("Ordered")}</th><th style={{ textAlign: "right" }}>{t("Received")}</th><th style={{ textAlign: "right" }}>{t("Cost")}</th><th style={{ textAlign: "right" }}>{t("Tax")}</th><th style={{ textAlign: "right" }}>{t("Amount")}</th></tr></thead>
             <tbody>
               {order.lines.map((l) => (
                 <tr key={l.id}>
@@ -67,25 +69,25 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       )}
 
       <div className="toolbar">
-        {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {isDraft && <Form action={deleteOrderAction} submit="Delete draft" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {isDraft && <Form action={deleteOrderAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {canBill && (
-          <Form action={billOrderAction} submit="Create bill for what was received" className="">
+          <Form action={billOrderAction} submit={t("Create bill for what was received")} className="">
             <input type="hidden" name="orderId" value={order.id} />
-            <label>Supplier&apos;s invoice no. <input name="supplierRef" /></label>
+            <label>{t("Supplier's invoice no.")} <input name="supplierRef" /></label>
           </Form>
         )}
       </div>
 
       {glue && open && remaining.length > 0 && places.length > 0 && (
         <>
-          <h2>Receive goods</h2>
+          <h2>{t("Receive goods")}</h2>
           <div className="card">
-            <Form action={createReceiptAction} submit="Draft receipt">
+            <Form action={createReceiptAction} submit={t("Draft receipt")}>
               <input type="hidden" name="orderId" value={order.id} />
               <label>
-                Into
+                {t("Into")}
                 <select name="locationId">
                   {places.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
@@ -94,12 +96,12 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
               </label>
               {remaining.map((l) => (
                 <fieldset key={l.id}>
-                  <legend>{l.product_name}: {Number(l.qty) - Number(l.qty_received)} still to come</legend>
+                  <legend>{t("{product}: {n} still to come", { product: l.product_name, n: Number(l.qty) - Number(l.qty_received) })}</legend>
                   <input type="hidden" name="lineId" value={l.id} />
                   <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
-                    <label>Received now<input name={`qty:${l.id}`} inputMode="decimal" /></label>
-                    <label>Batch number<input name={`lot:${l.id}`} /></label>
-                    <label>Expiry<input name={`exp:${l.id}`} type="date" /></label>
+                    <label>{t("Received now")}<input name={`qty:${l.id}`} inputMode="decimal" /></label>
+                    <label>{t("Batch number")}<input name={`lot:${l.id}`} /></label>
+                    <label>{t("Expiry")}<input name={`exp:${l.id}`} type="date" /></label>
                   </div>
                 </fieldset>
               ))}
@@ -110,19 +112,19 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
       {receipts.length > 0 && (
         <>
-          <h2>Receipts</h2>
+          <h2>{t("Receipts")}</h2>
           {receipts.map((r) => (
             <div className="card" key={r.id} style={{ marginBottom: 12 }}>
-              <strong>{r.number}</strong> <span className={`badge ${r.status === "done" ? "ok" : "info"}`}>{r.status}</span> <span className="muted">into {r.location_name}</span>
+              <strong>{r.number}</strong> <span className={`badge ${r.status === "done" ? "ok" : "info"}`}>{t(r.status)}</span> <span className="muted">{t("into {place}", { place: r.location_name })}</span>
               <ul>
                 {r.lines.map((l) => (
-                  <li key={l.id}>{l.product_name}: {Number(l.qty)} {l.lot_code && <span className="mono">batch {l.lot_code}</span>} {l.expiry_date && `expires ${l.expiry_date}`}</li>
+                  <li key={l.id}>{l.product_name}: {Number(l.qty)} {l.lot_code && <span className="mono">{t("batch {code}", { code: l.lot_code })}</span>} {l.expiry_date && t("expires {date}", { date: l.expiry_date })}</li>
                 ))}
               </ul>
               {r.status === "draft" && (
                 <div className="toolbar">
-                  <Form action={validateReceiptAction} submit="Validate: goods are in" className=""><input type="hidden" name="id" value={r.id} /></Form>
-                  <Form action={deleteReceiptAction} submit="Discard draft" className=""><input type="hidden" name="id" value={r.id} /></Form>
+                  <Form action={validateReceiptAction} submit={t("Validate: goods are in")} className=""><input type="hidden" name="id" value={r.id} /></Form>
+                  <Form action={deleteReceiptAction} submit={t("Discard draft")} className=""><input type="hidden" name="id" value={r.id} /></Form>
                 </div>
               )}
             </div>

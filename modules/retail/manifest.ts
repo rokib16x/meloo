@@ -3,7 +3,7 @@ import { defineModule } from "@/platform/modules/define";
 /** Shop floor basics beyond the product card: carton and pack barcodes, price lists with quantity breaks, wholesale and loyalty prices. */
 export default defineModule({
   name: "retail",
-  version: "0.3.0",
+  version: "0.4.0",
   label: "Retail",
   category: "Sales",
   application: true,
@@ -15,7 +15,7 @@ export default defineModule({
     "retail.loyalty": { table: "retail_loyalty_entry", shared: true },
     "retail.giftcard": { table: "retail_gift_card", shared: true },
   },
-  ownedTables: ["retail_customer_list", "retail_price", "retail_price_list", "retail_barcode", "retail_promo", "retail_loyalty_setting", "retail_loyalty_entry", "retail_gift_entry", "retail_gift_card"],
+  ownedTables: ["retail_coupon_use", "retail_customer_list", "retail_price", "retail_price_list", "retail_barcode", "retail_promo", "retail_loyalty_setting", "retail_loyalty_entry", "retail_gift_entry", "retail_gift_card"],
   // Points are a ledger: once there are entries, uninstalling is refused.
   appendOnlyTables: ["retail_loyalty_entry", "retail_gift_entry"],
   groups: [

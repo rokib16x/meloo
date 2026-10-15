@@ -6,6 +6,7 @@ import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, register
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { UserError } from "@/platform/errors";
 import { failure, type Result } from "../ui/result";
 
@@ -38,6 +39,7 @@ async function run(work: () => Promise<unknown>, ok: string, to?: string): Promi
 
 export async function saveInvoiceAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let id = str(f, "id");
   const r = await run(async () => {
     const inv = await saveInvoice(s, {
@@ -56,44 +58,50 @@ export async function saveInvoiceAction(_p: Result, f: FormData): Promise<Result
       lines: lines(f),
     });
     id = inv.id;
-  }, "Draft saved.");
+  }, t("Draft saved."));
   if (r && !r.ok) return r;
   if (!str(f, "id")) redirect(`/billing/${id}`);
   return r;
 }
 export async function postInvoiceAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => postInvoice(s, str(f, "id")), "Posted.");
+  const t = await getT();
+  return run(() => postInvoice(s, str(f, "id")), t("Posted."));
 }
 export async function cancelInvoiceAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => cancelInvoice(s, str(f, "id")), "Cancelled and reversed in the books.");
+  const t = await getT();
+  return run(() => cancelInvoice(s, str(f, "id")), t("Cancelled and reversed in the books."));
 }
 export async function deleteInvoiceAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => deleteDraftInvoice(s, str(f, "id")), "Deleted.", "/billing");
+  const t = await getT();
+  return run(() => deleteDraftInvoice(s, str(f, "id")), t("Deleted."), "/billing");
 }
 export async function invoiceOrderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let to = "";
   const r = await run(async () => {
     to = `/billing/${(await invoiceSalesOrder(s, str(f, "orderId"))).id}`;
-  }, "Invoice drafted.");
+  }, t("Invoice drafted."));
   if (r && !r.ok) return r;
   redirect(to);
 }
 export async function billOrderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   let to = "";
   const r = await run(async () => {
     to = `/billing/${(await billPurchaseOrder(s, str(f, "orderId"), { supplierRef: str(f, "supplierRef") || undefined })).id}`;
-  }, "Bill drafted.");
+  }, t("Bill drafted."));
   if (r && !r.ok) return r;
   redirect(to);
 }
 
 export async function registerPaymentAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const invoiceId = str(f, "invoiceId");
   return run(
     async () => {
@@ -113,27 +121,31 @@ export async function registerPaymentAction(_p: Result, f: FormData): Promise<Re
         autoApply: !invoiceId && f.get("autoApply") === "yes",
       });
     },
-    "Payment recorded.",
+    t("Payment recorded."),
     str(f, "after") || undefined,
   );
 }
 export async function unapplyAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => unallocate(s, str(f, "id")), "Un-applied.");
+  const t = await getT();
+  return run(() => unallocate(s, str(f, "id")), t("Un-applied."));
 }
 export async function cancelPaymentAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => cancelPayment(s, str(f, "id")), "Payment cancelled.");
+  const t = await getT();
+  return run(() => cancelPayment(s, str(f, "id")), t("Payment cancelled."));
 }
 
 export async function saveTaxAction(_p: Result, f: FormData) {
   const s = await requireSession();
+  const t = await getT();
   const scope = str(f, "scope");
-  return run(() => saveTax(s, { name: str(f, "name"), rate: str(f, "rate"), scope: scope === "sales" || scope === "purchase" ? scope : "both" }), "Tax added.");
+  return run(() => saveTax(s, { name: str(f, "name"), rate: str(f, "rate"), scope: scope === "sales" || scope === "purchase" ? scope : "both" }), t("Tax added."));
 }
 export async function saveTermAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => saveTerm(s, { name: str(f, "name"), days: Number(str(f, "days")) }), "Payment terms added.");
+  const t = await getT();
+  return run(() => saveTerm(s, { name: str(f, "name"), days: Number(str(f, "days")) }), t("Payment terms added."));
 }
 export async function toggleTaxAction(f: FormData): Promise<void> {
   const s = await requireSession();
@@ -159,10 +171,11 @@ export async function sendFollowupAction(f: FormData): Promise<void> {
 
 export async function batchPayAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const r = await registerBatchPayments(s, { kind: str(f, "kind") === "in" ? "in" : "out", date: str(f, "date"), journalId: str(f, "journalId"), outletId: str(f, "outletId"), invoiceIds: f.getAll("invoiceIds").map(String) });
     revalidatePath("/billing", "layout");
-    return { ok: true, message: `${r.payments} payment${r.payments === 1 ? "" : "s"} recorded, ${r.total} in total.` };
+    return { ok: true, message: r.payments === 1 ? t("1 payment recorded, {total} in total.", { total: r.total }) : t("{n} payments recorded, {total} in total.", { n: r.payments, total: r.total }) };
   } catch (e) {
     return failure(e);
   }
@@ -170,11 +183,12 @@ export async function batchPayAction(_p: Result, f: FormData): Promise<Result> {
 
 export async function createPositionAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const mappings = str(f, "mappings").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
     const [from = "", to = ""] = l.split(/\s*(?:=|>|->)\s*/);
     return { from: from.replace("%", ""), to: to.replace("%", "") };
   });
-  return run(() => createFiscalPosition(s, { name: str(f, "name"), mappings }), "Fiscal position added.");
+  return run(() => createFiscalPosition(s, { name: str(f, "name"), mappings }), t("Fiscal position added."));
 }
 
 export async function assignPositionAction(f: FormData): Promise<void> {
@@ -185,11 +199,12 @@ export async function assignPositionAction(f: FormData): Promise<void> {
 
 export async function revalueAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const { revalueForeignBalances } = await import("@modules/billing/revaluation");
     const r = await revalueForeignBalances(s, { asOf: str(f, "asOf") });
     revalidatePath("/billing", "layout");
-    return { ok: true, message: `Done. ${r.lines} balance${r.lines === 1 ? "" : "s"} revalued; net ${Number(r.net) >= 0 ? "gain" : "loss"} ${r.net.replace("-", "")}. It reverses the next day.` };
+    return { ok: true, message: Number(r.net) >= 0 ? t("Done. {n} balance(s) revalued; net gain {amount}. It reverses the next day.", { n: r.lines, amount: r.net.replace("-", "") }) : t("Done. {n} balance(s) revalued; net loss {amount}. It reverses the next day.", { n: r.lines, amount: r.net.replace("-", "") }) };
   } catch (e) {
     return failure(e);
   }

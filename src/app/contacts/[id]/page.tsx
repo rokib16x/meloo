@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RecordExtras } from "../../ui/record-extras";
 import { notFound } from "next/navigation";
 import { getParty, partyAccess } from "@modules/contacts/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { NotFoundError } from "@/platform/data/crud";
 import { Form } from "../../ui/form";
@@ -16,6 +17,7 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   const { id } = await params;
   const s = await requireSession();
+  const t = await getT();
   const party = await getParty(s, id).catch((e) => {
     if (e instanceof NotFoundError || e?.name === "ForbiddenError" || /invalid input syntax/.test(String(e?.message))) notFound();
     throw e;
@@ -24,29 +26,29 @@ export default async function ContactPage({ params, searchParams }: { params: Pr
   const [canEdit, canDelete] = await Promise.all([userCan(s, "contacts.party", "write"), userCan(s, "contacts.party", "delete")]);
   return (
     <main style={{ maxWidth: 560 }}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">← Contacts</Link></nav>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">{t("← Contacts")}</Link></nav>
       <h1>{party.name}</h1>
       <div className="card"><ContactForm party={party} readOnly={!canEdit} access={await partyAccess(s)} /></div>
       {portalOn && (
         <>
-          <h2>Customer portal</h2>
+          <h2>{t("Customer portal")}</h2>
           <div className="card">
-            <p className="muted">Let this customer sign in to see their own invoices and what they owe. They get an email with a link to choose a password.</p>
-            {sp.portal && <p role="status" className="badge ok msg">Invitation queued.</p>}
+            <p className="muted">{t("Let this customer sign in to see their own invoices and what they owe. They get an email with a link to choose a password.")}</p>
+            {sp.portal && <p role="status" className="badge ok msg">{t("Invitation queued.")}</p>}
             {sp.portalError && <p role="alert" className="badge bad msg">{sp.portalError}</p>}
-            <form action={invitePortalAction}><input type="hidden" name="id" value={party.id} /><button className="btn" type="submit">Invite to the portal</button></form>
+            <form action={invitePortalAction}><input type="hidden" name="id" value={party.id} /><button className="btn" type="submit">{t("Invite to the portal")}</button></form>
           </div>
         </>
       )}
       {canDelete && (
         <>
-          <h2>Delete contact</h2>
+          <h2>{t("Delete contact")}</h2>
           <div className="card">
-            <p className="muted">Contacts used in orders or invoices can&apos;t be deleted; mark them inactive instead.</p>
-            <Form action={deleteContactAction} submit="Delete contact">
+            <p className="muted">{t("Contacts used in orders or invoices can't be deleted; mark them inactive instead.")}</p>
+            <Form action={deleteContactAction} submit={t("Delete contact")}>
               <input type="hidden" name="id" value={party.id} />
               <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
-                <input type="checkbox" name="confirm" value="yes" /> I want to delete this contact.
+                <input type="checkbox" name="confirm" value="yes" /> {t("I want to delete this contact.")}
               </label>
             </Form>
           </div>

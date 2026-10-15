@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getOrder, listSessions } from "@modules/pos/service";
 import { getTab, listTables, menu } from "@modules/restaurant/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { PageHeader, StatusBar } from "../../../ui/page-header";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function TabPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireSession();
+  const t = await getT();
   const tab = await orNotFound(getTab(s, id));
   const open = tab.status === "open";
   const items = open ? await orNotFound(menu(s)) : [];
@@ -24,9 +26,9 @@ export default async function TabPage({ params }: { params: Promise<{ id: string
   const canVoidSent = await userCan(s, "restaurant.tab", "void_sent");
   return (
     <main>
-      <PageHeader back={{ href: "/restaurant", label: "Floor" }} title={<>{tab.table_name ?? "Takeaway"} <span className="muted">{tab.number}</span></>}
-        sub={<>{tab.guests} guests{tab.pos_order_id && <> · <Link href={`/pos/orders/${tab.pos_order_id}`}>receipt</Link></>}</>}
-        status={<StatusBar steps={[{ key: "open", label: "Open" }, { key: "paid", label: "Paid" }]} current={tab.status} cancelled={tab.status === "void"} />} />
+      <PageHeader back={{ href: "/restaurant", label: t("Floor") }} title={<>{tab.table_name ?? t("Takeaway")} <span className="muted">{tab.number}</span></>}
+        sub={<>{t("{n} guests", { n: tab.guests })}{tab.pos_order_id && <> · <Link href={`/pos/orders/${tab.pos_order_id}`}>{t("receipt")}</Link></>}</>}
+        status={<StatusBar steps={[{ key: "open", label: t("Open") }, { key: "paid", label: t("Paid") }]} current={tab.status} cancelled={tab.status === "void"} />} />
       <TabBoard tabId={id} open={open} taxRate={String(Number(taxRate))} canVoidSent={canVoidSent} final={order ? { tax: order.tax_total, total: order.total } : undefined} subtotal={tab.subtotal}
         items={items.map((i) => ({ id: i.id, name: i.name, price: i.price, station: i.station, groups: i.groups }))}
         lines={tab.lines.map((l) => ({ id: l.id, name: l.product_name, qty: l.qty, unit: l.unit_price, total: l.line_total, options: l.modifiers.map((m) => m.name).join(", "), note: l.note, status: l.status }))}

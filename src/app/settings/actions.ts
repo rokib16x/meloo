@@ -15,6 +15,7 @@ import { resetTemplate, saveTemplate } from "@/platform/mail/templates";
 import { createApiToken, revokeApiToken } from "@/platform/api/tokens";
 import { createWebhook, deleteWebhook, setWebhookActive } from "@/platform/webhooks";
 import { failure, type Result } from "../ui/result";
+import { getT } from "@/i18n/server";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const ids = (f: FormData, k: string) => f.getAll(k).map(String);
@@ -47,6 +48,7 @@ export async function createUserAction(_p: Result, form: FormData): Promise<Resu
 }
 
 export async function inviteUserAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   try {
     await inviteUser(a, { email: str(form, "email"), name: str(form, "name"), roleIds: ids(form, "roleIds") });
@@ -54,10 +56,11 @@ export async function inviteUserAction(_p: Result, form: FormData): Promise<Resu
     return failure(err);
   }
   revalidatePath("/settings/users");
-  return { ok: true, message: "Invitation queued. They will get an email with a link to set their password (see Settings → Outbox)." };
+  return { ok: true, message: t("Invitation queued. They will get an email with a link to set their password (see Settings → Outbox).") };
 }
 
 export async function saveUserAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   const id = str(form, "id");
   try {
@@ -67,20 +70,22 @@ export async function saveUserAction(_p: Result, form: FormData): Promise<Result
     return failure(err);
   }
   revalidatePath("/settings/users");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function resetPasswordAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   try {
     await resetUserPassword(a, str(form, "id"), str(form, "password"));
   } catch (err) {
     return failure(err);
   }
-  return { ok: true, message: "Password reset. They must choose a new one when they sign in, and were signed out everywhere." };
+  return { ok: true, message: t("Password reset. They must choose a new one when they sign in, and were signed out everywhere.") };
 }
 
 export async function saveRoleAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   const id = str(form, "id");
   let newId: string | undefined;
@@ -92,12 +97,13 @@ export async function saveRoleAction(_p: Result, form: FormData): Promise<Result
   }
   revalidatePath("/settings/roles");
   if (newId) redirect(`/settings/roles/${newId}`);
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function deleteRoleAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
-  if (form.get("confirm") !== "yes") return { ok: false, message: "Tick the box to confirm." };
+  if (form.get("confirm") !== "yes") return { ok: false, message: t("Tick the box to confirm.") };
   try {
     await deleteRole(a, str(form, "id"));
   } catch (err) {
@@ -129,6 +135,7 @@ export async function createOutletAction(_p: Result, form: FormData): Promise<Re
 }
 
 export async function saveOutletAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await orgActor();
   try {
     await updateOutlet(a, str(form, "id"), { name: str(form, "name"), code: str(form, "code"), isActive: form.get("active") === "yes" });
@@ -136,27 +143,30 @@ export async function saveOutletAction(_p: Result, form: FormData): Promise<Resu
     return err instanceof OrgError ? { ok: false, message: err.message } : failure(err);
   }
   revalidatePath("/settings/outlets");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function resetTwoFactorAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   try {
     await adminResetTwoFactor(s, str(form, "id"));
   } catch (err) {
     return failure(err);
   }
-  return { ok: true, message: "Two-factor removed. They were signed out and can set it up again." };
+  return { ok: true, message: t("Two-factor removed. They were signed out and can set it up again.") };
 }
 
 export async function retryJobAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   const ok = await retryJob(s.tenantId, str(form, "id")).catch(() => false);
   revalidatePath("/settings/jobs");
-  return ok ? { ok: true, message: "Queued to run again." } : { ok: false, message: "That job can't be retried." };
+  return ok ? { ok: true, message: t("Queued to run again.") } : { ok: false, message: t("That job can't be retried.") };
 }
 
 export async function createFieldAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   try {
     await createField(s, catalogue, {
@@ -168,10 +178,11 @@ export async function createFieldAction(_p: Result, form: FormData): Promise<Res
     return failure(err);
   }
   revalidatePath("/settings/fields");
-  return { ok: true, message: "Field added." };
+  return { ok: true, message: t("Field added.") };
 }
 
 export async function toggleFieldAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   try {
     await updateField(s, str(form, "id"), { isActive: str(form, "active") === "yes" });
@@ -180,10 +191,11 @@ export async function toggleFieldAction(_p: Result, form: FormData): Promise<Res
     return failure(err);
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function fieldRuleAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const s = await requireGroup("base.security_admin");
   try {
     await setFieldRule(s, catalogue, { entity: str(form, "entity"), field: str(form, "field"), readGroups: ids(form, "read"), writeGroups: ids(form, "write") });
@@ -192,16 +204,17 @@ export async function fieldRuleAction(_p: Result, form: FormData): Promise<Resul
     return failure(err);
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 // ---------------------------------------------------------------- API tokens and webhooks
 
 export async function createTokenAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   try {
     const token = await createApiToken(a, str(form, "name"), str(form, "scope") === "write" ? "write" : "read");
-    return { ok: true, message: `Copy it now, it is not shown again: ${token}` };
+    return { ok: true, message: t("Copy it now, it is not shown again: {token}", { token }) };
   } catch (err) {
     return failure(err);
   }
@@ -213,11 +226,12 @@ export async function revokeTokenAction(form: FormData): Promise<void> {
 }
 
 export async function createWebhookAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   try {
     const secret = await createWebhook(a, { url: str(form, "url"), events: ids(form, "events") });
     revalidatePath("/settings/api");
-    return { ok: true, message: `Saved. Signing secret (shown once): ${secret}` };
+    return { ok: true, message: t("Saved. Signing secret (shown once): {secret}", { secret }) };
   } catch (err) {
     return failure(err);
   }
@@ -234,6 +248,7 @@ export async function deleteWebhookAction(form: FormData): Promise<void> {
 }
 
 export async function saveTemplateAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
   const a = await actor();
   try {
     await saveTemplate(a, str(form, "key"), { subject: str(form, "subject"), body: str(form, "body") });
@@ -241,7 +256,7 @@ export async function saveTemplateAction(_p: Result, form: FormData): Promise<Re
     return failure(err);
   }
   revalidatePath("/settings/mail");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function resetTemplateAction(form: FormData): Promise<void> {

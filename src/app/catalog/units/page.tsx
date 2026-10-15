@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listCategories, listUnits } from "@modules/catalog/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
@@ -9,23 +10,24 @@ export const dynamic = "force-dynamic";
 
 export default async function UnitsPage() {
   const s = await requireSession();
+  const t = await getT();
   const [{ units, categories: kinds }, cats, canEdit] = await orNotFound(Promise.all([listUnits(s), listCategories(s), userCan(s, "catalog.uom", "create")]));
   return (
     <main>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
-      <h1>Units and categories</h1>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">{t("← Products")}</Link></nav>
+      <h1>{t("Units and categories")}</h1>
 
-      <h2>Units</h2>
-      <p className="muted">Units of the same kind convert exactly into each other. The base unit of each kind is 1.</p>
+      <h2>{t("Units")}</h2>
+      <p className="muted">{t("Units of the same kind convert exactly into each other. The base unit of each kind is 1.")}</p>
       <div className="scroll">
         <table className="data">
-          <thead><tr><th>Kind</th><th>Unit</th><th>Equals (base units)</th></tr></thead>
+          <thead><tr><th>{t("Kind")}</th><th>{t("Unit")}</th><th>{t("Equals (base units)")}</th></tr></thead>
           <tbody>
             {kinds.flatMap((k) =>
               units.filter((u) => u.category_id === k.id).sort((a, b) => Number(a.ratio) - Number(b.ratio)).map((u) => (
                 <tr key={u.id}>
                   <td>{k.name}</td>
-                  <td>{u.name} {u.is_base && <span className="chip">Base</span>}</td>
+                  <td>{u.name} {u.is_base && <span className="chip">{t("Base")}</span>}</td>
                   <td className="num">{Number(u.ratio)}</td>
                 </tr>
               )),
@@ -35,9 +37,9 @@ export default async function UnitsPage() {
       </div>
       {canEdit && (
         <div className="card" style={{ maxWidth: 480, marginTop: 16 }}>
-          <Form action={addUnitAction} submit="Add unit">
+          <Form action={addUnitAction} submit={t("Add unit")}>
             <label>
-              Kind
+              {t("Kind")}
               <select name="categoryId">
                 {kinds.map((k) => (
                   <option key={k.id} value={k.id}>{k.name}</option>
@@ -45,36 +47,36 @@ export default async function UnitsPage() {
               </select>
             </label>
             <label>
-              Name (for example: carton 10kg)
+              {t("Name (for example: carton 10kg)")}
               <input name="name" required />
             </label>
             <label>
-              Equals how many base units?
+              {t("Equals how many base units?")}
               <input name="ratio" inputMode="decimal" required placeholder="10" />
             </label>
           </Form>
         </div>
       )}
 
-      <h2>Product categories</h2>
+      <h2>{t("Product categories")}</h2>
       <div className="chips" style={{ marginBottom: 16 }}>
         {cats.map((c) => (
           <span className="chip" key={c.id}>{c.name}</span>
         ))}
-        {cats.length === 0 && <span className="muted">No categories yet.</span>}
+        {cats.length === 0 && <span className="muted">{t("No categories yet.")}</span>}
       </div>
       {canEdit && (
         <div className="card" style={{ maxWidth: 480 }}>
-          <Form action={addCategoryAction} submit="Add category">
+          <Form action={addCategoryAction} submit={t("Add category")}>
             <label>
-              Name
+              {t("Name")}
               <input name="name" required />
             </label>
           </Form>
           {cats.length > 0 && (
-            <Form action={deleteCategoryAction} submit="Delete category">
+            <Form action={deleteCategoryAction} submit={t("Delete category")}>
               <label>
-                Delete an unused category
+                {t("Delete an unused category")}
                 <select name="id">
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>

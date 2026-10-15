@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useT } from "@/i18n/client";
 import { DISPLAY_CHANNEL, type DisplayState } from "../../display/board";
 import { enqueue, flag, loadQueue, remove, type QueuedSale } from "./offline";
 import { batchesAction, checkoutAction, giftBalanceAction, loyaltyAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
@@ -31,11 +32,13 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   /** Gift cards and loyalty points can be taken as payment (the retail pack is on). */
   vouchers?: boolean;
 }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [cart, setCart] = useState<Line[]>([]);
   const [customer, setCustomer] = useState("");
   const [method, setMethod] = useState<Method>("cash");
   const [tendered, setTendered] = useState("");
+  const [coupon, setCoupon] = useState("");
   const [giftCode, setGiftCode] = useState("");
   const [giftAmount, setGiftAmount] = useState("");
   const [giftLeft, setGiftLeft] = useState<string | null | undefined>(undefined);
@@ -60,15 +63,15 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   }, [q, products]);
 
   // Ask the server what each line costs (price lists, quantity breaks) whenever the basket or the customer changes.
-  const basketKey = JSON.stringify(cart.map((l) => [l.p.id, l.qty])) + customer;
+  const basketKey = JSON.stringify(cart.map((l) => [l.p.id, l.qty])) + customer + coupon.trim().toUpperCase();
   useEffect(() => {
     if (cart.length === 0) { setPrices({}); return; }
     let live = true;
-    const t = setTimeout(async () => {
-      const res = await quoteAction({ outletId, customerId: customer || undefined, lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty) })) }).catch(() => null);
+    const timer = setTimeout(async () => {
+      const res = await quoteAction({ outletId, customerId: customer || undefined, coupons: coupon.trim() ? [coupon.trim()] : undefined, lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty) })) }).catch(() => null);
       if (live && res) setPrices(Object.fromEntries(cart.map((l, i) => [l.key, res[i]!])));
     }, 150);
-    return () => { live = false; clearTimeout(t); };
+    return () => { live = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basketKey]);
 
@@ -105,7 +108,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     if (p.tracking === "none" && p.schedule === "otc") return push(p, qty);
     start(async () => {
       const [batches, rx] = await Promise.all([p.tracking !== "none" ? batchesAction(outletId, p.id) : Promise.resolve([]), p.schedule !== "otc" && customer ? rxLinesAction(customer, p.id) : Promise.resolve([])]);
-      if (p.schedule !== "otc" && !customer) { setError(`${p.name} needs a prescription: choose the patient as the customer first.`); return; }
+      if (p.schedule !== "otc" && !customer) { setError(t("{name} needs a prescription: choose the patient as the customer first.", { name: p.name })); return; }
       setChosenLot(""); setChosenRx(rx[0]?.id ?? "");
       setPick({ p, qty, batches, rx });
     });
@@ -114,11 +117,11 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     if (!pick) return;
     const extra: Record<string, string> = {};
     let note = "";
-    if (chosenLot) { extra.lotId = chosenLot; note = "batch " + (pick.batches.find((b) => b.lotId === chosenLot)?.code ?? ""); }
+    if (chosenLot) { extra.lotId = chosenLot; note = t("batch {code}", { code: pick.batches.find((b) => b.lotId === chosenLot)?.code ?? "" }); }
     if (pick.p.schedule !== "otc") {
-      if (!chosenRx) { setError("Choose the prescription line."); return; }
+      if (!chosenRx) { setError(t("Choose the prescription line.")); return; }
       extra.rxLineId = chosenRx;
-      note = [note, "Rx " + (pick.rx.find((r) => r.id === chosenRx)?.number ?? "")].filter(Boolean).join(" · ");
+      note = [note, t("Rx {number}", { number: pick.rx.find((r) => r.id === chosenRx)?.number ?? "" })].filter(Boolean).join(" · ");
     }
     push(pick.p, pick.qty, extra, note);
     setPick(null);
@@ -132,7 +135,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     start(async () => {
       const hit = await lookupAction(code).catch(() => null);
       const p = hit ? products.find((x) => x.id === hit.productId) : shown.length === 1 ? shown[0] : undefined;
-      if (!p) { setError(`No product for “${code}”.`); return; }
+      if (!p) { setError(t("No product for “{code}”.", { code })); return; }
       setError("");
       add(p, hit ? Number(hit.qty) : 1);
       setQ("");
@@ -170,6 +173,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     setError("");
     const input = {
       clientId: crypto.randomUUID(),
+      coupons: coupon.trim() ? [coupon.trim()] : [],
       sessionId,
       customerId: customer || undefined,
       lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty), discountPct: String(l.disc), extra: l.extra })),
@@ -179,17 +183,17 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
         ...(due > 0 ? [{ method, amount: fmt(method === "cash" ? Math.max(paid, due) : due) }] : []),
       ],
     };
-    const done = () => { setCart([]); setTendered(""); setMethod("cash"); setGiftCode(""); setGiftAmount(""); setGiftLeft(undefined); setPointsAmount(""); };
+    const done = () => { setCart([]); setTendered(""); setMethod("cash"); setGiftCode(""); setGiftAmount(""); setGiftLeft(undefined); setPointsAmount(""); setCoupon(""); };
     start(async () => {
       let res: Awaited<ReturnType<typeof checkoutAction>>;
       try {
         res = await checkoutAction(input);
       } catch {
         // No connection (or the reply was lost): keep the sale on this device and send it when we can. Sending it twice is harmless.
-        if (giftCode || cents(pointsAmount || "0") > 0) { setError("Gift cards and points need a connection. Take another payment, or wait until it is back."); return; }
+        if (giftCode || cents(pointsAmount || "0") > 0) { setError(t("Gift cards and points need a connection. Take another payment, or wait until it is back.")); return; }
         const n = loadQueue().length + 1;
-        setQueue(enqueue({ clientId: input.clientId, at: new Date().toISOString(), label: `Offline sale ${n}`, total: fmt(total), input }));
-        setReceipt({ number: `Offline sale ${n}`, total: fmt(total), change: fmt(change), orderId: "", offline: true });
+        setQueue(enqueue({ clientId: input.clientId, at: new Date().toISOString(), label: t("Offline sale {n}", { n }), total: fmt(total), input }));
+        setReceipt({ number: t("Offline sale {n}", { n }), total: fmt(total), change: fmt(change), orderId: "", offline: true });
         done();
         return;
       }
@@ -217,99 +221,102 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
 
   const keepOffline = async () => {
     const reg = await navigator.serviceWorker?.ready;
-    if (!reg?.active) { setKeepMsg("Offline use isn't available in this browser."); return; }
+    if (!reg?.active) { setKeepMsg(t("Offline use isn't available in this browser.")); return; }
     reg.active.postMessage({ type: "keep-till", url: location.pathname });
-    setKeepMsg("Done. This till will open without a connection on this device. Sign out on shared devices: that clears it.");
+    setKeepMsg(t("Done. This till will open without a connection on this device. Sign out on shared devices: that clears it."));
   };
 
   return (
     <div className="till">
-      <section className="till-products" aria-label="Products">
-        <input ref={search} className="till-search" type="search" placeholder="Search, or scan a barcode and press Enter" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={scan} autoFocus />
+      <section className="till-products" aria-label={t("Products")}>
+        <input ref={search} className="till-search" type="search" placeholder={t("Search, or scan a barcode and press Enter")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={scan} autoFocus />
         <div className="till-grid">
           {shown.map((p) => (
             <button key={p.id} type="button" className="till-item" onClick={() => add(p)}>
-              <span className="till-item-name">{p.name}{p.schedule !== "otc" && <span className="badge warn" style={{ marginLeft: 6 }}>{p.schedule === "rx" ? "Rx" : "Controlled"}</span>}</span>
-              <span className="till-item-price num">{clean(p.price)}{p.tracking !== "none" ? " · batches" : ""}</span>
+              <span className="till-item-name">{p.name}{p.schedule !== "otc" && <span className="badge warn" style={{ marginLeft: 6 }}>{p.schedule === "rx" ? t("Rx") : t("Controlled")}</span>}</span>
+              <span className="till-item-price num">{clean(p.price)}{p.tracking !== "none" ? " · " + t("batches") : ""}</span>
             </button>
           ))}
-          {shown.length === 0 && <p className="muted">Nothing matches.</p>}
+          {shown.length === 0 && <p className="muted">{t("Nothing matches.")}</p>}
         </div>
       </section>
 
-      <aside className="till-cart" aria-label="Sale">
-        <p className="muted"><a href="/pos/display" target="_blank" rel="noopener">Open the customer screen</a></p>
+      <aside className="till-cart" aria-label={t("Sale")}>
+        <p className="muted"><a href="/pos/display" target="_blank" rel="noopener">{t("Open the customer screen")}</a></p>
         {(!online || queue.length > 0) && (
           <div className={`till-offline ${queue.some((x) => x.error) ? "bad" : ""}`} role="status">
-            <strong>{online ? "Saved sales" : "No connection"}</strong>
-            <span>{queue.filter((x) => !x.error).length} sale{queue.filter((x) => !x.error).length === 1 ? "" : "s"} waiting to be sent{online ? "" : ". You can keep selling."}</span>
-            {online && queue.some((x) => !x.error) && <button type="button" className="btn ghost small" onClick={() => void sync()}>Send now</button>}
+            <strong>{online ? t("Saved sales") : t("No connection")}</strong>
+            <span>{queue.filter((x) => !x.error).length === 1 ? t("{n} sale waiting to be sent", { n: 1 }) : t("{n} sales waiting to be sent", { n: queue.filter((x) => !x.error).length })}{online ? "" : t(". You can keep selling.")}</span>
+            {online && queue.some((x) => !x.error) && <button type="button" className="btn ghost small" onClick={() => void sync()}>{t("Send now")}</button>}
             {queue.filter((x) => x.error).map((x) => (
-              <div key={x.clientId} className="badge bad msg">{x.label} ({x.total}) could not be recorded: {x.error} <button type="button" className="btn ghost small" onClick={() => setQueue(remove(x.clientId))}>Dismiss</button></div>
+              <div key={x.clientId} className="badge bad msg">{t("{label} ({total}) could not be recorded:", { label: x.label, total: x.total })} {x.error} <button type="button" className="btn ghost small" onClick={() => setQueue(remove(x.clientId))}>{t("Dismiss")}</button></div>
             ))}
           </div>
         )}
         {receipt && (
           <div className="till-receipt" role="status">
-            <strong>{receipt.offline ? `${receipt.number} saved on this device` : `${receipt.number} paid`}</strong>
-            <span className="num">Total {receipt.total}{Number(receipt.change) > 0 ? ` · change ${receipt.change}` : ""}</span>
-            {receipt.offline ? <span className="muted">It will be sent when the connection is back.</span> : <a href={`/pos/orders/${receipt.orderId}`}>View receipt</a>}
+            <strong>{receipt.offline ? t("{number} saved on this device", { number: receipt.number }) : t("{number} paid", { number: receipt.number })}</strong>
+            <span className="num">{t("Total {amount}", { amount: receipt.total })}{Number(receipt.change) > 0 ? " · " + t("change {amount}", { amount: receipt.change }) : ""}</span>
+            {receipt.offline ? <span className="muted">{t("It will be sent when the connection is back.")}</span> : <a href={`/pos/orders/${receipt.orderId}`}>{t("View receipt")}</a>}
           </div>
         )}
         {customers.length > 0 && (
-          <label className="till-tender">Customer
-            <select value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">Walk-in</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <label className="till-tender">{t("Customer")}
+            <select value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">{t("Walk-in")}</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           </label>
         )}
         <ul className="till-lines">
           {cart.map((l) => (
             <li key={l.key}>
-              <div className="till-line-name">{l.p.name}<span className="muted num"> {clean(unit(l))}{l.disc > 0 ? ` −${l.disc}%` : ""}{unit(l) !== l.p.price ? " · list price" : ""}</span>{l.note && <div className="muted">{l.note}</div>}</div>
+              <div className="till-line-name">{l.p.name}<span className="muted num"> {clean(unit(l))}{l.disc > 0 ? ` −${l.disc}%` : ""}{unit(l) !== l.p.price ? " · " + t("list price") : ""}</span>{l.note && <div className="muted">{l.note}</div>}</div>
               <div className="till-qty">
-                <button type="button" aria-label="Less" onClick={() => bump(l.key, -1)}>−</button>
+                <button type="button" aria-label={t("Less")} onClick={() => bump(l.key, -1)}>−</button>
                 <span className="num">{l.qty}</span>
-                <button type="button" aria-label="More" onClick={() => bump(l.key, 1)}>+</button>
+                <button type="button" aria-label={t("More")} onClick={() => bump(l.key, 1)}>+</button>
               </div>
               <div className="num till-line-total">{fmt(lineCents(l))}</div>
-              {canDiscount && <input className="till-disc" aria-label="Discount %" inputMode="decimal" placeholder="%" value={l.disc || ""} onChange={(e) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, disc: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } : x)))} />}
+              {canDiscount && <input className="till-disc" aria-label={t("Discount %")} inputMode="decimal" placeholder="%" value={l.disc || ""} onChange={(e) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, disc: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } : x)))} />}
             </li>
           ))}
-          {cart.length === 0 && <li className="muted">Tap a product or scan to start a sale.</li>}
+          {cart.length === 0 && <li className="muted">{t("Tap a product or scan to start a sale.")}</li>}
         </ul>
         <dl className="till-totals num">
-          <div><dt>Subtotal</dt><dd>{fmt(sub)}</dd></div>
-          <div><dt>VAT {taxRate}%</dt><dd>{fmt(tax)}</dd></div>
-          <div className="big"><dt>Total</dt><dd>{fmt(total)}</dd></div>
+          <div><dt>{t("Subtotal")}</dt><dd>{fmt(sub)}</dd></div>
+          <div><dt>{t("VAT {rate}%", { rate: taxRate })}</dt><dd>{fmt(tax)}</dd></div>
+          <div className="big"><dt>{t("Total")}</dt><dd>{fmt(total)}</dd></div>
         </dl>
-        <div className="till-methods" role="radiogroup" aria-label="Payment method">
-          {(["cash", "card", "mobile"] as Method[]).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
+        <div className="till-methods" role="radiogroup" aria-label={t("Payment method")}>
+          {(["cash", "card", "mobile"] as Method[]).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m === "cash" ? t("Cash") : m === "card" ? t("Card") : t("Mobile")}</button>)}
         </div>
         {vouchers && cart.length > 0 && (
+          <label className="till-tender">{t("Coupon code")}<input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="WELCOME20" /></label>
+        )}
+        {vouchers && cart.length > 0 && (
           <fieldset className="till-vouchers">
-            <legend>Gift card or points</legend>
-            <label className="till-tender">Gift card code
+            <legend>{t("Gift card or points")}</legend>
+            <label className="till-tender">{t("Gift card code")}
               <input value={giftCode} onChange={(e) => { setGiftCode(e.target.value.toUpperCase()); setGiftLeft(undefined); }} onBlur={() => giftCode.trim() && giftBalanceAction(giftCode).then((b) => { setGiftLeft(b); if (b && !giftAmount) setGiftAmount(fmt(Math.min(cents(b), total))); })} placeholder="ABCD-EFGH-JKLM" />
             </label>
-            {giftLeft === null && <p className="badge bad msg">Card not found.</p>}
-            {typeof giftLeft === "string" && <p className="muted num">Left on the card: {giftLeft}</p>}
-            <label className="till-tender">Pay from the card<input inputMode="decimal" value={giftAmount} onChange={(e) => setGiftAmount(e.target.value)} placeholder="0.00" /></label>
+            {giftLeft === null && <p className="badge bad msg">{t("Card not found.")}</p>}
+            {typeof giftLeft === "string" && <p className="muted num">{t("Left on the card: {amount}", { amount: giftLeft })}</p>}
+            <label className="till-tender">{t("Pay from the card")}<input inputMode="decimal" value={giftAmount} onChange={(e) => setGiftAmount(e.target.value)} placeholder="0.00" /></label>
             {loyalty?.enabled && (
-              <label className="till-tender">Pay with points ({loyalty.points} points, each worth {clean(loyalty.pointValue)})
+              <label className="till-tender">{t("Pay with points ({points} points, each worth {value})", { points: loyalty.points, value: clean(loyalty.pointValue) })}
                 <input inputMode="decimal" value={pointsAmount} onChange={(e) => setPointsAmount(e.target.value)} placeholder="0.00" />
               </label>
             )}
-            {voucher > 0 && <p className="muted num">Still to pay: {fmt(due)}</p>}
+            {voucher > 0 && <p className="muted num">{t("Still to pay: {amount}", { amount: fmt(due) })}</p>}
           </fieldset>
         )}
         {method === "cash" && cart.length > 0 && due > 0 && (
-          <label className="till-tender">Cash received<input inputMode="decimal" placeholder={fmt(due)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
+          <label className="till-tender">{t("Cash received")}<input inputMode="decimal" placeholder={fmt(due)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
         )}
-        {method === "cash" && change > 0 && <p className="till-change num">Change {fmt(change)}</p>}
+        {method === "cash" && change > 0 && <p className="till-change num">{t("Change {amount}", { amount: fmt(change) })}</p>}
         {error && <p role="alert" className="badge bad msg">{error}</p>}
         {canKeep && (
-          <p className="muted"><button type="button" className="btn ghost small" onClick={() => void keepOffline()}>Keep this till available offline</button> {keepMsg}</p>
+          <p className="muted"><button type="button" className="btn ghost small" onClick={() => void keepOffline()}>{t("Keep this till available offline")}</button> {keepMsg}</p>
         )}
-        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < due} onClick={charge}>{pending ? "Working…" : `Charge ${fmt(total)}`}</button>
+        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < due} onClick={charge}>{pending ? t("Working…") : t("Charge {amount}", { amount: fmt(total) })}</button>
       </aside>
 
       {pick && (
@@ -318,30 +325,30 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
             <h2>{pick.p.name}</h2>
             {pick.p.tracking !== "none" && (
               <fieldset>
-                <legend>Batch</legend>
+                <legend>{t("Batch")}</legend>
                 <div className="chips">
-                  <button type="button" className={`chip-btn ${chosenLot === "" ? "on" : ""}`} aria-pressed={chosenLot === ""} onClick={() => setChosenLot("")}>Automatic · earliest expiry</button>
+                  <button type="button" className={`chip-btn ${chosenLot === "" ? "on" : ""}`} aria-pressed={chosenLot === ""} onClick={() => setChosenLot("")}>{t("Automatic · earliest expiry")}</button>
                   {pick.batches.map((b) => (
                     <button key={b.lotId ?? "none"} type="button" disabled={b.expired} className={`chip-btn ${chosenLot === b.lotId ? "on" : ""} ${b.expired ? "expired" : ""}`} aria-pressed={chosenLot === b.lotId} onClick={() => setChosenLot(b.lotId ?? "")}>
-                      {b.code ?? "no batch"} · {clean(b.qty)} left{b.expiry ? ` · ${b.expired ? "EXPIRED" : b.daysLeft! <= 30 ? `${b.daysLeft} days left` : b.expiry}` : ""}
+                      {b.code ?? t("no batch")} · {t("{n} left", { n: clean(b.qty) })}{b.expiry ? " · " + (b.expired ? t("EXPIRED") : b.daysLeft! <= 30 ? t("{n} days left", { n: b.daysLeft! }) : b.expiry) : ""}
                     </button>
                   ))}
                 </div>
-                {pick.batches.some((b) => !b.expired && b.daysLeft !== null && b.daysLeft <= 30) && <p className="muted">Batches close to expiry are marked. The automatic choice sells them first.</p>}
+                {pick.batches.some((b) => !b.expired && b.daysLeft !== null && b.daysLeft <= 30) && <p className="muted">{t("Batches close to expiry are marked. The automatic choice sells them first.")}</p>}
               </fieldset>
             )}
             {pick.p.schedule !== "otc" && (
               <fieldset>
-                <legend>Prescription ({pick.p.schedule === "rx" ? "prescription medicine" : "controlled medicine"})</legend>
-                {pick.rx.length === 0 ? <p className="badge bad msg">This patient has no open prescription for {pick.p.name}.</p> : (
+                <legend>{pick.p.schedule === "rx" ? t("Prescription (prescription medicine)") : t("Prescription (controlled medicine)")}</legend>
+                {pick.rx.length === 0 ? <p className="badge bad msg">{t("This patient has no open prescription for {name}.", { name: pick.p.name })}</p> : (
                   <div className="chips">
-                    {pick.rx.map((r) => <button key={r.id} type="button" className={`chip-btn ${chosenRx === r.id ? "on" : ""}`} aria-pressed={chosenRx === r.id} onClick={() => setChosenRx(r.id)}>{r.number} · {r.remaining} left · until {r.validUntil}</button>)}
+                    {pick.rx.map((r) => <button key={r.id} type="button" className={`chip-btn ${chosenRx === r.id ? "on" : ""}`} aria-pressed={chosenRx === r.id} onClick={() => setChosenRx(r.id)}>{t("{number} · {n} left · until {date}", { number: r.number, n: r.remaining, date: r.validUntil })}</button>)}
                   </div>
                 )}
               </fieldset>
             )}
             {error && <p role="alert" className="badge bad msg">{error}</p>}
-            <div className="actions"><button className="btn" type="button" disabled={pick.p.schedule !== "otc" && pick.rx.length === 0} onClick={confirmPick}>Add to sale</button><button className="btn ghost" type="button" onClick={() => setPick(null)}>Cancel</button></div>
+            <div className="actions"><button className="btn" type="button" disabled={pick.p.schedule !== "otc" && pick.rx.length === 0} onClick={confirmPick}>{t("Add to sale")}</button><button className="btn ghost" type="button" onClick={() => setPick(null)}>{t("Cancel")}</button></div>
           </div>
         </div>
       )}

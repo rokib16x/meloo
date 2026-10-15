@@ -10,6 +10,7 @@ import { listLocations } from "@modules/inventory/service";
 import { getSalesOrder } from "@modules/sales/service";
 import { listDeliveries } from "@modules/sales_stock/service";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
@@ -24,6 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function SalesOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await requireSession();
+  const t = await getT();
   const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   const order = await getSalesOrder(s, id).catch(() => notFound());
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_stock' AND state = 'installed'")).rowCount)) === 1;
@@ -43,15 +45,15 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
 
   return (
     <main style={{ maxWidth: 900 }}>
-      <PageHeader printable back={{ href: "/sales", label: "Quotes and orders" }} title={order.number} sub={<>{order.customer_name} · total {order.total} (tax {order.tax_total})</>}
-        status={<StatusBar steps={[{ key: "draft", label: "Quote" }, { key: "confirmed", label: "Order" }, { key: "delivered", label: "Delivered" }, { key: "done", label: "Done" }]} current={order.status} cancelled={order.status === "cancelled"} />} />
+      <PageHeader printable back={{ href: "/sales", label: t("Quotes and orders") }} title={order.number} sub={<>{order.customer_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</>}
+        status={<StatusBar steps={[{ key: "draft", label: t("Quote") }, { key: "confirmed", label: t("Order") }, { key: "delivered", label: t("Delivered") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
       {isDraft ? (
         <div className="card"><OrderForm dimensions={dimensions} order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>
       ) : (
         <div className="scroll">
           <table className="data">
-            <thead><tr><th>Product</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Delivered</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Disc.</th><th style={{ textAlign: "right" }}>Tax</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
+            <thead><tr><th>{t("Product")}</th><th style={{ textAlign: "right" }}>{t("Qty")}</th><th style={{ textAlign: "right" }}>{t("Delivered")}</th><th style={{ textAlign: "right" }}>{t("Price")}</th><th style={{ textAlign: "right" }}>{t("Disc.")}</th><th style={{ textAlign: "right" }}>{t("Tax")}</th><th style={{ textAlign: "right" }}>{t("Amount")}</th></tr></thead>
             <tbody>
               {order.lines.map((l) => (
                 <tr key={l.id}>
@@ -69,44 +71,44 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
-      {accepted && <p role="status" className="badge ok msg">Accepted online by {accepted.name} on {accepted.at.slice(0, 10)}. Confirm it as an order when you are ready.</p>}
+      {accepted && <p role="status" className="badge ok msg">{t("Accepted online by {name} on {date}. Confirm it as an order when you are ready.", { name: accepted.name, date: accepted.at.slice(0, 10) })}</p>}
       {isDraft && (
         <details style={{ marginTop: 12 }}>
-          <summary>Share with the customer</summary>
+          <summary>{t("Share with the customer")}</summary>
           <div className="card" style={{ maxWidth: 560 }}>
-            <p className="muted">Make a private link they can open without signing in, to read the quote and accept it by typing their name.</p>
-            <Form action={shareQuoteAction} submit="Make a link"><input type="hidden" name="orderId" value={order.id} /></Form>
+            <p className="muted">{t("Make a private link they can open without signing in, to read the quote and accept it by typing their name.")}</p>
+            <Form action={shareQuoteAction} submit={t("Make a link")}><input type="hidden" name="orderId" value={order.id} /></Form>
           </div>
         </details>
       )}
       {isDraft && order.lines.some((l) => l.is_optional) && (
         <div className="card" style={{ marginTop: 12 }}>
-          <h3>Optional extras on this quote</h3>
-          <p className="muted">Not counted in the total. When the customer chooses one, add it. Anything not chosen is dropped when you confirm the order.</p>
+          <h3>{t("Optional extras on this quote")}</h3>
+          <p className="muted">{t("Not counted in the total. When the customer chooses one, add it. Anything not chosen is dropped when you confirm the order.")}</p>
           {order.lines.filter((l) => l.is_optional).map((l) => (
             <form key={l.id} action={chooseOptionalAction} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
               <input type="hidden" name="lineId" value={l.id} />
-              <span style={{ flex: 1 }}>{l.product_name} × {Number(l.qty)} at {l.unit_price}</span>
-              <button className="btn ghost small" type="submit">Customer chose this</button>
+              <span style={{ flex: 1 }}>{t("{product} × {qty} at {price}", { product: l.product_name, qty: Number(l.qty), price: l.unit_price })}</span>
+              <button className="btn ghost small" type="submit">{t("Customer chose this")}</button>
             </form>
           ))}
         </div>
       )}
       <div className="toolbar">
-        {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {isDraft && <Form action={deleteOrderAction} submit="Delete quote" className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {canInvoice && <Form action={invoiceOrderAction} submit="Create invoice for what was delivered" className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
+        {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {isDraft && <Form action={deleteOrderAction} submit={t("Delete quote")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {canInvoice && <Form action={invoiceOrderAction} submit={t("Create invoice for what was delivered")} className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
       </div>
 
       {isDraft && canTemplate && (
         <details style={{ marginTop: 12 }}>
-          <summary>Save this quote as a template</summary>
+          <summary>{t("Save this quote as a template")}</summary>
           <div className="card" style={{ maxWidth: 420 }}>
-            <Form action={saveTemplateAction} submit="Save template">
+            <Form action={saveTemplateAction} submit={t("Save template")}>
               <input type="hidden" name="orderId" value={order.id} />
-              <label>Template name<input name="name" required placeholder="Office starter" /></label>
-              <label>Valid for (days)<input name="validityDays" type="number" min={1} max={365} /></label>
+              <label>{t("Template name")}<input name="name" required placeholder="Office starter" /></label>
+              <label>{t("Valid for (days)")}<input name="validityDays" type="number" min={1} max={365} /></label>
             </Form>
           </div>
         </details>
@@ -114,12 +116,12 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
 
       {glue && open && remaining.length > 0 && places.length > 0 && (
         <>
-          <h2>Deliver goods</h2>
+          <h2>{t("Deliver goods")}</h2>
           <div className="card">
-            <Form action={createDeliveryAction} submit="Draft delivery">
+            <Form action={createDeliveryAction} submit={t("Draft delivery")}>
               <input type="hidden" name="orderId" value={order.id} />
               <label>
-                From
+                {t("From")}
                 <select name="locationId">
                   {places.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
@@ -127,17 +129,17 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
                 </select>
               </label>
               <label>
-                Which batch first?
+                {t("Which batch first?")}
                 <select name="strategy">
-                  <option value="fefo">Earliest expiry first (recommended)</option>
-                  <option value="fifo">Oldest received first</option>
+                  <option value="fefo">{t("Earliest expiry first (recommended)")}</option>
+                  <option value="fifo">{t("Oldest received first")}</option>
                 </select>
               </label>
               {remaining.map((l) => (
                 <label key={l.id}>
                   <input type="hidden" name="lineId" value={l.id} />
-                  {l.product_name}: {Number(l.qty) - Number(l.qty_delivered)} still to deliver
-                  <input name={`qty:${l.id}`} inputMode="decimal" placeholder="Deliver now" />
+                  {t("{product}: {n} still to deliver", { product: l.product_name, n: Number(l.qty) - Number(l.qty_delivered) })}
+                  <input name={`qty:${l.id}`} inputMode="decimal" placeholder={t("Deliver now")} />
                 </label>
               ))}
             </Form>
@@ -147,10 +149,10 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
 
       {deliveries.length > 0 && (
         <>
-          <h2>Deliveries</h2>
+          <h2>{t("Deliveries")}</h2>
           {deliveries.map((d) => (
             <div className="card" key={d.id} style={{ marginBottom: 12 }}>
-              <strong>{d.number}</strong> <span className={`badge ${d.status === "done" ? "ok" : "info"}`}>{d.status}</span> <span className="muted">from {d.location_name}</span>
+              <strong>{d.number}</strong> <span className={`badge ${d.status === "done" ? "ok" : "info"}`}>{t(d.status)}</span> <span className="muted">{t("from {place}", { place: d.location_name })}</span>
               <ul>
                 {d.lines.map((l) => (
                   <li key={l.id}>{l.product_name}: {Number(l.qty)}</li>
@@ -158,8 +160,8 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
               </ul>
               {d.status === "draft" && (
                 <div className="toolbar">
-                  <Form action={validateDeliveryAction} submit="Validate: goods are out" className=""><input type="hidden" name="id" value={d.id} /></Form>
-                  <Form action={deleteDeliveryAction} submit="Discard draft" className=""><input type="hidden" name="id" value={d.id} /></Form>
+                  <Form action={validateDeliveryAction} submit={t("Validate: goods are out")} className=""><input type="hidden" name="id" value={d.id} /></Form>
+                  <Form action={deleteDeliveryAction} submit={t("Discard draft")} className=""><input type="hidden" name="id" value={d.id} /></Form>
                 </div>
               )}
             </div>

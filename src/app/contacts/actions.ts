@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createParty, deleteParty, updateParty, type PartyInput } from "@modules/contacts/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { UserError } from "@/platform/errors";
 import { failure, type Result } from "../ui/result";
@@ -29,6 +30,7 @@ function input(f: FormData): PartyInput {
 
 export async function saveContactAction(_p: Result, form: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const id = str(form, "id");
   try {
     if (id) await updateParty(s, id, input(form));
@@ -42,12 +44,13 @@ export async function saveContactAction(_p: Result, form: FormData): Promise<Res
     return failure(err);
   }
   revalidatePath("/contacts");
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 export async function deleteContactAction(_p: Result, form: FormData): Promise<Result> {
   const s = await requireSession();
-  if (form.get("confirm") !== "yes") return { ok: false, message: "Tick the box to confirm." };
+  const t = await getT();
+  if (form.get("confirm") !== "yes") return { ok: false, message: t("Tick the box to confirm.") };
   try {
     await deleteParty(s, str(form, "id"));
   } catch (err) {

@@ -122,16 +122,19 @@ export async function assignCustomerList(ctx: Ctx, partyId: string, listId: stri
 const PROMO = "retail.promo";
 const LOYALTY = "retail.loyalty";
 
-export interface Promo { id: string; name: string; product_id: string; product_name: string; kind: "percent" | "amount"; value: string; min_qty: string; starts_on: string | null; ends_on: string | null; is_active: boolean }
+export interface Promo { id: string; code: string | null; max_uses: number | null; uses: number; name: string; product_id: string; product_name: string; kind: "percent" | "amount"; value: string; min_qty: string; starts_on: string | null; ends_on: string | null; is_active: boolean }
 
-export async function createPromo(ctx: Ctx, input: { name: string; productId: string; kind: "percent" | "amount"; value: string; minQty?: string; startsOn?: string; endsOn?: string }): Promise<void> {
+export async function createPromo(ctx: Ctx, input: { code?: string; maxUses?: number; name: string; productId: string; kind: "percent" | "amount"; value: string; minQty?: string; startsOn?: string; endsOn?: string }): Promise<void> {
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date format YYYY-MM-DD.").optional().or(z.literal("").transform(() => undefined));
-  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(80), productId: uuid("Choose a product."), kind: z.enum(["percent", "amount"]), value: quantity, minQty: quantity.default("1"), startsOn: date, endsOn: date }), input, UserError);
+  const d = check(z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,30}$/, "A coupon code is 3 to 30 letters, numbers or dashes.").optional().or(z.literal("").transform(() => undefined)), maxUses: z.number().int().min(1).optional(), name: z.string().trim().min(1, "Enter a name.").max(80), productId: uuid("Choose a product."), kind: z.enum(["percent", "amount"]), value: quantity, minQty: quantity.default("1"), startsOn: date, endsOn: date }), input, UserError);
   if (d.kind === "percent" && Number(d.value) > 100) throw new UserError("A percentage can't be more than 100.");
   if (d.startsOn && d.endsOn && d.startsOn > d.endsOn) throw new UserError("The promotion can't end before it starts.");
   await withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, PROMO, "create");
-    await tx.query("INSERT INTO retail_promo (tenant_id, name, product_id, kind, value, min_qty, starts_on, ends_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", [ctx.tenantId, d.name, d.productId, d.kind, d.value, d.minQty, d.startsOn ?? null, d.endsOn ?? null]);
+    await tx.query("INSERT INTO retail_promo (tenant_id, name, product_id, kind, value, min_qty, starts_on, ends_on, code, max_uses) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [ctx.tenantId, d.name, d.productId, d.kind, d.value, d.minQty, d.startsOn ?? null, d.endsOn ?? null, d.code ?? null, d.maxUses ?? null]);
+  }).catch((e) => {
+    if (uniqueViolation(e)) throw new UserError("That coupon code is already used.");
+    throw e;
   });
 }
 
@@ -152,7 +155,7 @@ export async function deletePromo(ctx: Ctx, id: string): Promise<void> {
 export async function listPromos(ctx: Ctx): Promise<Promo[]> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, PROMO, "read");
-    return (await tx.query("SELECT r.id, r.name, r.product_id, p.name AS product_name, r.kind, r.value::text, r.min_qty::text, r.starts_on::text, r.ends_on::text, r.is_active FROM retail_promo r JOIN product p ON p.id = r.product_id ORDER BY r.is_active DESC, r.name")).rows;
+    return (await tx.query("SELECT r.id, r.code, r.max_uses, (SELECT count(*)::int FROM retail_coupon_use u WHERE u.promo_id = r.id) AS uses, r.name, r.product_id, p.name AS product_name, r.kind, r.value::text, r.min_qty::text, r.starts_on::text, r.ends_on::text, r.is_active FROM retail_promo r JOIN product p ON p.id = r.product_id ORDER BY r.is_active DESC, r.name")).rows;
   });
 }
 
@@ -281,7 +284,7 @@ export async function loyaltyFor(ctx: Ctx, partyId: string): Promise<{ enabled: 
  * The price for a product and quantity: the customer's own price list first, then the default list, the biggest quantity break
  * reached; then the best promotion on top. `base` is what it costs when nothing applies (the product's own price).
  */
-export async function retailPriceTx(tx: Tx, productId: string, qty: string, customerId: string | null, base: string): Promise<string> {
+export async function retailPriceTx(tx: Tx, productId: string, qty: string, customerId: string | null, base: string, coupons: string[] = []): Promise<string> {
   let price = base;
   const r = await tx.query(
     `WITH mine AS (SELECT list_id FROM retail_customer_list WHERE party_id = $3)
@@ -298,9 +301,11 @@ export async function retailPriceTx(tx: Tx, productId: string, qty: string, cust
     `SELECT CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END::text AS price
        FROM retail_promo
       WHERE product_id = $1 AND is_active AND min_qty <= $2::numeric
+        AND (code IS NULL OR code = ANY($4::text[]))
+        AND (max_uses IS NULL OR (SELECT count(*) FROM retail_coupon_use u WHERE u.promo_id = retail_promo.id) < max_uses)
         AND (starts_on IS NULL OR starts_on <= current_date) AND (ends_on IS NULL OR ends_on >= current_date)
       ORDER BY CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END LIMIT 1`,
-    [productId, qty, price],
+    [productId, qty, price, coupons],
   );
   return (promo.rows[0]?.price as string | undefined) ?? price;
 }

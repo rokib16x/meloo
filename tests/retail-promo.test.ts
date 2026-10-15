@@ -65,3 +65,21 @@ describe("loyalty", () => {
     expect((await loyaltyBalances(boss)).find((b) => b.name === "Regular")?.points ?? 0).toBe(-3);
   });
 });
+
+describe("coupon codes", () => {
+  it("apply only when typed, can be capped, and are refused when unknown or useless", async () => {
+    const p = await createProduct(boss, { sku: "CPN", name: "Coupon item", uomId: (await listUnits(boss)).units[0]!.id, salePrice: "100", kind: "service" });
+    await createPromo(boss, { name: "Welcome 20", code: "welcome20", maxUses: 1, productId: p.id, kind: "percent", value: "20" });
+    await expect(createPromo(boss, { name: "dup", code: "WELCOME20", productId: p.id, kind: "percent", value: "5" })).rejects.toThrow(/already used/);
+    expect(await quotePrices(cashier, { outletId: hq, lines: [{ productId: p.id, qty: "1" }] })).toEqual(["100.0000"]);
+    expect(await quotePrices(cashier, { outletId: hq, coupons: ["welcome20"], lines: [{ productId: p.id, qty: "1" }] })).toEqual(["80.0000"]);
+    const sale = (coupons: string[]) => checkout(cashier, { sessionId: shift, coupons, lines: [{ productId: p.id, qty: "1" }], payments: [{ method: "cash", amount: "100" }] });
+    await expect(sale(["NOPE"])).rejects.toThrow(/isn't valid/);
+    const o = await sale(["welcome20"]);
+    expect(o.total).toBe("80.00");
+    await expect(sale(["WELCOME20"])).rejects.toThrow(/used up/);
+    expect((await sale([])).total).toBe("100.00");
+    await createPromo(boss, { name: "Other", code: "OTHER5", productId: soda, kind: "percent", value: "5" });
+    await expect(sale(["OTHER5"])).rejects.toThrow(/doesn't apply/);
+  });
+});

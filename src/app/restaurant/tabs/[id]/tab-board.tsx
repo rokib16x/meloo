@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { useT } from "@/i18n/client";
 import { addLineAction, moveAction, payAction, qtyAction, sendAction, voidLineAction, voidTabAction } from "../../actions";
 
 export interface BoardItem {
@@ -16,6 +17,7 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
   tabId: string; open: boolean; items: BoardItem[]; lines: BoardLine[]; subtotal: string; taxRate: string;
   shifts: { id: string; label: string }[]; freeTables: { id: string; name: string }[]; canVoidSent: boolean; final?: { tax: string; total: string };
 }) {
+  const t = useT();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [picking, setPicking] = useState<BoardItem | null>(null);
@@ -38,7 +40,7 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
     setError("");
     start(async () => {
       const r = await work();
-      if (!r.ok) setError(r.message ?? "Something went wrong.");
+      if (!r.ok) setError(r.message ?? t("Something went wrong."));
       else router.refresh();
     });
   };
@@ -73,59 +75,59 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
 
   return (
     <div className="till">
-      <section className="till-products" aria-label="Menu">
-        <input className="till-search" type="search" placeholder="Search the menu" value={q} onChange={(e) => setQ(e.target.value)} disabled={!open} />
+      <section className="till-products" aria-label={t("Menu")}>
+        <input className="till-search" type="search" placeholder={t("Search the menu")} value={q} onChange={(e) => setQ(e.target.value)} disabled={!open} />
         <div className="till-grid">
           {shown.map((i) => (
             <button key={i.id} type="button" className="till-item" disabled={!open} onClick={() => tap(i)}>
-              <span className="till-item-name">{i.name}{i.station === "bar" && <span className="badge" style={{ marginLeft: 6 }}>bar</span>}</span>
-              <span className="till-item-price num">{num(i.price)}{i.groups.length > 0 ? " · choices" : ""}</span>
+              <span className="till-item-name">{i.name}{i.station === "bar" && <span className="badge" style={{ marginLeft: 6 }}>{t("bar")}</span>}</span>
+              <span className="till-item-price num">{num(i.price)}{i.groups.length > 0 ? " · " + t("choices") : ""}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <aside className="till-cart" aria-label="Tab">
+      <aside className="till-cart" aria-label={t("Tab")}>
         <ul className="till-lines">
           {lines.map((l) => (
             <li key={l.id} className={l.status === "void" ? "voided" : ""}>
-              <div className="till-line-name">{l.name}{l.status === "sent" && <span className="badge ok" style={{ marginLeft: 6 }}>sent</span>}{l.status === "void" && <span className="badge bad" style={{ marginLeft: 6 }}>void</span>}
+              <div className="till-line-name">{l.name}{l.status === "sent" && <span className="badge ok" style={{ marginLeft: 6 }}>{t("sent")}</span>}{l.status === "void" && <span className="badge bad" style={{ marginLeft: 6 }}>{t("void")}</span>}
                 <div className="muted">{[l.options, l.note].filter(Boolean).join(" · ")}</div></div>
               <div className="till-qty">
-                {open && l.status === "new" ? (<><button type="button" aria-label="Less" onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) - 1)))}>−</button><span className="num">{num(l.qty)}</span><button type="button" aria-label="More" onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) + 1)))}>+</button></>) : <span className="num">×{num(l.qty)}</span>}
+                {open && l.status === "new" ? (<><button type="button" aria-label={t("Less")} onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) - 1)))}>−</button><span className="num">{num(l.qty)}</span><button type="button" aria-label={t("More")} onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) + 1)))}>+</button></>) : <span className="num">×{num(l.qty)}</span>}
               </div>
               <div className="num till-line-total">{l.total}</div>
-              {open && l.status !== "void" && (l.status === "new" || canVoidSent) && <button type="button" className="btn ghost small till-void" onClick={() => act(() => voidLineAction(l.id))}>Void</button>}
+              {open && l.status !== "void" && (l.status === "new" || canVoidSent) && <button type="button" className="btn ghost small till-void" onClick={() => act(() => voidLineAction(l.id))}>{t("Void")}</button>}
             </li>
           ))}
-          {lines.length === 0 && <li className="muted">Tap an item to add it.</li>}
+          {lines.length === 0 && <li className="muted">{t("Tap an item to add it.")}</li>}
         </ul>
         <dl className="till-totals num">
-          <div><dt>Subtotal</dt><dd>{subtotal}</dd></div>
-          <div><dt>VAT{final ? "" : ` ${taxRate}%`}</dt><dd>{taxShown}</dd></div>
-          <div className="big"><dt>Total</dt><dd>{total.toFixed(2)}</dd></div>
+          <div><dt>{t("Subtotal")}</dt><dd>{subtotal}</dd></div>
+          <div><dt>{final ? t("VAT") : t("VAT {rate}%", { rate: taxRate })}</dt><dd>{taxShown}</dd></div>
+          <div className="big"><dt>{t("Total")}</dt><dd>{total.toFixed(2)}</dd></div>
         </dl>
         {error && <p role="alert" className="badge bad msg">{error}</p>}
         {open && (
           <>
-            <button className="btn ghost" type="button" disabled={pending || !lines.some((l) => l.status === "new")} onClick={() => act(() => sendAction(tabId))}>Send to kitchen</button>
+            <button className="btn ghost" type="button" disabled={pending || !lines.some((l) => l.status === "new")} onClick={() => act(() => sendAction(tabId))}>{t("Send to kitchen")}</button>
             {freeTables.length > 0 && (
-              <label className="till-tender">Move to table
+              <label className="till-tender">{t("Move to table")}
                 <select defaultValue="" onChange={(e) => e.target.value && act(() => moveAction(tabId, e.target.value))}><option value="">—</option>{freeTables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
               </label>
             )}
-            {shifts.length === 0 ? <p className="note">Open a shift in Point of sale to take payment.</p> : (
+            {shifts.length === 0 ? <p className="note">{t("Open a shift in Point of sale to take payment.")}</p> : (
               <>
-                <div className="till-methods" role="radiogroup" aria-label="Payment method">
-                  {(["cash", "card", "mobile"] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
+                <div className="till-methods" role="radiogroup" aria-label={t("Payment method")}>
+                  {(["cash", "card", "mobile"] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m === "cash" ? t("Cash") : m === "card" ? t("Card") : t("Mobile")}</button>)}
                 </div>
                 {shifts.length > 1 && <select value={shift} onChange={(e) => setShift(e.target.value)}>{shifts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
-                {method === "cash" && <label className="till-tender">Cash received<input inputMode="decimal" placeholder={total.toFixed(2)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>}
+                {method === "cash" && <label className="till-tender">{t("Cash received")}<input inputMode="decimal" placeholder={total.toFixed(2)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>}
                 <button className="btn lg till-charge" type="button" disabled={pending || lines.every((l) => l.status === "void") || lines.length === 0}
-                  onClick={() => act(() => payAction({ tabId, sessionId: shift, method, amount: method === "cash" && tendered ? tendered : total.toFixed(2) }))}>{pending ? "Working…" : `Pay ${total.toFixed(2)}`}</button>
+                  onClick={() => act(() => payAction({ tabId, sessionId: shift, method, amount: method === "cash" && tendered ? tendered : total.toFixed(2) }))}>{pending ? t("Working…") : t("Pay {amount}", { amount: total.toFixed(2) })}</button>
               </>
             )}
-            <button className="btn ghost small" type="button" style={{ marginLeft: 0 }} onClick={() => confirm("Cancel this tab?") && act(() => voidTabAction(tabId))}>Cancel tab</button>
+            <button className="btn ghost small" type="button" style={{ marginLeft: 0 }} onClick={() => confirm(t("Cancel this tab?")) && act(() => voidTabAction(tabId))}>{t("Cancel tab")}</button>
           </>
         )}
       </aside>
@@ -136,15 +138,15 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
             <h2>{picking.name}</h2>
             {picking.groups.map((g) => (
               <fieldset key={g.id}>
-                <legend>{g.name} <span className="muted">{g.min > 0 ? "choose " + g.min : "optional"}{g.max > 1 ? `, up to ${g.max}` : ""}</span></legend>
+                <legend>{g.name} <span className="muted">{g.min > 0 ? t("choose {n}", { n: g.min }) : t("optional")}{g.max > 1 ? ", " + t("up to {n}", { n: g.max }) : ""}</span></legend>
                 <div className="chips">
                   {g.options.map((o) => <button key={o.id} type="button" className={`chip-btn ${chosen.has(o.id) ? "on" : ""}`} aria-pressed={chosen.has(o.id)} onClick={() => toggle(g, o.id)}>{o.name}{Number(o.extra) > 0 ? ` +${num(o.extra)}` : ""}</button>)}
                 </div>
               </fieldset>
             ))}
-            <label className="till-tender">Note for the kitchen<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} /></label>
+            <label className="till-tender">{t("Note for the kitchen")}<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} /></label>
             {error && <p role="alert" className="badge bad msg">{error}</p>}
-            <div className="actions"><button className="btn" type="button" disabled={pending} onClick={confirmPick}>Add to tab</button><button className="btn ghost" type="button" onClick={() => setPicking(null)}>Cancel</button></div>
+            <div className="actions"><button className="btn" type="button" disabled={pending} onClick={confirmPick}>{t("Add to tab")}</button><button className="btn ghost" type="button" onClick={() => setPicking(null)}>{t("Cancel")}</button></div>
           </div>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { getT } from "@/i18n/server";
 import { listProducts } from "@modules/catalog/service";
 import { listLocations } from "@modules/inventory/service";
 import type { SessionUser } from "@/platform/auth/session";
@@ -9,10 +10,11 @@ export async function loadPickers(s: SessionUser) {
 }
 export type Pickers = Awaited<ReturnType<typeof loadPickers>>;
 
-export function ProductSelect({ products }: { products: Pickers["products"] }) {
+export async function ProductSelect({ products }: { products: Pickers["products"] }) {
+  const t = await getT();
   return (
     <label>
-      Product
+      {t("Product")}
       <select name="productId" required>
         {products.map((p) => (
           <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
@@ -21,10 +23,11 @@ export function ProductSelect({ products }: { products: Pickers["products"] }) {
     </label>
   );
 }
-export function LocationSelect({ places, name = "locationId", label = "Where" }: { places: Pickers["places"]; name?: string; label?: string }) {
+export async function LocationSelect({ places, name = "locationId", label }: { places: Pickers["places"]; name?: string; label?: string }) {
+  const t = await getT();
   return (
     <label>
-      {label}
+      {label ?? t("Where")}
       <select name={name} required>
         {places.map((l) => (
           <option key={l.id} value={l.id}>{l.name}</option>

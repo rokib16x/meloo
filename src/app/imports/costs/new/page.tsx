@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listLcs } from "@modules/landed_cost/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewCost() {
   const s = await requireSession();
+  const t = await getT();
   if (!(await userCan(s, "landed_cost.cost", "create"))) notFound();
   const [lcs, outlets, receipts] = await Promise.all([
     listLcs(s),
@@ -20,8 +22,8 @@ export default async function NewCost() {
   ]);
   return (
     <main style={{ maxWidth: 640 }}>
-      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports/costs">← Landed costs</Link></nav>
-      <h1>New landed cost</h1>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports/costs">{t("← Landed costs")}</Link></nav>
+      <h1>{t("New landed cost")}</h1>
       <div className="card"><CostForm receipts={receipts.map((r) => ({ id: r.id, label: `${r.number} (${r.po})` }))} lcs={lcs} outlets={outlets} /></div>
     </main>
   );

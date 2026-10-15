@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cancelSalesOrder, chooseOptionalLine, confirmSalesOrder, deleteSalesOrder, deleteSalesTemplate, quoteFromTemplate, saveSalesOrder, saveTemplateFromQuote } from "@modules/sales/service";
 import { createDelivery, deleteDraftDelivery, validateDelivery } from "@modules/sales_stock/service";
 import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -22,6 +23,7 @@ function lines(f: FormData) {
 
 export async function saveOrderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const o = await saveSalesOrder(s, { id: str(f, "id"), outletId: str(f, "outletId"), customerId: str(f, "customerId"), validUntil: str(f, "validUntil"), note: str(f, "note"), tags: Object.fromEntries(f.getAll("tag").map(String).filter(Boolean).map((v) => v.split(":") as [string, string])), lines: lines(f) });
     revalidatePath("/sales");
@@ -30,7 +32,7 @@ export async function saveOrderAction(_p: Result, f: FormData): Promise<Result> 
     if (isRedirect(e)) throw e;
     return failure(e);
   }
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: t("Saved.") };
 }
 
 async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
@@ -46,33 +48,39 @@ async function run(work: () => Promise<unknown>, ok: string, to?: string): Promi
 
 export async function confirmOrderAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => confirmSalesOrder(s, str(f, "id")), "Order confirmed.");
+  const t = await getT();
+  return run(() => confirmSalesOrder(s, str(f, "id")), t("Order confirmed."));
 }
 export async function cancelOrderAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => cancelSalesOrder(s, str(f, "id")), "Order cancelled.");
+  const t = await getT();
+  return run(() => cancelSalesOrder(s, str(f, "id")), t("Order cancelled."));
 }
 export async function deleteOrderAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => deleteSalesOrder(s, str(f, "id")), "Deleted.", "/sales");
+  const t = await getT();
+  return run(() => deleteSalesOrder(s, str(f, "id")), t("Deleted."), "/sales");
 }
 
 export async function createDeliveryAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   const rows: { orderLineId: string; qty: string }[] = [];
   for (const id of f.getAll("lineId").map(String)) {
     const qty = str(f, `qty:${id}`).trim();
     if (qty && Number(qty) !== 0) rows.push({ orderLineId: id, qty });
   }
-  return run(() => createDelivery(s, { orderId: str(f, "orderId"), locationId: str(f, "locationId"), strategy: str(f, "strategy") === "fifo" ? "fifo" : "fefo", lines: rows }), "Delivery drafted. Validate it when the goods leave.");
+  return run(() => createDelivery(s, { orderId: str(f, "orderId"), locationId: str(f, "locationId"), strategy: str(f, "strategy") === "fifo" ? "fifo" : "fefo", lines: rows }), t("Delivery drafted. Validate it when the goods leave."));
 }
 export async function validateDeliveryAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => validateDelivery(s, str(f, "id")), "Goods delivered out of stock.");
+  const t = await getT();
+  return run(() => validateDelivery(s, str(f, "id")), t("Goods delivered out of stock."));
 }
 export async function deleteDeliveryAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => deleteDraftDelivery(s, str(f, "id")), "Draft delivery deleted.");
+  const t = await getT();
+  return run(() => deleteDraftDelivery(s, str(f, "id")), t("Draft delivery deleted."));
 }
 
 export async function chooseOptionalAction(f: FormData): Promise<void> {
@@ -83,22 +91,24 @@ export async function chooseOptionalAction(f: FormData): Promise<void> {
 
 export async function saveTemplateAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     await saveTemplateFromQuote(s, str(f, "orderId"), { name: str(f, "name"), validityDays: str(f, "validityDays") ? Number(str(f, "validityDays")) : undefined });
   } catch (e) {
     return failure(e);
   }
   revalidatePath("/sales", "layout");
-  return { ok: true, message: "Saved as a template." };
+  return { ok: true, message: t("Saved as a template.") };
 }
 
 export async function quoteFromTemplateAction(f: FormData): Promise<void> {
   const s = await requireSession();
+  const t = await getT();
   let id: string;
   try {
     id = (await quoteFromTemplate(s, { templateId: str(f, "templateId"), customerId: str(f, "customerId"), outletId: str(f, "outletId") })).id;
   } catch (e) {
-    redirect(`/sales/templates?error=${encodeURIComponent(failure(e)?.message ?? "Something went wrong.")}`);
+    redirect(`/sales/templates?error=${encodeURIComponent(failure(e)?.message ?? t("Something went wrong."))}`);
   }
   redirect(`/sales/${id}`);
 }
@@ -111,10 +121,11 @@ export async function deleteTemplateAction(f: FormData): Promise<void> {
 
 export async function shareQuoteAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
+  const t = await getT();
   try {
     const { shareQuote } = await import("@modules/sales/share");
     const r = await shareQuote(s, str(f, "orderId"));
-    return { ok: true, message: `Link (valid ${r.expiresInDays} days, shown once): ${(process.env.MELOO_BASE_URL ?? "http://localhost:3001").replace(/\/+$/, "")}${r.path}` };
+    return { ok: true, message: t("Link (valid {days} days, shown once): {url}", { days: r.expiresInDays, url: `${(process.env.MELOO_BASE_URL ?? "http://localhost:3001").replace(/\/+$/, "")}${r.path}` }) };
   } catch (e) {
     return failure(e);
   }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 import { PrintButton } from "./print-button";
 
 export interface Step {
@@ -7,15 +8,16 @@ export interface Step {
 }
 
 /** ERP-style status bar: the steps a document goes through, with the current one lit. A cancelled document shows a single red step. */
-export function StatusBar({ steps, current, cancelled }: { steps: Step[]; current: string; cancelled?: boolean }) {
+export async function StatusBar({ steps, current, cancelled }: { steps: Step[]; current: string; cancelled?: boolean }) {
+  const t = await getT();
   const at = steps.findIndex((s) => s.key === current);
   return (
-    <ol className="statusbar" aria-label="Status">
+    <ol className="statusbar" aria-label={t("Status")}>
       {cancelled ? (
-        <li className="cancelled" aria-current="step">Cancelled</li>
+        <li className="cancelled" aria-current="step">{t("Cancelled")}</li>
       ) : (
         steps.map((s, i) => (
-          <li key={s.key} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>{s.label}</li>
+          <li key={s.key} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>{t(s.label)}</li>
         ))
       )}
     </ol>
@@ -23,7 +25,7 @@ export function StatusBar({ steps, current, cancelled }: { steps: Step[]; curren
 }
 
 /** Top of every record page: breadcrumb, title, a line of facts, the status bar on the right, and the action buttons underneath. */
-export function PageHeader({
+export async function PageHeader({
   back,
   title,
   sub,
@@ -39,9 +41,10 @@ export function PageHeader({
   printable?: boolean;
   children?: React.ReactNode;
 }) {
+  const t = await getT();
   return (
     <header className="page-head">
-      {back && <nav className="crumbs" aria-label="Breadcrumb"><Link href={back.href}>← {back.label}</Link></nav>}
+      {back && <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href={back.href}>← {back.label}</Link></nav>}
       <div className="page-head-row">
         <div>
           <h1>{title}</h1>

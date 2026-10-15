@@ -12,7 +12,7 @@ export function ForgotForm({ devHint }: { devHint: boolean }) {
       <div className="card" role="status">
         <h3>{t("Check your email")}</h3>
         <p>{t("If that account exists, a reset link is on its way. It works once and expires in an hour.")}</p>
-        {devHint && <p className="muted">Local development: no email is sent. Look in Settings → Outbox, or run <code>npm run meloo -- outbox list --tenant &lt;company&gt;</code>.</p>}
+        {devHint && <p className="muted">{t("Local development: no email is sent. Look in Settings → Outbox, or run the outbox list command from the CLI.")}</p>}
       </div>
     );
   }

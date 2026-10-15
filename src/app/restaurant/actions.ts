@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, moveTab, openTab, payTab, saveRecipe, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
 } from "@modules/restaurant/service";
+import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -35,39 +36,46 @@ export async function openTabAction(_p: Result, f: FormData) {
 }
 export async function addTableAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => createTable(s, { outletId: str(f, "outletId"), name: str(f, "name"), seats: str(f, "seats") || "2" }), "Table added.");
+  const t = await getT();
+  return run(() => createTable(s, { outletId: str(f, "outletId"), name: str(f, "name"), seats: str(f, "seats") || "2" }), t("Table added."));
 }
 export async function addGroupAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => createModifierGroup(s, { name: str(f, "name"), minSelect: str(f, "minSelect") || "0", maxSelect: str(f, "maxSelect") || "1" }), "Group added.");
+  const t = await getT();
+  return run(() => createModifierGroup(s, { name: str(f, "name"), minSelect: str(f, "minSelect") || "0", maxSelect: str(f, "maxSelect") || "1" }), t("Group added."));
 }
 export async function addOptionAction(_p: Result, f: FormData) {
   const s = await requireSession();
+  const t = await getT();
   const ing = str(f, "ingredientId");
-  return run(() => addModifier(s, { groupId: str(f, "groupId"), name: str(f, "name"), extraPrice: str(f, "extraPrice") || "0", ingredients: ing ? [{ productId: ing, qty: str(f, "ingredientQty") || "1" }] : [] }), "Option added.");
+  return run(() => addModifier(s, { groupId: str(f, "groupId"), name: str(f, "name"), extraPrice: str(f, "extraPrice") || "0", ingredients: ing ? [{ productId: ing, qty: str(f, "ingredientQty") || "1" }] : [] }), t("Option added."));
 }
 export async function attachGroupAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => attachGroup(s, str(f, "productId"), str(f, "groupId")), "Choices attached.");
+  const t = await getT();
+  return run(() => attachGroup(s, str(f, "productId"), str(f, "groupId")), t("Choices attached."));
 }
 export async function stationAction(_p: Result, f: FormData) {
   const s = await requireSession();
-  return run(() => setStation(s, str(f, "productId"), str(f, "station") as "bar"), "Station saved.");
+  const t = await getT();
+  return run(() => setStation(s, str(f, "productId"), str(f, "station") as "bar"), t("Station saved."));
 }
 export async function recipeAction(_p: Result, f: FormData) {
   const s = await requireSession();
+  const t = await getT();
   const lines = [0, 1, 2, 3, 4, 5].map((i) => ({ productId: str(f, `ing${i}`), qty: str(f, `qty${i}`) })).filter((l) => l.productId && l.qty);
-  return run(() => saveRecipe(s, { productId: str(f, "productId"), yieldQty: str(f, "yieldQty") || "1", lines }), "Recipe saved.");
+  return run(() => saveRecipe(s, { productId: str(f, "productId"), yieldQty: str(f, "yieldQty") || "1", lines }), t("Recipe saved."));
 }
 
 // ---- the tab screen (called from client code; each returns a message or ok)
 type Out = { ok: true } | { ok: false; message: string };
 async function call(work: () => Promise<unknown>): Promise<Out> {
+  const t = await getT();
   try {
     await work();
   } catch (e) {
     const r = failure(e);
-    return { ok: false, message: r?.message ?? "Something went wrong." };
+    return { ok: false, message: r?.message ?? t("Something went wrong.") };
   }
   revalidatePath("/restaurant", "layout");
   revalidatePath("/inventory", "layout");

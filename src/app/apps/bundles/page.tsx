@@ -14,7 +14,7 @@ export default async function Bundles({ searchParams }: { searchParams: Promise<
   const s = await requireSession();
   const t = await getT();
   if (!(await userHasGroup(s, "base.apps_admin"))) {
-    return <main><h1>Set up your business</h1><p className="badge bad msg">You don&apos;t have permission to manage apps. Ask an administrator for the &ldquo;Manage apps&rdquo; permission.</p></main>;
+    return <main><h1>{t("Set up your business")}</h1><p className="badge bad msg">{t("You don't have permission to manage apps. Ask an administrator for the “Manage apps” permission.")}</p></main>;
   }
   const plans = new Map(await Promise.all(BUNDLES.map(async (b) => [b.id, await planBundle(s.tenantId, b.id)] as const)));
   const applied = new Map((await appliedBundles(s.tenantId)).map((a) => [a.bundle, a]));
@@ -22,11 +22,11 @@ export default async function Bundles({ searchParams }: { searchParams: Promise<
   return (
     <main>
       <h1>{t("Set up your business")}</h1>
-      <p className="lead">Pick the kind of business you run. Meloo switches on the right apps, gives you the roles to use them, and can fill in sample data so you can try everything straight away. You can change anything later in Apps.</p>
+      <p className="lead">{t("Pick the kind of business you run. Meloo switches on the right apps, gives you the roles to use them, and can fill in sample data so you can try everything straight away. You can change anything later in Apps.")}</p>
       {done && (
         <section className="card" style={{ borderTop: "4px solid var(--ok)", marginBottom: 16 }}>
-          <h3>{done.label} is ready</h3>
-          <ol>{done.nextSteps.map((n) => <li key={n}>{n}</li>)}</ol>
+          <h3>{t("{label} is ready", { label: t(done.label) })}</h3>
+          <ol>{done.nextSteps.map((n) => <li key={n}>{t(n)}</li>)}</ol>
           <p><Link className="btn" href="/">{t("Open my apps")}</Link></p>
         </section>
       )}
@@ -36,14 +36,14 @@ export default async function Bundles({ searchParams }: { searchParams: Promise<
           const a = applied.get(b.id);
           return (
             <section className="card bundle" key={b.id}>
-              <div className="bundle-head"><AppIcon name={b.icon} size={48} /><div><h3>{t(b.label)}</h3><p className="muted">{b.tagline}</p></div></div>
-              <p>{b.description}</p>
-              <p className="muted"><strong>Apps:</strong> {p.apps.join(", ")}</p>
+              <div className="bundle-head"><AppIcon name={b.icon} size={48} /><div><h3>{t(b.label)}</h3><p className="muted">{t(b.tagline)}</p></div></div>
+              <p>{t(b.description)}</p>
+              <p className="muted"><strong>{t("Apps:")}</strong> {p.apps.map((x) => t(x)).join(", ")}</p>
               {p.conflicts.length > 0 ? <p className="badge bad msg">{p.conflicts.join(" ")}</p> : (
                 <Form action={applyBundleAction} submit={a ? t("Apply again") : t("Set up this business")}>
                   <input type="hidden" name="bundle" value={b.id} />
                   {b.demo && !a?.with_demo && <label className="checks"><span><input type="checkbox" name="demo" defaultChecked /> {t("Add sample data")}</span></label>}
-                  {a && <p className="muted"><span className="badge ok">set up</span> {a.with_demo ? "with sample data" : "without sample data"}. {p.install.length > 0 ? `Switches on ${p.install.length} more app(s).` : "Nothing new to switch on."}</p>}
+                  {a && <p className="muted"><span className="badge ok">{t("set up")}</span> {a.with_demo ? t("With sample data.") : t("Without sample data.")} {p.install.length > 0 ? t("Switches on {n} more app(s).", { n: p.install.length }) : t("Nothing new to switch on.")}</p>}
                 </Form>
               )}
             </section>

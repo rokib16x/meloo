@@ -35,9 +35,9 @@ Missing: signed (drawn) signatures, blanket orders, drop shipping.
 ## Point of sale, restaurant, retail, pharmacy
 
 Done: registers and shifts, cash control, refunds with exact amounts, tables and tabs, kitchen tickets, recipes, price lists, promotions, loyalty points earned and spent at the till, gift cards (sold, spent, held as a liability), barcodes and packs, batch and expiry sales, prescription items, offline selling with safe resending, roll-printer receipts, a customer-facing second screen.
-Missing: coupons by code, splitting a bill by item, refunds back onto a gift card or points.
+Coupons by code (optionally capped) are done. Missing: splitting a bill by item, refunds back onto a gift card or points.
 
 ## Platform
 
 Done: roles and permissions, record rules, field rules (products, contacts, sales, purchase and invoice reads; every write), audit log, two-factor, password reset and invitations, API tokens (read and write) and signed webhooks, custom fields, files with an optional virus scan, approvals, background jobs, translations (English and Bangla), CSV import and export, printing, a home overview, emailed reports, editable email wording, product variants.
-Missing: a drawn signature, a pivot or dashboard builder, bank feeds, more of the service error messages in Bangla.
+Every screen is translated into Bangla; only the messages that services raise are still English. Missing: a drawn signature, a pivot or dashboard builder, bank feeds.
