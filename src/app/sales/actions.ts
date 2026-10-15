@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelSalesOrder, confirmSalesOrder, deleteSalesOrder, saveSalesOrder } from "@modules/sales/service";
+import { cancelSalesOrder, chooseOptionalLine, confirmSalesOrder, deleteSalesOrder, deleteSalesTemplate, quoteFromTemplate, saveSalesOrder, saveTemplateFromQuote } from "@modules/sales/service";
 import { createDelivery, deleteDraftDelivery, validateDelivery } from "@modules/sales_stock/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
@@ -12,8 +12,9 @@ const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith
 
 function lines(f: FormData) {
   try {
-    const rows = JSON.parse(str(f, "lines")) as { productId: string; qty: string; price: string; discount?: string; taxRate: string }[];
-    return rows.map((r) => ({ productId: r.productId, qty: r.qty, unitPrice: r.price, discountPct: r.discount ?? "0", taxRate: r.taxRate }));
+    const rows = JSON.parse(str(f, "lines")) as { productId: string; qty: string; price: string; discount?: string; taxRate: string; optional?: boolean }[];
+    // An empty price means "use the price list": the server prices it for this customer.
+    return rows.map((r) => ({ productId: r.productId, qty: r.qty, unitPrice: r.price.trim() === "" ? undefined : r.price, discountPct: r.discount ?? "0", taxRate: r.taxRate, optional: !!r.optional }));
   } catch {
     return [];
   }
@@ -72,4 +73,38 @@ export async function validateDeliveryAction(_p: Result, f: FormData) {
 export async function deleteDeliveryAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => deleteDraftDelivery(s, str(f, "id")), "Draft delivery deleted.");
+}
+
+export async function chooseOptionalAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await chooseOptionalLine(s, str(f, "lineId"));
+  revalidatePath("/sales", "layout");
+}
+
+export async function saveTemplateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await saveTemplateFromQuote(s, str(f, "orderId"), { name: str(f, "name"), validityDays: str(f, "validityDays") ? Number(str(f, "validityDays")) : undefined });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: "Saved as a template." };
+}
+
+export async function quoteFromTemplateAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  let id: string;
+  try {
+    id = (await quoteFromTemplate(s, { templateId: str(f, "templateId"), customerId: str(f, "customerId"), outletId: str(f, "outletId") })).id;
+  } catch (e) {
+    redirect(`/sales/templates?error=${encodeURIComponent(failure(e)?.message ?? "Something went wrong.")}`);
+  }
+  redirect(`/sales/${id}`);
+}
+
+export async function deleteTemplateAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await deleteSalesTemplate(s, str(f, "id"));
+  revalidatePath("/sales/templates");
 }

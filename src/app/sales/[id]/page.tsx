@@ -15,7 +15,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { invoiceOrderAction } from "../../billing/actions";
-import { cancelOrderAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
+import { cancelOrderAction, chooseOptionalAction, saveTemplateAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
 import { OrderForm } from "../order-form";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   const order = await getSalesOrder(s, id).catch(() => notFound());
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_stock' AND state = 'installed'")).rowCount)) === 1;
+  const canTemplate = await userCan(s, "sales.template", "create");
   const [canConfirm, canCancel, canDiscount] = await Promise.all([userCan(s, "sales.order", "confirm"), userCan(s, "sales.order", "cancel"), userCan(s, "sales.order", "discount")]);
   const isDraft = order.status === "draft";
   const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_billing' AND state = 'installed'")).rowCount)) === 1;
@@ -66,12 +67,38 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
+      {isDraft && order.lines.some((l) => l.is_optional) && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <h3>Optional extras on this quote</h3>
+          <p className="muted">Not counted in the total. When the customer chooses one, add it. Anything not chosen is dropped when you confirm the order.</p>
+          {order.lines.filter((l) => l.is_optional).map((l) => (
+            <form key={l.id} action={chooseOptionalAction} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
+              <input type="hidden" name="lineId" value={l.id} />
+              <span style={{ flex: 1 }}>{l.product_name} × {Number(l.qty)} at {l.unit_price}</span>
+              <button className="btn ghost small" type="submit">Customer chose this</button>
+            </form>
+          ))}
+        </div>
+      )}
       <div className="toolbar">
         {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {isDraft && <Form action={deleteOrderAction} submit="Delete quote" className=""><input type="hidden" name="id" value={order.id} /></Form>}
         {canInvoice && <Form action={invoiceOrderAction} submit="Create invoice for what was delivered" className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
       </div>
+
+      {isDraft && canTemplate && (
+        <details style={{ marginTop: 12 }}>
+          <summary>Save this quote as a template</summary>
+          <div className="card" style={{ maxWidth: 420 }}>
+            <Form action={saveTemplateAction} submit="Save template">
+              <input type="hidden" name="orderId" value={order.id} />
+              <label>Template name<input name="name" required placeholder="Office starter" /></label>
+              <label>Valid for (days)<input name="validityDays" type="number" min={1} max={365} /></label>
+            </Form>
+          </div>
+        </details>
+      )}
 
       {glue && open && remaining.length > 0 && places.length > 0 && (
         <>

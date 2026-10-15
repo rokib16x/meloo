@@ -46,6 +46,7 @@ import "./pos_stock/hooks";
 import "./pos_accounting/hooks";
 import "./restaurant_stock/hooks";
 import "./retail_pos/hooks";
+import "./retail/hooks";
 import "./pharmacy_pos/hooks";
 import "./chain_pos/hooks";
 import "./approvals/hooks";

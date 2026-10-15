@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withTenant } from "@/platform/db/tx";
 import { check, quantity, unitPrice, uuid } from "@/platform/data/validate";
 import { UserError, uniqueViolation } from "@/platform/errors";
+import type { Tx } from "@/platform/db/pool";
 import { emit } from "@/platform/events";
 import { assertCan, can, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -271,4 +272,35 @@ export async function loyaltyFor(ctx: Ctx, partyId: string): Promise<{ enabled: 
     const pts = (await tx.query("SELECT COALESCE(sum(points), 0)::int AS n FROM retail_loyalty_entry WHERE party_id = $1", [partyId])).rows[0].n as number;
     return { enabled: true, points: pts, pointValue: set.point_value as string };
   });
+}
+
+
+// ---------------------------------------------------------------- pricing (shared by the till and by sales orders)
+
+/**
+ * The price for a product and quantity: the customer's own price list first, then the default list, the biggest quantity break
+ * reached; then the best promotion on top. `base` is what it costs when nothing applies (the product's own price).
+ */
+export async function retailPriceTx(tx: Tx, productId: string, qty: string, customerId: string | null, base: string): Promise<string> {
+  let price = base;
+  const r = await tx.query(
+    `WITH mine AS (SELECT list_id FROM retail_customer_list WHERE party_id = $3)
+     SELECT pr.price::text AS price
+       FROM retail_price pr JOIN retail_price_list l ON l.id = pr.list_id
+      WHERE pr.product_id = $1 AND pr.min_qty <= $2::numeric AND l.is_active
+        AND (l.starts_on IS NULL OR l.starts_on <= current_date) AND (l.ends_on IS NULL OR l.ends_on >= current_date)
+        AND (l.is_default OR l.id IN (SELECT list_id FROM mine))
+      ORDER BY (l.id IN (SELECT list_id FROM mine)) DESC, pr.min_qty DESC LIMIT 1`,
+    [productId, qty, customerId],
+  );
+  if (r.rows[0]) price = r.rows[0].price as string;
+  const promo = await tx.query(
+    `SELECT CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END::text AS price
+       FROM retail_promo
+      WHERE product_id = $1 AND is_active AND min_qty <= $2::numeric
+        AND (starts_on IS NULL OR starts_on <= current_date) AND (ends_on IS NULL OR ends_on >= current_date)
+      ORDER BY CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END LIMIT 1`,
+    [productId, qty, price],
+  );
+  return (promo.rows[0]?.price as string | undefined) ?? price;
 }

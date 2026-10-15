@@ -1,5 +1,6 @@
 import { onEvent } from "@/platform/events";
 import { UserError } from "@/platform/errors";
+import { retailPriceTx } from "../retail/service";
 import type { BarcodePayload, PaidPayload, PricePayload, TenderPayload } from "../pos/service";
 
 /**
@@ -9,27 +10,7 @@ import type { BarcodePayload, PaidPayload, PricePayload, TenderPayload } from ".
 onEvent<PricePayload>("pos.price", "retail_pos", async (tx, _ctx, p) => {
   for (const l of p.lines) {
     if (l.fixed) continue;
-    const r = await tx.query(
-      `WITH mine AS (SELECT list_id FROM retail_customer_list WHERE party_id = $3)
-       SELECT pr.price::text AS price
-         FROM retail_price pr JOIN retail_price_list l ON l.id = pr.list_id
-        WHERE pr.product_id = $1 AND pr.min_qty <= $2::numeric AND l.is_active
-          AND (l.starts_on IS NULL OR l.starts_on <= current_date) AND (l.ends_on IS NULL OR l.ends_on >= current_date)
-          AND (l.is_default OR l.id IN (SELECT list_id FROM mine))
-        ORDER BY (l.id IN (SELECT list_id FROM mine)) DESC, pr.min_qty DESC LIMIT 1`,
-      [l.productId, l.qty, p.customerId],
-    );
-    if (r.rows[0]) l.price = r.rows[0].price as string;
-    // Then the best promotion that applies on top of whatever price the line has now.
-    const promo = await tx.query(
-      `SELECT CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END::text AS price
-         FROM retail_promo
-        WHERE product_id = $1 AND is_active AND min_qty <= $2::numeric
-          AND (starts_on IS NULL OR starts_on <= current_date) AND (ends_on IS NULL OR ends_on >= current_date)
-        ORDER BY CASE kind WHEN 'percent' THEN round($3::numeric * (1 - value / 100), 4) ELSE greatest($3::numeric - value, 0) END LIMIT 1`,
-      [l.productId, l.qty, l.price],
-    );
-    if (promo.rows[0]) l.price = promo.rows[0].price as string;
+    l.price = await retailPriceTx(tx, l.productId, l.qty, p.customerId, l.price);
   }
 });
 

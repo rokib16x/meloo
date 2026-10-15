@@ -31,6 +31,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         </select>
         <button className="btn ghost" type="submit">Search</button>
         {canAdd && <Link className="btn" href="/sales/new">New quote</Link>}
+        {canAdd && <Link href="/sales/templates">From a template</Link>}
       </form>
       <div className="scroll">
         <table className="data">

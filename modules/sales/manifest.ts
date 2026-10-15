@@ -2,12 +2,13 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "sales",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Sales",
   category: "Sales",
   application: true,
   depends: ["contacts", "catalog"],
-  entities: { "sales.order": { table: "sales_order", outletColumn: "outlet_id" } },
+  entities: { "sales.order": { table: "sales_order", outletColumn: "outlet_id" }, "sales.template": { table: "sales_template", shared: true } },
+  ownedTables: ["sales_template"],
   appendOnlyTables: ["sales_line", "sales_order"],
   groups: [
     { key: "sales.reader", label: "Sales: Read only", implies: ["catalog.user", "contacts.reader", "base.user"], scopable: true },
@@ -17,6 +18,9 @@ export default defineModule({
   ],
   acl: [
     { group: "sales.reader", entity: "sales.order", read: true },
+    { group: "sales.reader", entity: "sales.template", read: true },
+    { group: "sales.user", entity: "sales.template", read: true, create: true, write: true },
+    { group: "sales.manager", entity: "sales.template", read: true, create: true, write: true, delete: true },
     { group: "sales.user", entity: "sales.order", read: true, write: true, create: true, delete: true, actions: ["confirm"] },
     // discount = give a discount on a line; cancel = withdraw a confirmed order.
     { group: "sales.manager", entity: "sales.order", read: true, write: true, create: true, delete: true, actions: ["confirm", "cancel", "discount"] },

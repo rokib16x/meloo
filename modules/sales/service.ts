@@ -48,6 +48,7 @@ export interface SalesLine {
   tax_amount: string;
   qty_delivered: string;
   qty_invoiced: string;
+  is_optional: boolean;
 }
 export interface SalesOrderView extends SalesOrder {
   customer_name: string;
@@ -58,9 +59,12 @@ const lineInput = z.object({
   productId: uuid("Choose a product for every line."),
   description: z.string().trim().max(300).optional(),
   qty: quantity,
-  unitPrice: unitPrice,
+  /** Left out, the price comes from the product and any price list or promotion that applies to this customer. */
+  unitPrice: unitPrice.optional(),
   discountPct: percent.default("0"),
   taxRate: percent.default("0"),
+  /** Offered to the customer, but not counted in the total until it is chosen. */
+  optional: z.boolean().default(false),
 });
 const orderInput = z.object({
   id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -73,6 +77,9 @@ const orderInput = z.object({
 });
 export type SalesOrderInput = z.input<typeof orderInput>;
 
+/** Offered to packs (price lists, promotions) when a line has no price of its own: each handler may lower the price. */
+export interface SalesPricePayload { customerId: string; lines: { productId: string; qty: string; price: string; fixed: boolean }[] }
+
 function friendly(err: unknown): never {
   const msg = String((err as Error).message ?? "");
   if (pgCode(err) === "23514" && msg.includes("not a draft")) throw new UserError("Only quotes (drafts) can be changed.");
@@ -83,7 +90,7 @@ function friendly(err: unknown): never {
 async function recompute(tx: Tx, orderId: string): Promise<void> {
   await tx.query(
     `UPDATE sales_order o SET subtotal = t.s, tax_total = t.x, total = t.s + t.x, updated_at = now()
-       FROM (SELECT COALESCE(sum(line_subtotal), 0) AS s, COALESCE(sum(tax_amount), 0) AS x FROM sales_line WHERE order_id = $1) t
+       FROM (SELECT COALESCE(sum(line_subtotal), 0) AS s, COALESCE(sum(tax_amount), 0) AS x FROM sales_line WHERE order_id = $1 AND NOT is_optional) t
       WHERE o.id = $1`,
     [orderId],
   );
@@ -123,16 +130,24 @@ export async function saveSalesOrder(ctx: Ctx, raw: SalesOrderInput): Promise<Sa
       });
     }
     await tx.query("DELETE FROM sales_line WHERE order_id = $1", [order.id]);
-    let seq = 0;
+    const products: Product[] = [];
     for (const l of d.lines) {
-      await getRow<Product>(tx, ctx, catalogue, "catalog.product", l.productId).catch(() => {
-        throw new UserError("One of the products doesn't exist or you can't use it.");
-      });
-      await tx.query(
-        "INSERT INTO sales_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-        [ctx.tenantId, order.id, ++seq, l.productId, l.description || null, l.qty, l.unitPrice, l.discountPct, l.taxRate],
+      products.push(
+        await getRow<Product>(tx, ctx, catalogue, "catalog.product", l.productId).catch(() => {
+          throw new UserError("One of the products doesn't exist or you can't use it.");
+        }),
       );
     }
+    const priced: SalesPricePayload = { customerId: d.customerId, lines: d.lines.map((l, i) => ({ productId: l.productId, qty: l.qty, price: l.unitPrice ?? products[i]!.sale_price, fixed: l.unitPrice !== undefined })) };
+    await emit<SalesPricePayload>(tx, ctx, "sales.price", priced);
+    let seq = 0;
+    for (const [i, l] of d.lines.entries()) {
+      await tx.query(
+        "INSERT INTO sales_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, is_optional) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [ctx.tenantId, order.id, ++seq, l.productId, l.description || null, l.qty, priced.lines[i]!.price, l.discountPct, l.taxRate, l.optional],
+      );
+    }
+    if (d.lines.every((l) => l.optional)) throw new UserError("At least one line must be a firm one; optional lines are extras on top.");
     await recompute(tx, order.id);
     return getRow<SalesOrder>(tx, ctx, catalogue, ORDER, order.id);
   }).catch(friendly);
@@ -147,7 +162,7 @@ export async function getSalesOrderTx(tx: Tx, ctx: Ctx, id: string): Promise<Sal
     `SELECT l.id, l.order_id, l.seq, l.product_id, p.sku, p.name AS product_name, p.kind, l.description,
             l.qty::text AS qty, l.unit_price::text AS unit_price, l.discount_pct::text AS discount_pct, l.tax_rate::text AS tax_rate,
             l.line_subtotal::text AS line_subtotal, l.tax_amount::text AS tax_amount,
-            l.qty_delivered::text AS qty_delivered, l.qty_invoiced::text AS qty_invoiced
+            l.qty_delivered::text AS qty_delivered, l.qty_invoiced::text AS qty_invoiced, l.is_optional
        FROM sales_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = $1 ORDER BY l.seq`,
     [id],
   );
@@ -190,6 +205,9 @@ export async function confirmSalesOrder(ctx: Ctx, id: string): Promise<SalesOrde
     await assertCanActAt(tx, ctx, catalogue, ORDER, "confirm", o.outlet_id);
     if (o.status !== "draft") throw new UserError("Only quotes (drafts) can be confirmed.");
     if (o.valid_until && o.valid_until < new Date().toISOString().slice(0, 10)) throw new UserError(`This quote expired on ${o.valid_until}. Make a new quote or extend the date.`);
+    // Whatever the customer didn't choose is dropped, so the order is exactly what they agreed to.
+    await tx.query("DELETE FROM sales_line WHERE order_id = $1 AND is_optional", [id]);
+    await recompute(tx, id);
     const n = await tx.query("SELECT count(*)::int AS n FROM sales_line WHERE order_id = $1", [id]);
     if (n.rows[0].n === 0) throw new UserError("Add at least one line first.");
     await loadCustomer(tx, ctx, o.customer_id);
@@ -238,4 +256,62 @@ export async function refreshSalesStatus(tx: Tx, orderId: string): Promise<void>
       WHERE o.id = $1 AND o.status IN ('confirmed', 'delivered', 'done')`,
     [orderId],
   );
+}
+
+
+/** The customer chose an optional line: it becomes a firm line and counts in the total. Only on a quote. */
+export async function chooseOptionalLine(ctx: Ctx, lineId: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    const l = (await tx.query("SELECT order_id FROM sales_line WHERE id = $1 AND is_optional", [lineId])).rows[0];
+    if (!l) throw new UserError("That line isn't an optional one.");
+    const o = await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, l.order_id as string);
+    await assertRowWrite(tx, ctx, o);
+    if (o.status !== "draft") throw new UserError("Only quotes (drafts) can be changed.");
+    await tx.query("UPDATE sales_line SET is_optional = false WHERE id = $1", [lineId]);
+    await recompute(tx, o.id);
+  }).catch(friendly);
+}
+
+async function assertRowWrite(tx: Tx, ctx: Ctx, o: SalesOrder): Promise<void> {
+  await updateRow<SalesOrder>(tx, ctx, catalogue, ORDER, o.id, { note: o.note }, { locked: "ignore" }); // throws if the person may not change this quote
+}
+
+// ---------------------------------------------------------------- quotation templates
+
+const TEMPLATE = "sales.template";
+export interface SalesTemplate { id: string; name: string; validity_days: number | null; note: string | null; lines: { productId: string; qty: string; discountPct?: string; taxRate?: string; optional?: boolean }[] }
+
+export async function saveTemplateFromQuote(ctx: Ctx, orderId: string, input: { name: string; validityDays?: number }): Promise<void> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(80), validityDays: z.number().int().min(1).max(365).optional() }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TEMPLATE, "create");
+    const order = await getSalesOrderTx(tx, ctx, orderId);
+    const lines = order.lines.map((l) => ({ productId: l.product_id, qty: String(Number(l.qty)), discountPct: String(Number(l.discount_pct)), taxRate: String(Number(l.tax_rate)), optional: l.is_optional }));
+    await tx.query("INSERT INTO sales_template (tenant_id, name, validity_days, note, lines, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, d.name, d.validityDays ?? null, order.note, JSON.stringify(lines), ctx.userId]);
+  }).catch((e) => {
+    if (pgCode(e) === "23505") throw new UserError("A template with that name already exists.");
+    throw e;
+  });
+}
+
+export async function listSalesTemplates(ctx: Ctx): Promise<SalesTemplate[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TEMPLATE, "read");
+    return (await tx.query("SELECT id, name, validity_days, note, lines FROM sales_template ORDER BY name")).rows;
+  });
+}
+
+export async function deleteSalesTemplate(ctx: Ctx, id: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TEMPLATE, "delete");
+    await tx.query("DELETE FROM sales_template WHERE id = $1", [id]);
+  });
+}
+
+/** A new quote from a template: the same lines, priced today for this customer, valid for the template's number of days. */
+export async function quoteFromTemplate(ctx: Ctx, input: { templateId: string; customerId: string; outletId: string }): Promise<SalesOrder> {
+  const t = (await listSalesTemplates(ctx)).find((x) => x.id === input.templateId);
+  if (!t) throw new UserError("That template doesn't exist.");
+  const validUntil = t.validity_days ? new Date(Date.now() + t.validity_days * 86400000).toISOString().slice(0, 10) : undefined;
+  return saveSalesOrder(ctx, { outletId: input.outletId, customerId: input.customerId, validUntil, note: t.note ?? undefined, lines: t.lines.map((l) => ({ productId: l.productId, qty: l.qty, discountPct: l.discountPct ?? "0", taxRate: l.taxRate ?? "0", optional: l.optional ?? false })) });
 }
