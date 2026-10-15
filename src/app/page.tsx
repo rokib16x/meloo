@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { visibleMenus } from "@/platform/security/authorize";
@@ -6,7 +7,7 @@ import { visibleMenus } from "@/platform/security/authorize";
 export const dynamic = "force-dynamic";
 
 // Pages that exist so far; other menu entries are shown but not linked until their modules ship screens.
-const BUILT = new Set(["/apps"]);
+const BUILT = new Set(["/apps", "/settings"]);
 
 export default async function Home() {
   const session = await currentSession();
@@ -27,6 +28,7 @@ export default async function Home() {
     );
   }
 
+  if (session.mustChangePassword) redirect("/account/password");
   const menus = await withTenant(session.tenantId, (tx) => visibleMenus(tx, session));
   return (
     <main>

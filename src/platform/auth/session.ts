@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { appPool } from "../db/pool";
+import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { checkPasswordPolicy, hashPassword, verifyPassword } from "./password";
 
@@ -12,6 +12,8 @@ export interface SessionUser {
   userId: string;
   name: string;
   email: string;
+  /** Set when an admin created the account or reset the password; the user must choose a new one. */
+  mustChangePassword: boolean;
 }
 export interface Login {
   token: string;
@@ -22,16 +24,36 @@ export interface Login {
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Set or change a user's password (also ends their other sessions). */
-export async function setPassword(tenantId: string, userId: string, password: string): Promise<void> {
+/** Set a user's password inside an existing transaction (also ends all their sessions). */
+export async function setPasswordTx(tx: Tx, tenantId: string, userId: string, password: string, mustChange = false): Promise<void> {
   const problem = checkPasswordPolicy(password);
   if (problem) throw new Error(problem);
   const hash = await hashPassword(password);
-  await withTenant(tenantId, async (tx) => {
-    const r = await tx.query("UPDATE app_user SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1", [userId, hash]);
+  {
+    const r = await tx.query(
+      "UPDATE app_user SET password_hash = $2, failed_logins = 0, locked_until = NULL, must_change_password = $3 WHERE id = $1",
+      [userId, hash, mustChange],
+    );
     if (r.rowCount !== 1) throw new Error("Unknown user");
     await tx.query("DELETE FROM session WHERE user_id = $1", [userId]);
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'user.password_set','user',$3)", [tenantId, userId, userId]);
+  }
+}
+
+/** Set or change a user's password (also ends their other sessions). */
+export async function setPassword(tenantId: string, userId: string, password: string, mustChange = false): Promise<void> {
+  await withTenant(tenantId, (tx) => setPasswordTx(tx, tenantId, userId, password, mustChange));
+}
+
+/** The signed-in user changes their own password. Ends every session, so they sign in again. */
+export async function changeOwnPassword(user: SessionUser, current: string, next: string): Promise<"ok" | "wrong_password" | string> {
+  const problem = checkPasswordPolicy(next);
+  if (problem) return problem;
+  return withTenant(user.tenantId, async (tx) => {
+    const r = await tx.query("SELECT password_hash FROM app_user WHERE id = $1 FOR UPDATE", [user.userId]);
+    if (!(await verifyPassword(current, r.rows[0]?.password_hash ?? null))) return "wrong_password";
+    await setPasswordTx(tx, user.tenantId, user.userId, next, false);
+    return "ok";
   });
 }
 
@@ -49,7 +71,7 @@ export async function login(slug: string, email: string, password: string): Prom
 
   return withTenant(tenantId, async (tx) => {
     const found = await tx.query(
-      "SELECT id, name, email, password_hash, is_active, failed_logins, locked_until FROM app_user WHERE email = $1 FOR UPDATE",
+      "SELECT id, name, email, password_hash, is_active, failed_logins, locked_until, must_change_password FROM app_user WHERE email = $1 FOR UPDATE",
       [email.trim().toLowerCase()],
     );
     const u = found.rows[0];
@@ -80,7 +102,7 @@ export async function login(slug: string, email: string, password: string): Prom
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
     await tx.query("INSERT INTO session (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, u.id, sha256(secret), expiresAt]);
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'login.ok','user',$3)", [tenantId, u.id, u.id]);
-    return { token: `${tenantId}.${secret}`, expiresAt, user: { tenantId, userId: u.id as string, name: u.name, email: u.email } };
+    return { token: `${tenantId}.${secret}`, expiresAt, user: { tenantId, userId: u.id as string, name: u.name, email: u.email, mustChangePassword: u.must_change_password } };
   });
 }
 
@@ -91,12 +113,12 @@ export async function resolveSession(token: string | undefined): Promise<Session
   if (!tenantId || !secret || !UUID.test(tenantId)) return null;
   return withTenant(tenantId, async (tx) => {
     const r = await tx.query(
-      `SELECT u.id, u.name, u.email FROM session s JOIN app_user u ON u.id = s.user_id
+      `SELECT u.id, u.name, u.email, u.must_change_password FROM session s JOIN app_user u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active`,
       [sha256(secret)],
     );
     const u = r.rows[0];
-    return u ? { tenantId, userId: u.id as string, name: u.name as string, email: u.email as string } : null;
+    return u ? { tenantId, userId: u.id as string, name: u.name as string, email: u.email as string, mustChangePassword: u.must_change_password as boolean } : null;
   });
 }
 

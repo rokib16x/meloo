@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { withTenant } from "../db/tx";
 import { hasGroup } from "../security/authorize";
 import { resolveSession, type SessionUser } from "./session";
@@ -28,6 +28,14 @@ export async function sessionToken(): Promise<string | undefined> {
 export async function requireSession(): Promise<SessionUser> {
   const s = await currentSession();
   if (!s) redirect("/login");
+  if (s.mustChangePassword) redirect("/account/password");
+  return s;
+}
+
+/** For pages that only people with a permission may see. Others get the same "not found" as a missing page. */
+export async function requireGroup(groupKey: string): Promise<SessionUser> {
+  const s = await requireSession();
+  if (!(await userHasGroup(s, groupKey))) notFound();
   return s;
 }
 

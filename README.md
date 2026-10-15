@@ -35,11 +35,12 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Permissions: groups, roles, ACL, record rules, menus | `src/platform/security/` | custom actions supported; deny by default |
 | Sign-in: scrypt passwords, server-side sessions, lockout after 5 failures | `src/platform/auth/` | tokens stored as hashes; all failures look identical; changing a password ends sessions |
 | Apps screen: install / disable / enable / uninstall with preview | `src/app/apps/` | needs `base.apps_admin`, checked again inside the database transaction; uninstall shows the data it will delete and needs a confirmation tick |
+| Users and roles: create users, assign roles, custom roles, reset passwords, activity log, forced password change | `src/platform/identity/`, `src/app/settings/` | needs `base.security_admin`; last-admin guard keeps at least one active person with each admin permission |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)
-Role editor UI, user management, password reset and TOTP, per-IP rate limiting, field-level permissions, approvals,
-outlet/region scopes, custom fields, jobs, files, i18n, "last admin" lockout guard, module upgrades, CI. Record rules apply to read, write and delete; create-time checks come with the first real module.
+Self-service password reset by email and TOTP, per-IP rate limiting, field-level permissions, approvals,
+outlet/region scopes, custom fields, jobs, files, i18n, module upgrades. Record rules apply to read, write and delete; create-time checks come with the first real module.
 
 | Doc | What it covers |
 |---|---|
