@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { requireSession } from "@/platform/auth/next";
-import { disableModule, installModules, ModuleError, uninstallModule } from "@/platform/modules/installer";
+import { disableModule, installModules, ModuleError, uninstallModule, upgradeModules } from "@/platform/modules/installer";
 import { ForbiddenError } from "@/platform/security/authorize";
 
 export type Result = { ok: boolean; message: string } | undefined;
@@ -51,4 +51,16 @@ export async function uninstallAction(_prev: Result, form: FormData): Promise<Re
   }
   revalidatePath("/apps");
   redirect("/apps");
+}
+
+/** Brings every installed app up to the version shipped in this build. */
+export async function upgradeAction(_prev: Result, _form: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const done = await upgradeModules(s.tenantId, catalogue, s.userId);
+    revalidatePath("/apps");
+    return { ok: true, message: done.length ? `Updated: ${done.map((d) => catalogue.get(d.module)?.label ?? d.module).join(", ")}.` : "Everything is up to date." };
+  } catch (err) {
+    return fail(err);
+  }
 }

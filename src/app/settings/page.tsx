@@ -1,21 +1,24 @@
 import Link from "next/link";
-import { requireGroup } from "@/platform/auth/next";
+import { requireAnyGroup, userHasGroup } from "@/platform/auth/next";
 
 export const dynamic = "force-dynamic";
 
 const ITEMS = [
-  { href: "/settings/users", title: "Users", text: "Add people, give them roles, turn accounts off, reset passwords." },
-  { href: "/settings/roles", title: "Roles", text: "Decide what each kind of person can open and do." },
-  { href: "/settings/audit", title: "Activity log", text: "Who changed what, and when." },
+  { href: "/settings/users", title: "Users", text: "Add people, give them roles, turn accounts off, reset passwords.", group: "base.security_admin" },
+  { href: "/settings/roles", title: "Roles", text: "Decide what each kind of person can open and do.", group: "base.security_admin" },
+  { href: "/settings/outlets", title: "Outlets and regions", text: "Set up your branches and group them into regions.", group: "base.org_admin" },
+  { href: "/settings/audit", title: "Activity log", text: "Who changed what, and when.", group: "base.security_admin" },
 ];
 
 export default async function Settings() {
-  await requireGroup("base.security_admin");
+  const s = await requireAnyGroup(["base.security_admin", "base.org_admin"]);
+  const items = [];
+  for (const i of ITEMS) if (await userHasGroup(s, i.group)) items.push(i);
   return (
     <main>
       <h1>Settings</h1>
       <div className="grid" style={{ marginTop: 24 }}>
-        {ITEMS.map((i) => (
+        {items.map((i) => (
           <Link key={i.href} href={i.href} className="card" style={{ textDecoration: "none", color: "inherit" }}>
             <h3>{i.title}</h3>
             <p className="muted">{i.text}</p>

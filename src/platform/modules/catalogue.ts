@@ -7,6 +7,7 @@ export interface Catalogue {
   get(name: string): ModuleManifest | undefined;
   entityModule(entity: string): string | undefined;
   entityTable(entity: string): string | undefined;
+  entityOutletColumn(entity: string): string | undefined;
 }
 
 /** Validate the whole set of manifests and compute dependency order. Throws on any inconsistency. */
@@ -37,11 +38,11 @@ export function buildCatalogue(list: readonly ModuleManifest[]): Catalogue {
     }
   }
 
-  const entities = new Map<string, { module: string; table: string }>();
+  const entities = new Map<string, { module: string; table: string; outletColumn?: string }>();
   for (const m of list) {
     for (const [entity, def] of Object.entries(m.entities ?? {})) {
       if (entities.has(entity)) throw new Error(`Entity "${entity}" defined twice`);
-      entities.set(entity, { module: m.name, table: def.table });
+      entities.set(entity, { module: m.name, table: def.table, outletColumn: def.outletColumn });
     }
   }
 
@@ -69,11 +70,22 @@ export function buildCatalogue(list: readonly ModuleManifest[]): Catalogue {
     }
   }
 
+  // A group that can be given for one outlet may only open entities the platform can filter by outlet.
+  const scopable = new Set(list.flatMap((m) => (m.groups ?? []).filter((g) => g.scopable).map((g) => g.key)));
+  for (const m of list) {
+    for (const a of m.acl ?? []) {
+      if (scopable.has(a.group) && ![...modules.values()].some((x) => x.entities?.[a.entity]?.outletColumn)) {
+        throw new Error(`Group "${a.group}" is scopable, but entity "${a.entity}" has no outletColumn, so outlet scoping could not be enforced`);
+      }
+    }
+  }
+
   return {
     modules,
     order,
     get: (name) => modules.get(name),
     entityModule: (e) => entities.get(e)?.module,
     entityTable: (e) => entities.get(e)?.table,
+    entityOutletColumn: (e) => entities.get(e)?.outletColumn,
   };
 }

@@ -6,6 +6,8 @@ import { withAdmin, withTenant } from "./db/tx";
 export async function provisionTenant(cat: Catalogue, input: { name: string; slug: string }): Promise<string> {
   const id = await withAdmin(async (tx) => {
     const r = await tx.query("INSERT INTO tenant (name, slug) VALUES ($1,$2) RETURNING id", [input.name, input.slug]);
+    // Every company starts with one root outlet: the company itself (headquarters).
+    await tx.query("INSERT INTO outlet (tenant_id, parent_id, kind, name) VALUES ($1, NULL, 'company', $2)", [r.rows[0].id, input.name]);
     return r.rows[0].id as string;
   });
   await installModules(id, cat, cat.order.filter((n) => cat.get(n)!.protected));

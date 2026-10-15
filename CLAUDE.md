@@ -19,3 +19,5 @@ Modular business platform (see README and `docs/`). TypeScript, Next.js, direct 
 - Brand tokens live in `brand/tokens.css`; use the variables, not raw colours.
 - Anything a signed-in person triggers must pass their user id as the actor (`installModules(..., session.userId)`) so the permission check and audit trail happen inside the transaction.
 - Sessions: only `src/platform/auth/session.ts` touches the `session` table. Never log or store raw session tokens or passwords.
+- Outlet-aware data: give the entity `outletColumn` in the manifest (NOT NULL outlet id; head-office rows use the company root outlet) and the platform filters reads/changes and checks creates (`assertCanCreateAt`). Only groups marked `scopable: true` may be assigned per outlet, and the catalogue refuses a scopable group on an entity without `outletColumn`.
+- Changing a manifest (groups, ACLs, rules, menus, roles)? Bump its `version`; existing tenants pick it up with `npm run db:migrate` then `npm run meloo -- modules upgrade --all`.

@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await currentSession();
   const isAppsAdmin = session ? await userHasGroup(session, "base.apps_admin") : false;
-  const isSecurityAdmin = session ? await userHasGroup(session, "base.security_admin") : false;
+  const isSettingsUser = session
+    ? (await userHasGroup(session, "base.security_admin")) || (await userHasGroup(session, "base.org_admin"))
+    : false;
   return (
     <html lang="en">
       <head>
@@ -33,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             <nav className="nav">
               {isAppsAdmin && <Link href="/apps">Apps</Link>}
-              {isSecurityAdmin && <Link href="/settings">Settings</Link>}
+              {isSettingsUser && <Link href="/settings">Settings</Link>}
               {session && <Link href="/account/password">Account</Link>}
               {session ? (
                 <form action={logoutAction} style={{ display: "inline" }}>

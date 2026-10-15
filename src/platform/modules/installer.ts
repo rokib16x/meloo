@@ -86,18 +86,23 @@ export async function planUninstall(tx: Tx, cat: Catalogue, name: string): Promi
   return { ...plan, dataImpact };
 }
 
-async function register(tx: Tx, tenantId: string, m: ModuleManifest): Promise<void> {
-  const ids = new Map<string, string>();
+/**
+ * Make the database match what the manifest declares (groups, access rules, record rules, menus, default roles)
+ * for this tenant. Used for a fresh install and for upgrades: it inserts what is new, updates what changed and
+ * removes what the manifest no longer declares. Role ids and group ids stay stable, so people keep their roles.
+ */
+async function reconcile(tx: Tx, tenantId: string, m: ModuleManifest): Promise<void> {
+  const keys = (m.groups ?? []).map((g) => g.key);
   for (const g of m.groups ?? []) {
-    const r = await tx.query("INSERT INTO perm_group (tenant_id, module, key, label) VALUES ($1,$2,$3,$4) RETURNING id", [
-      tenantId,
-      m.name,
-      g.key,
-      g.label,
-    ]);
-    ids.set(g.key, r.rows[0].id);
+    await tx.query(
+      `INSERT INTO perm_group (tenant_id, module, key, label, scopable) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (tenant_id, key) DO UPDATE SET label = EXCLUDED.label, scopable = EXCLUDED.scopable`,
+      [tenantId, m.name, g.key, g.label, !!g.scopable],
+    );
   }
-  // Groups of modules this one depends on are already registered.
+  await tx.query("DELETE FROM perm_group WHERE module = $1 AND NOT (key = ANY($2::text[]))", [m.name, keys]);
+
+  const ids = new Map<string, string>();
   for (const r of (await tx.query("SELECT id, key FROM perm_group")).rows) ids.set(r.key, r.id);
   const gid = (key: string): string => {
     const id = ids.get(key);
@@ -105,15 +110,14 @@ async function register(tx: Tx, tenantId: string, m: ModuleManifest): Promise<vo
     return id;
   };
 
+  await tx.query("DELETE FROM perm_group_implies WHERE group_id IN (SELECT id FROM perm_group WHERE module = $1)", [m.name]);
   for (const g of m.groups ?? []) {
     for (const implied of g.implies ?? []) {
-      await tx.query("INSERT INTO perm_group_implies (tenant_id, group_id, implied_group_id) VALUES ($1,$2,$3)", [
-        tenantId,
-        gid(g.key),
-        gid(implied),
-      ]);
+      await tx.query("INSERT INTO perm_group_implies (tenant_id, group_id, implied_group_id) VALUES ($1,$2,$3)", [tenantId, gid(g.key), gid(implied)]);
     }
   }
+
+  await tx.query("DELETE FROM acl WHERE module = $1", [m.name]);
   for (const a of m.acl ?? []) {
     await tx.query(
       `INSERT INTO acl (tenant_id, module, group_id, entity, can_read, can_write, can_create, can_delete, actions)
@@ -121,20 +125,34 @@ async function register(tx: Tx, tenantId: string, m: ModuleManifest): Promise<vo
       [tenantId, m.name, gid(a.group), a.entity, !!a.read, !!a.write, !!a.create, !!a.delete, a.actions ?? []],
     );
   }
+
+  await tx.query("DELETE FROM record_rule WHERE module = $1", [m.name]);
   for (const r of m.rules ?? []) {
     await tx.query(
       "INSERT INTO record_rule (tenant_id, module, entity, name, group_id, predicate, applies_to) VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [tenantId, m.name, r.entity, r.name, r.group ? gid(r.group) : null, JSON.stringify(r.predicate), r.appliesTo ?? ["read", "write", "delete"]],
     );
   }
+
+  await tx.query("DELETE FROM menu WHERE module = $1", [m.name]);
   for (const x of m.menus ?? []) {
     await tx.query(
       "INSERT INTO menu (tenant_id, module, key, parent_key, label, route, group_keys, sequence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
       [tenantId, m.name, x.key, x.parent ?? null, x.label, x.route ?? null, x.groups ?? [], x.sequence ?? 10],
     );
   }
+
+  const roleNames = (m.roles ?? []).map((r) => r.name);
+  await tx.query("DELETE FROM role WHERE module = $1 AND NOT (name = ANY($2::text[]))", [m.name, roleNames]);
   for (const role of m.roles ?? []) {
-    const r = await tx.query("INSERT INTO role (tenant_id, module, name) VALUES ($1,$2,$3) RETURNING id", [tenantId, m.name, role.name]);
+    const r = await tx.query(
+      `INSERT INTO role (tenant_id, module, name) VALUES ($1,$2,$3)
+       ON CONFLICT (tenant_id, name) DO UPDATE SET module = EXCLUDED.module WHERE role.module = EXCLUDED.module
+       RETURNING id`,
+      [tenantId, m.name, role.name],
+    );
+    if (!r.rowCount) throw new ModuleError(`A role named "${role.name}" already exists; rename it before installing ${m.label}`);
+    await tx.query("DELETE FROM role_group WHERE role_id = $1", [r.rows[0].id]);
     for (const g of role.groups) {
       await tx.query("INSERT INTO role_group (tenant_id, role_id, group_id) VALUES ($1,$2,$3)", [tenantId, r.rows[0].id, gid(g)]);
     }
@@ -142,7 +160,7 @@ async function register(tx: Tx, tenantId: string, m: ModuleManifest): Promise<vo
 }
 
 async function installOne(tx: Tx, tenantId: string, m: ModuleManifest): Promise<void> {
-  await register(tx, tenantId, m);
+  await reconcile(tx, tenantId, m);
   await m.install?.(ctxFor(tx, tenantId, m.name));
   await tx.query("INSERT INTO module_state (tenant_id, module, version, state) VALUES ($1,$2,$3,'installed')", [tenantId, m.name, m.version]);
 }
@@ -209,5 +227,40 @@ export async function uninstallModule(tenantId: string, cat: Catalogue, name: st
       await audit(tx, tenantId, actorId, "module.uninstall", n);
     }
     return plan.remove;
+  });
+}
+
+export interface PendingUpgrade {
+  module: string;
+  from: string;
+  to: string;
+}
+
+/** Modules whose installed version differs from the version shipped in this build. */
+export async function pendingUpgrades(tx: Tx, cat: Catalogue): Promise<PendingUpgrade[]> {
+  const { rows } = await tx.query("SELECT module, version FROM module_state");
+  const have = new Map(rows.map((r) => [r.module as string, r.version as string]));
+  return cat.order
+    .filter((n) => have.has(n) && have.get(n) !== cat.get(n)!.version)
+    .map((n) => ({ module: n, from: have.get(n)!, to: cat.get(n)!.version }));
+}
+
+/**
+ * Bring this tenant's installed modules up to the versions in the build: reconcile permissions and menus,
+ * run each module's `upgrade` hook, record the new version. Run `npm run db:migrate` first for schema changes.
+ */
+export async function upgradeModules(tenantId: string, cat: Catalogue, actorId?: string): Promise<PendingUpgrade[]> {
+  return withTenant(tenantId, async (tx) => {
+    await authorizeActor(tx, actorId);
+    await lock(tx, tenantId);
+    const pending = await pendingUpgrades(tx, cat);
+    for (const p of pending) {
+      const m = cat.get(p.module)!;
+      await reconcile(tx, tenantId, m);
+      await m.upgrade?.(ctxFor(tx, tenantId, m.name), p.from);
+      await tx.query("UPDATE module_state SET version = $2, updated_at = now() WHERE module = $1", [p.module, p.to]);
+      await audit(tx, tenantId, actorId, "module.upgrade", p.module, { from: p.from, to: p.to });
+    }
+    return pending;
   });
 }

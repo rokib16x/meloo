@@ -1,10 +1,11 @@
 import { catalogue } from "../modules";
 import { closePools } from "../src/platform/db/pool";
-import { withTenant } from "../src/platform/db/tx";
+import { withAdmin, withTenant } from "../src/platform/db/tx";
 import {
   disableModule,
   getStates,
   installModules,
+  upgradeModules,
   planInstall,
   planUninstall,
   uninstallModule,
@@ -22,6 +23,7 @@ const USAGE = `meloo <command>
   modules install   --tenant <slug> <module...>
   modules disable   --tenant <slug> <module>
   modules uninstall --tenant <slug> <module>      (deletes the tenant's data in those modules)
+  modules upgrade   --tenant <slug> | --all       (run db:migrate first; applies new permissions and menus)
 `;
 
 const args = process.argv.slice(2);
@@ -32,6 +34,8 @@ const flag = (name: string): string | undefined => {
   return v;
 };
 
+const upgradeAll = args.includes("--all");
+if (upgradeAll) args.splice(args.indexOf("--all"), 1);
 const tenantSlug = flag("tenant");
 const userFlags = { email: flag("email"), name: flag("name"), role: flag("role") }; // take the flag out before positional parsing
 
@@ -62,6 +66,14 @@ async function main() {
     console.log(`Created user ${userFlags.email}`);
     return;
   }
+  if (group === "modules" && cmd === "upgrade" && upgradeAll) {
+    const ids = await withAdmin(async (tx) => (await tx.query("SELECT id, slug FROM tenant ORDER BY slug")).rows as { id: string; slug: string }[]);
+    for (const t of ids) {
+      const done = await upgradeModules(t.id, catalogue);
+      console.log(`${t.slug}: ${done.length ? done.map((d) => `${d.module} ${d.from} -> ${d.to}`).join(", ") : "up to date"}`);
+    }
+    return;
+  }
   if (group !== "modules") return console.log(USAGE);
 
   const tid = await tenantId();
@@ -86,6 +98,9 @@ async function main() {
   } else if (cmd === "install") {
     const plan = await installModules(tid, catalogue, rest);
     plan.steps.forEach((s) => console.log(`${s.action} ${s.name} (${s.reason})`));
+  } else if (cmd === "upgrade") {
+    const done = await upgradeModules(tid, catalogue);
+    console.log(done.length ? done.map((d) => `${d.module} ${d.from} -> ${d.to}`).join("\n") : "Up to date.");
   } else if (cmd === "disable") {
     console.log(`Disabled: ${(await disableModule(tid, catalogue, rest[0] ?? "")).join(", ")}`);
   } else if (cmd === "uninstall") {

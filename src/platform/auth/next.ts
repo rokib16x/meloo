@@ -42,3 +42,9 @@ export async function requireGroup(groupKey: string): Promise<SessionUser> {
 export async function userHasGroup(s: SessionUser, groupKey: string): Promise<boolean> {
   return withTenant(s.tenantId, (tx) => hasGroup(tx, s.userId, groupKey));
 }
+
+export async function requireAnyGroup(groupKeys: string[]): Promise<SessionUser> {
+  const s = await requireSession();
+  for (const k of groupKeys) if (await userHasGroup(s, k)) return s;
+  notFound();
+}

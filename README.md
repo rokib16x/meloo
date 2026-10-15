@@ -16,7 +16,7 @@ npm install
 cp .env.example .env
 npm run db:up          # Postgres 17 in Docker (port 55432)
 npm run db:migrate     # apply every module's SQL migrations
-npm run seed:dev       # demo company + sample users (dev logins are listed in scripts/seed-dev.ts)
+npm run seed:dev       # demo company, sample outlets + users (dev logins are listed in scripts/seed-dev.ts)
 MELOO_COOKIE_SECURE=false npm run dev   # http://localhost:3000, sign in with company "demo"
 npm test               # unit + database tests (needs db:up)
 ```
@@ -36,11 +36,14 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Sign-in: scrypt passwords, server-side sessions, lockout after 5 failures | `src/platform/auth/` | tokens stored as hashes; all failures look identical; changing a password ends sessions |
 | Apps screen: install / disable / enable / uninstall with preview | `src/app/apps/` | needs `base.apps_admin`, checked again inside the database transaction; uninstall shows the data it will delete and needs a confirmation tick |
 | Users and roles: create users, assign roles, custom roles, reset passwords, activity log, forced password change | `src/platform/identity/`, `src/app/settings/` | needs `base.security_admin`; last-admin guard keeps at least one active person with each admin permission |
+| Module upgrades: `reconcile` permissions, menus and roles to the shipped manifest, per tenant | `installer.ts` (`upgradeModules`) | `npm run meloo -- modules upgrade --all` after `db:migrate`; Apps screen shows "Update available" |
+| Organisation tree: company → regions → outlets, admin screens | `src/platform/org/`, `src/app/settings/outlets` | needs `base.org_admin` |
+| Outlet-scoped roles: a role can be given for one region or outlet; entities with an `outletColumn` are filtered and create-checked automatically | `src/platform/security/authorize.ts` | only `scopable` groups can be scoped; admin permissions are always company-wide |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)
 Self-service password reset by email and TOTP, per-IP rate limiting, field-level permissions, approvals,
-outlet/region scopes, custom fields, jobs, files, i18n, module upgrades. Record rules apply to read, write and delete; create-time checks come with the first real module.
+custom fields, jobs, files, i18n. Record rules apply to read, write and delete; create-time checks come with the first real module.
 
 | Doc | What it covers |
 |---|---|

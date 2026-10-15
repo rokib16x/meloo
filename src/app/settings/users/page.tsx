@@ -36,7 +36,7 @@ export default async function UsersPage() {
                 <td>{u.email}</td>
                 <td>
                   <div className="chips">
-                    {u.roles.length ? u.roles.map((r) => <span className="chip" key={r.id}>{r.name}</span>) : <span className="muted">No access</span>}
+                    {u.roles.length ? u.roles.map((r) => <span className="chip" key={`${r.id}${r.scopeId ?? ""}`}>{r.name}{r.scopeName ? ` · ${r.scopeName}` : ""}</span>) : <span className="muted">No access</span>}
                   </div>
                 </td>
                 <td>

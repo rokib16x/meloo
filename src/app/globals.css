@@ -68,3 +68,8 @@ legend { font-weight: 600; font-size: 14px; padding: 0 6px; }
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
 .mono { font-family: var(--font-mono); font-size: 13px; }
 .scroll { overflow-x: auto; }
+
+.form select, .checks select {
+  font: 400 15px var(--font-sans); padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}

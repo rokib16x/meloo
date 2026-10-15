@@ -17,20 +17,48 @@ export class ForbiddenError extends Error {
 
 const STANDARD = new Set(["read", "write", "create", "delete"]);
 
-/** Groups the user holds through their roles, plus everything those groups imply. Only active modules count. */
+/**
+ * Groups the user holds through their roles, plus everything those groups imply. Only active modules count.
+ * A role assigned to one outlet or region only grants groups marked `scopable`; everything else needs a company-wide assignment.
+ */
 export async function effectiveGroups(tx: Tx, userId: string): Promise<{ id: string; key: string }[]> {
   const { rows } = await tx.query(
-    `WITH RECURSIVE g(group_id) AS (
-       SELECT rg.group_id FROM user_role ur JOIN role_group rg ON rg.role_id = ur.role_id WHERE ur.user_id = $1
+    `WITH RECURSIVE g(group_id, company_wide) AS (
+       SELECT rg.group_id, ur.scope_id IS NULL
+         FROM user_role ur JOIN role_group rg ON rg.role_id = ur.role_id JOIN perm_group pg ON pg.id = rg.group_id
+        WHERE ur.user_id = $1 AND (ur.scope_id IS NULL OR pg.scopable)
        UNION
-       SELECT i.implied_group_id FROM perm_group_implies i JOIN g ON g.group_id = i.group_id
+       SELECT i.implied_group_id, g.company_wide
+         FROM g JOIN perm_group_implies i ON i.group_id = g.group_id JOIN perm_group pg ON pg.id = i.implied_group_id
+        WHERE g.company_wide OR pg.scopable
      )
-     SELECT pg.id, pg.key FROM perm_group pg
+     SELECT DISTINCT pg.id, pg.key FROM perm_group pg
        JOIN g ON g.group_id = pg.id
        JOIN module_state ms ON ms.module = pg.module AND ms.state = 'installed'`,
     [userId],
   );
   return rows;
+}
+
+/** Outlets (the assigned nodes and everything below them) where the user holds any of these groups. */
+export async function outletIdsFor(tx: Tx, userId: string, groupIds: string[]): Promise<string[]> {
+  if (!groupIds.length) return [];
+  const { rows } = await tx.query(
+    `WITH RECURSIVE g(scope_id, group_id, company_wide) AS (
+       SELECT ur.scope_id, rg.group_id, ur.scope_id IS NULL
+         FROM user_role ur JOIN role_group rg ON rg.role_id = ur.role_id JOIN perm_group pg ON pg.id = rg.group_id
+        WHERE ur.user_id = $1 AND (ur.scope_id IS NULL OR pg.scopable)
+       UNION
+       SELECT g.scope_id, i.implied_group_id, g.company_wide
+         FROM g JOIN perm_group_implies i ON i.group_id = g.group_id JOIN perm_group pg ON pg.id = i.implied_group_id
+        WHERE g.company_wide OR pg.scopable
+     )
+     SELECT DISTINCT s.id
+       FROM (SELECT DISTINCT scope_id FROM g WHERE group_id = ANY($2::uuid[])) r
+       CROSS JOIN LATERAL outlet_subtree(COALESCE(r.scope_id, (SELECT id FROM outlet WHERE parent_id IS NULL))) AS s(id)`,
+    [userId, groupIds],
+  );
+  return rows.map((r) => r.id as string);
 }
 
 /** Does the user hold this group (directly or through a higher group that implies it)? */
@@ -47,23 +75,30 @@ async function moduleActive(tx: Tx, module: string): Promise<boolean> {
   return r.rowCount === 1;
 }
 
+/** Groups the user holds that grant this action on this entity. Empty means not allowed. */
+async function grantingGroups(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<string[]> {
+  const module = cat.entityModule(entity);
+  if (!module || !(await moduleActive(tx, module))) return [];
+  const groups = await effectiveGroups(tx, ctx.userId);
+  if (!groups.length) return [];
+  const { rows } = await tx.query(
+    "SELECT group_id, can_read, can_write, can_create, can_delete, actions FROM acl WHERE entity = $1 AND group_id = ANY($2::uuid[])",
+    [entity, groups.map((g) => g.id)],
+  );
+  return rows
+    .filter((r) => {
+      if (!STANDARD.has(action)) return (r.actions as string[]).includes(action);
+      return { read: r.can_read, write: r.can_write, create: r.can_create, delete: r.can_delete }[action as "read"];
+    })
+    .map((r) => r.group_id as string);
+}
+
 /**
  * Layers 1 and 3: the owning module must be installed and active, and one of the user's groups
  * must grant the action. Deny by default; unknown entities are denied.
  */
 export async function can(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<boolean> {
-  const module = cat.entityModule(entity);
-  if (!module || !(await moduleActive(tx, module))) return false;
-  const groups = await effectiveGroups(tx, ctx.userId);
-  if (!groups.length) return false;
-  const { rows } = await tx.query(
-    "SELECT can_read, can_write, can_create, can_delete, actions FROM acl WHERE entity = $1 AND group_id = ANY($2::uuid[])",
-    [entity, groups.map((g) => g.id)],
-  );
-  return rows.some((r) => {
-    if (!STANDARD.has(action)) return (r.actions as string[]).includes(action);
-    return { read: r.can_read, write: r.can_write, create: r.can_create, delete: r.can_delete }[action as "read"];
-  });
+  return (await grantingGroups(tx, ctx, cat, entity, action)).length > 0;
 }
 
 export async function assertCan(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<void> {
@@ -77,6 +112,7 @@ export async function assertCan(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string
 export async function scopedWhere(
   tx: Tx,
   ctx: Ctx,
+  cat: Catalogue,
   entity: string,
   action: "read" | "write" | "delete",
   startIndex = 1,
@@ -98,7 +134,24 @@ export async function scopedWhere(
   const mine = rows.filter((r) => r.group_id !== null && groupIds.includes(r.group_id)).map((r) => compile(r.predicate));
   const clauses = [...globals];
   if (mine.length) clauses.push(`(${mine.join(" OR ")})`);
+
+  // Outlet-aware entities are always limited to the outlets the user holds this permission for.
+  const outletColumn = cat.entityOutletColumn(entity);
+  if (outletColumn) {
+    const granting = await grantingGroups(tx, ctx, cat, entity, action);
+    const outlets = await outletIdsFor(tx, ctx.userId, granting);
+    params.push(outlets);
+    clauses.push(`"${outletColumn}" = ANY($${startIndex + params.length - 1}::uuid[])`);
+  }
   return { sql: clauses.length ? clauses.join(" AND ") : "TRUE", params };
+}
+
+/** Creating a row: the permission must be held for the outlet the new row belongs to. */
+export async function assertCanCreateAt(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, outletId: string | null): Promise<void> {
+  const granting = await grantingGroups(tx, ctx, cat, entity, "create");
+  if (!granting.length) throw new ForbiddenError(entity, "create");
+  if (!cat.entityOutletColumn(entity)) return;
+  if (!outletId || !(await outletIdsFor(tx, ctx.userId, granting)).includes(outletId)) throw new ForbiddenError(entity, "create");
 }
 
 /** Authorise, then read only the rows the user may see. */
@@ -111,7 +164,7 @@ export async function selectScoped<T = Record<string, unknown>>(
 ): Promise<T[]> {
   await assertCan(tx, ctx, cat, entity, "read");
   const table = cat.entityTable(entity)!;
-  const where = await scopedWhere(tx, ctx, entity, "read");
+  const where = await scopedWhere(tx, ctx, cat, entity, "read");
   const { rows } = await tx.query(`SELECT * FROM "${table}" WHERE ${where.sql} ORDER BY "${orderBy}"`, where.params);
   return rows as T[];
 }
@@ -127,7 +180,7 @@ export async function assertRowAccess(
 ): Promise<void> {
   await assertCan(tx, ctx, cat, entity, action);
   const table = cat.entityTable(entity)!;
-  const where = await scopedWhere(tx, ctx, entity, action, 2);
+  const where = await scopedWhere(tx, ctx, cat, entity, action, 2);
   const r = await tx.query(`SELECT 1 FROM "${table}" WHERE id = $1 AND ${where.sql}`, [rowId, ...where.params]);
   if (r.rowCount !== 1) throw new ForbiddenError(entity, action);
 }

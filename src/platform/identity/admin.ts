@@ -23,13 +23,17 @@ export interface UserRow {
   isActive: boolean;
   mustChangePassword: boolean;
   locked: boolean;
-  roles: { id: string; name: string }[];
+  roles: { id: string; name: string; scopeId: string | null; scopeName: string | null }[];
 }
+/** A role given company-wide (scopeId null) or for one region/outlet and everything inside it. */
+export type RoleAssignment = string | { roleId: string; scopeId: string | null };
 export interface GroupRow {
   id: string;
   key: string;
   label: string;
   module: string;
+  /** Can be given for one region or outlet only. */
+  scopable: boolean;
 }
 export interface RoleRow {
   id: string;
@@ -59,7 +63,7 @@ async function assertAdminsRemain(tx: Tx): Promise<void> {
   ] as const) {
     const r = await tx.query(
       `WITH RECURSIVE ug(user_id, group_id) AS (
-         SELECT ur.user_id, rg.group_id FROM user_role ur JOIN role_group rg ON rg.role_id = ur.role_id
+         SELECT ur.user_id, rg.group_id FROM user_role ur JOIN role_group rg ON rg.role_id = ur.role_id WHERE ur.scope_id IS NULL
          UNION
          SELECT ug.user_id, i.implied_group_id FROM ug JOIN perm_group_implies i ON i.group_id = ug.group_id
        )
@@ -99,8 +103,8 @@ export function listUsers(actor: Ctx): Promise<UserRow[]> {
       const { rows } = await tx.query(
         `SELECT u.id, u.email, u.name, u.is_active, u.must_change_password,
                 (u.locked_until IS NOT NULL AND u.locked_until > now()) AS locked,
-                COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS roles
-           FROM app_user u LEFT JOIN user_role ur ON ur.user_id = u.id LEFT JOIN role r ON r.id = ur.role_id
+                COALESCE(json_agg(json_build_object('id', r.id, 'name', r.name, 'scopeId', ur.scope_id, 'scopeName', o.name) ORDER BY r.name, o.name) FILTER (WHERE r.id IS NOT NULL), '[]') AS roles
+           FROM app_user u LEFT JOIN user_role ur ON ur.user_id = u.id LEFT JOIN role r ON r.id = ur.role_id LEFT JOIN outlet o ON o.id = ur.scope_id
           GROUP BY u.id ORDER BY lower(u.name), u.email`,
       );
       return rows.map((r) => ({ id: r.id, email: r.email, name: r.name, isActive: r.is_active, mustChangePassword: r.must_change_password, locked: r.locked, roles: r.roles }));
@@ -114,7 +118,7 @@ export function listGroups(actor: Ctx): Promise<GroupRow[]> {
     actor,
     async (tx) => {
       const { rows } = await tx.query(
-        `SELECT g.id, g.key, g.label, g.module FROM perm_group g
+        `SELECT g.id, g.key, g.label, g.module, g.scopable FROM perm_group g
            JOIN module_state ms ON ms.module = g.module AND ms.state = 'installed'
           ORDER BY g.module, g.key`,
       );
@@ -131,7 +135,7 @@ export function listRoles(actor: Ctx): Promise<RoleRow[]> {
       const { rows } = await tx.query(
         `SELECT r.id, r.name, r.module,
                 (SELECT count(*)::int FROM user_role ur WHERE ur.role_id = r.id) AS user_count,
-                COALESCE((SELECT json_agg(json_build_object('id', g.id, 'key', g.key, 'label', g.label, 'module', g.module) ORDER BY g.key)
+                COALESCE((SELECT json_agg(json_build_object('id', g.id, 'key', g.key, 'label', g.label, 'module', g.module, 'scopable', g.scopable) ORDER BY g.key)
                             FROM role_group rg JOIN perm_group g ON g.id = rg.group_id WHERE rg.role_id = r.id), '[]') AS groups
            FROM role r ORDER BY (r.module IS NOT NULL), r.name`,
       );
@@ -197,19 +201,45 @@ export async function updateUser(actor: Ctx, userId: string, patch: { name?: str
   );
 }
 
-/** Replace the user's company-wide roles with exactly this set. */
-export function setUserRoles(actor: Ctx, userId: string, roleIds: string[]): Promise<void> {
+/** Replace the user's roles with exactly this set. A plain role id means company-wide. */
+export function setUserRoles(actor: Ctx, userId: string, assignments: RoleAssignment[]): Promise<void> {
+  const wanted = assignments.map((a) => (typeof a === "string" ? { roleId: a, scopeId: null } : a));
   return asAdmin(
     actor,
     async (tx) => {
       const u = await tx.query("SELECT 1 FROM app_user WHERE id = $1", [userId]);
       if (!u.rowCount) throw new IdentityError("That user no longer exists.");
-      await existingIds(tx, "role", roleIds);
-      await tx.query("DELETE FROM user_role WHERE user_id = $1 AND scope_type = 'company' AND scope_id IS NULL", [userId]);
-      for (const roleId of new Set(roleIds)) {
-        await tx.query("INSERT INTO user_role (tenant_id, user_id, role_id) VALUES ($1,$2,$3)", [actor.tenantId, userId, roleId]);
+      await existingIds(tx, "role", wanted.map((w) => w.roleId));
+
+      const root = (await tx.query("SELECT id FROM outlet WHERE parent_id IS NULL")).rows[0].id as string;
+      const seen = new Set<string>();
+      const rows: { roleId: string; scopeId: string | null; scopeType: string }[] = [];
+      for (const w of wanted) {
+        const scopeId = w.scopeId === root ? null : w.scopeId; // the whole company is stored as "no scope"
+        let scopeType = "company";
+        if (scopeId) {
+          const o = await tx.query("SELECT kind, is_active FROM outlet WHERE id = $1", [scopeId]);
+          if (!o.rowCount) throw new IdentityError("One of the selected places no longer exists.");
+          if (!o.rows[0].is_active) throw new IdentityError("One of the selected places is switched off.");
+          scopeType = o.rows[0].kind;
+        }
+        const key = `${w.roleId}|${scopeId ?? ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        rows.push({ roleId: w.roleId, scopeId, scopeType });
       }
-      await audit(tx, actor, "user.set_roles", "user", userId, { roles: roleIds });
+
+      await tx.query("DELETE FROM user_role WHERE user_id = $1", [userId]);
+      for (const r of rows) {
+        await tx.query("INSERT INTO user_role (tenant_id, user_id, role_id, scope_type, scope_id) VALUES ($1,$2,$3,$4,$5)", [
+          actor.tenantId,
+          userId,
+          r.roleId,
+          r.scopeType,
+          r.scopeId,
+        ]);
+      }
+      await audit(tx, actor, "user.set_roles", "user", userId, { roles: rows.map((r) => ({ roleId: r.roleId, scopeId: r.scopeId })) });
     },
     { mutates: true },
   );

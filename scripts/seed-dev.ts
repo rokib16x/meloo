@@ -5,13 +5,14 @@ import { closePools } from "../src/platform/db/pool";
 import { withAdmin } from "../src/platform/db/tx";
 import { setPassword } from "../src/platform/auth/session";
 import { installModules } from "../src/platform/modules/installer";
+import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
+import { withTenant } from "../src/platform/db/tx";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 
 const DEV_PASSWORD = "meloo-dev-password";
 const SLUG = "demo";
 
 const USERS = [
-  { email: "owner@demo.test", name: "Olive Owner", role: "Owner" },
   { email: "manager@demo.test", name: "Carol Manager", role: "Notes Manager" },
   { email: "member@demo.test", name: "Alice Member", role: "Notes Member" },
   { email: "nobody@demo.test", name: "Erin Newcomer", role: null },
@@ -24,12 +25,25 @@ async function main() {
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
   await installModules(tenantId, catalogue, ["notes"]);
 
+  // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
+  const root = await withTenant(tenantId, rootOutletId);
+  const actor = { tenantId, userId: "" };
+  const owner = await createUser(tenantId, { email: "owner@demo.test", name: "Olive Owner" });
+  await setPassword(tenantId, owner, DEV_PASSWORD);
+  await assignRole(tenantId, owner, "Owner");
+  actor.userId = owner;
+  const dhaka = await createOutlet(actor, { parentId: root, kind: "region", name: "Dhaka" });
+  await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Gulshan", code: "GUL" });
+  await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Dhanmondi", code: "DHA" });
+  const ctg = await createOutlet(actor, { parentId: root, kind: "region", name: "Chattogram" });
+  await createOutlet(actor, { parentId: ctg, kind: "outlet", name: "Agrabad", code: "AGR" });
+
   for (const u of USERS) {
     const id = await createUser(tenantId, { email: u.email, name: u.name });
     await setPassword(tenantId, id, DEV_PASSWORD);
     if (u.role) await assignRole(tenantId, id, u.role);
   }
-  console.log(`Demo company "${SLUG}" ready. Sign in as ${USERS.map((u) => u.email).join(", ")}.`);
+  console.log(`Demo company "${SLUG}" ready. Sign in as owner@demo.test, ${USERS.map((u) => u.email).join(", ")}.`);
   console.log("Password for all of them: see DEV_PASSWORD in scripts/seed-dev.ts");
 }
 

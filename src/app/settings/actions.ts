@@ -3,11 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
-import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser } from "@/platform/identity/admin";
+import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
+import { createOutlet, updateOutlet } from "@/platform/org/outlets";
+import { OrgError } from "@/platform/org/outlets";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const ids = (f: FormData, k: string) => f.getAll(k).map(String);
+
+/** Checked roles with the place chosen for each, plus assignments the form can't edit but must keep. */
+function assignmentsFrom(f: FormData): RoleAssignment[] {
+  const picked: RoleAssignment[] = ids(f, "roleIds").map((roleId) => ({ roleId, scopeId: str(f, `scope:${roleId}`) || null }));
+  const extra: RoleAssignment[] = ids(f, "extra").map((v) => {
+    const [roleId = "", scopeId = ""] = v.split("|");
+    return { roleId, scopeId: scopeId || null };
+  });
+  return [...picked, ...extra];
+}
 
 async function actor() {
   const s = await requireGroup("base.security_admin");
@@ -31,7 +43,7 @@ export async function saveUserAction(_p: Result, form: FormData): Promise<Result
   const id = str(form, "id");
   try {
     await updateUser(a, id, { name: str(form, "name"), isActive: form.get("active") === "yes" });
-    await setUserRoles(a, id, ids(form, "roleIds"));
+    await setUserRoles(a, id, assignmentsFrom(form));
   } catch (err) {
     return failure(err);
   }
@@ -74,4 +86,36 @@ export async function deleteRoleAction(_p: Result, form: FormData): Promise<Resu
   }
   revalidatePath("/settings/roles");
   redirect("/settings/roles");
+}
+
+async function orgActor() {
+  const s = await requireGroup("base.org_admin");
+  return { tenantId: s.tenantId, userId: s.userId };
+}
+
+export async function createOutletAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await orgActor();
+  try {
+    await createOutlet(a, {
+      parentId: str(form, "parentId"),
+      kind: str(form, "kind") === "region" ? "region" : "outlet",
+      name: str(form, "name"),
+      code: str(form, "code"),
+    });
+  } catch (err) {
+    return err instanceof OrgError ? { ok: false, message: err.message } : failure(err);
+  }
+  revalidatePath("/settings/outlets");
+  redirect("/settings/outlets");
+}
+
+export async function saveOutletAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await orgActor();
+  try {
+    await updateOutlet(a, str(form, "id"), { name: str(form, "name"), code: str(form, "code"), isActive: form.get("active") === "yes" });
+  } catch (err) {
+    return err instanceof OrgError ? { ok: false, message: err.message } : failure(err);
+  }
+  revalidatePath("/settings/outlets");
+  return { ok: true, message: "Saved." };
 }

@@ -6,6 +6,8 @@ import { addNote, catalogue, closePools, freshDb, newTenant, newUser, withAdmin,
 import base from "../modules/base/manifest";
 import notes from "../modules/notes/manifest";
 
+const BASE_GROUPS = base.groups!.length; // groups Meloo itself registers
+
 beforeAll(freshDb);
 afterAll(closePools);
 
@@ -16,7 +18,7 @@ describe("provisioning", () => {
   it("a new tenant has only the protected core installed, with its groups, menus and Owner role", async () => {
     const t = await newTenant("prov");
     expect([...(await states(t))]).toEqual([["base", "installed"]]);
-    expect(await count(t, "perm_group")).toBe(3);
+    expect(await count(t, "perm_group")).toBe(BASE_GROUPS);
     expect(await count(t, "role")).toBe(1);
     expect(await count(t, "menu")).toBe(2);
   });
@@ -36,7 +38,7 @@ describe("install", () => {
     const t = await newTenant("idem");
     await installModules(t, catalogue, ["notes"]);
     expect((await installModules(t, catalogue, ["notes"])).steps).toEqual([]);
-    expect(await count(t, "perm_group")).toBe(6);
+    expect(await count(t, "perm_group")).toBe(BASE_GROUPS + 3);
   });
 
   it("installing for one tenant does not touch another", async () => {
@@ -52,7 +54,7 @@ describe("install", () => {
     const t = await newTenant("boom");
     await expect(installModules(t, cat, ["boom"])).rejects.toThrow("seed failed");
     expect([...(await states(t)).keys()]).toEqual(["base"]); // notes was rolled back too
-    expect(await count(t, "perm_group")).toBe(3);
+    expect(await count(t, "perm_group")).toBe(BASE_GROUPS);
   });
 
   it("records seed rows so uninstall can remove them", async () => {
@@ -80,7 +82,7 @@ describe("disable (default, reversible)", () => {
     await addNote(u, "keep me");
     expect(await disableModule(t, catalogue, "notes")).toEqual(["notes_digest", "notes_tags", "notes"]);
     expect(await count(t, "note")).toBe(1);
-    expect(await count(t, "perm_group")).toBe(6);
+    expect(await count(t, "perm_group")).toBe(BASE_GROUPS + 3);
   });
 
   it("refuses to disable the core", async () => {
@@ -104,7 +106,7 @@ describe("uninstall (deletes this tenant's data)", () => {
     await uninstallModule(t, catalogue, "notes");
     expect([...(await states(t)).keys()]).toEqual(["base"]);
     expect(await count(t, "note")).toBe(0);
-    expect(await count(t, "perm_group")).toBe(3);
+    expect(await count(t, "perm_group")).toBe(BASE_GROUPS);
     expect(await count(t, "acl")).toBe(0);
     expect(await count(t, "record_rule")).toBe(0);
     expect(await count(t, "menu")).toBe(2);

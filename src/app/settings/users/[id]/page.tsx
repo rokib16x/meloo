@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
 import { listRoles, listUsers } from "@/platform/identity/admin";
+import { listOutlets } from "@/platform/org/outlets";
 import { Form } from "../../../ui/form";
 import { resetPasswordAction, saveUserAction } from "../../actions";
 
@@ -11,10 +12,13 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const s = await requireGroup("base.security_admin");
   const actor = { tenantId: s.tenantId, userId: s.userId };
-  const [users, roles] = await Promise.all([listUsers(actor), listRoles(actor)]);
+  const [users, roles, outlets] = await Promise.all([listUsers(actor), listRoles(actor), listOutlets(actor)]);
   const user = users.find((u) => u.id === id);
   if (!user) notFound();
-  const has = new Set(user.roles.map((r) => r.id));
+  const places = outlets.filter((o) => o.isActive || user.roles.some((r) => r.scopeId === o.id));
+  // A role can be held in several places; the form edits the first and carries the rest through unchanged.
+  const byRole = new Map<string, typeof user.roles>();
+  for (const r of user.roles) byRole.set(r.id, [...(byRole.get(r.id) ?? []), r]);
 
   return (
     <main style={{ maxWidth: 560 }}>
@@ -37,11 +41,36 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           <fieldset>
             <legend>Roles</legend>
             <div className="checks">
-              {roles.map((r) => (
-                <label key={r.id}>
-                  <input type="checkbox" name="roleIds" value={r.id} defaultChecked={has.has(r.id)} /> {r.name}
-                </label>
-              ))}
+              {roles.map((r) => {
+                const held = byRole.get(r.id) ?? [];
+                const scopable = r.groups.some((g) => g.scopable);
+                return (
+                  <div key={r.id} style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                    <label style={{ minWidth: 180 }}>
+                      <input type="checkbox" name="roleIds" value={r.id} defaultChecked={held.length > 0} /> {r.name}
+                    </label>
+                    {scopable ? (
+                      <select name={`scope:${r.id}`} defaultValue={held[0]?.scopeId ?? ""} aria-label={`Where ${r.name} applies`}>
+                        <option value="">Whole company</option>
+                        {places.filter((o) => o.kind !== "company").map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {"— ".repeat(o.depth - 1)}
+                            {o.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="muted">Company-wide only</span>
+                    )}
+                    {held.slice(1).map((h) => (
+                      <span key={h.scopeId ?? "all"}>
+                        <input type="hidden" name="extra" value={`${r.id}|${h.scopeId ?? ""}`} />
+                        <span className="chip">+ {h.scopeName ?? "Whole company"}</span>
+                      </span>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </fieldset>
         </Form>

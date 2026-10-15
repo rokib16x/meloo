@@ -19,7 +19,7 @@ const schema = z.object({
   depends: z.array(ident).optional(),
   autoInstallWith: z.array(ident).optional(),
   excludes: z.array(ident).optional(),
-  groups: z.array(z.object({ key: dotted, label: z.string(), implies: z.array(dotted).optional() })).optional(),
+  groups: z.array(z.object({ key: dotted, label: z.string(), implies: z.array(dotted).optional(), scopable: z.boolean().optional() })).optional(),
   acl: z
     .array(
       z.object({
@@ -57,7 +57,7 @@ const schema = z.object({
     )
     .optional(),
   roles: z.array(z.object({ name: z.string(), groups: z.array(dotted) })).optional(),
-  entities: z.record(dotted, z.object({ table: ident })).optional(),
+  entities: z.record(dotted, z.object({ table: ident, outletColumn: ident.optional() })).optional(),
   ownedTables: z.array(ident).optional(),
 });
 

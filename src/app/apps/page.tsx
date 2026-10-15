@@ -2,9 +2,9 @@ import Link from "next/link";
 import { catalogue } from "@modules/index";
 import { requireSession, userHasGroup } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
-import { getStates, planInstall } from "@/platform/modules/installer";
+import { getStates, pendingUpgrades, planInstall } from "@/platform/modules/installer";
 import { ActionForm } from "./action-form";
-import { disableAction, installAction } from "./actions";
+import { disableAction, installAction, upgradeAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +25,9 @@ export default async function AppsPage() {
   }
 
   // What would each "Install" do? Shown on the card before anyone clicks.
-  const { states, extras, conflicts } = await withTenant(session.tenantId, async (tx) => {
+  const { states, extras, conflicts, upgrades } = await withTenant(session.tenantId, async (tx) => {
     const states = await getStates(tx);
+    const upgrades = new Map((await pendingUpgrades(tx, catalogue)).map((u) => [u.module, u]));
     const extras = new Map<string, string[]>();
     const conflicts = new Map<string, string[]>();
     for (const name of catalogue.order) {
@@ -35,13 +36,21 @@ export default async function AppsPage() {
       extras.set(name, plan.steps.filter((s) => s.name !== name).map((s) => catalogue.get(s.name)?.label ?? s.name));
       conflicts.set(name, plan.conflicts);
     }
-    return { states, extras, conflicts };
+    return { states, extras, conflicts, upgrades };
   });
 
   return (
     <main>
       <h1>Apps</h1>
       <p className="lead">Switch features on or off for your company. Disabling keeps your data; uninstalling deletes it.</p>
+      {upgrades.size > 0 && (
+        <div className="note" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <span>
+            {upgrades.size} {upgrades.size === 1 ? "app has" : "apps have"} an update: {[...upgrades.values()].map((u) => `${catalogue.get(u.module)!.label} ${u.from} → ${u.to}`).join(", ")}.
+          </span>
+          <ActionForm action={upgradeAction} module="" label="Update now" />
+        </div>
+      )}
       <div className="grid" style={{ marginTop: 24 }}>
         {catalogue.order.map((name) => {
           const m = catalogue.get(name)!;
@@ -58,6 +67,7 @@ export default async function AppsPage() {
               <p>
                 <span className={`badge ${TONE[state]}`}>{m.protected ? "Core" : LABEL[state]}</span>
               </p>
+              {upgrades.has(name) && <p><span className="badge warn">Update available</span></p>}
               {state !== "installed" && also.length > 0 && <p className="muted">Also switches on: {also.join(", ")}</p>}
               {(m.autoInstallWith?.length ?? 0) > 0 && <p className="muted">Turns on by itself with: {m.autoInstallWith!.join(" + ")}</p>}
               {blocked.map((b) => (

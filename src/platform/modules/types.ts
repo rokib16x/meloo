@@ -10,6 +10,8 @@ export interface GroupDef {
   key: string; // "<module>.<name>"
   label: string;
   implies?: string[];
+  /** May be granted for one region or outlet only. Groups without this are company-wide, whatever scope the role has. */
+  scopable?: boolean;
 }
 export interface AclDef {
   group: string;
@@ -43,6 +45,11 @@ export interface RoleDef {
 }
 export interface EntityDef {
   table: string;
+  /**
+   * Column holding the outlet each row belongs to (NOT NULL, HQ-level rows use the company outlet).
+   * When set, the platform restricts every read, change and create to the outlets the user is scoped to.
+   */
+  outletColumn?: string;
 }
 
 export interface ModuleCtx {
@@ -76,6 +83,8 @@ export interface ModuleManifest {
   ownedTables?: string[];
   /** Seed data after the declarative parts are registered. */
   install?(ctx: ModuleCtx): Promise<void>;
+  /** Runs after permissions and menus are reconciled when a tenant moves to a newer version. */
+  upgrade?(ctx: ModuleCtx, fromVersion: string): Promise<void>;
   /** Extra cleanup before owned tables are emptied. */
   uninstall?(ctx: ModuleCtx): Promise<void>;
   /** Return a message to refuse deleting this module's data (e.g. posted ledger entries exist). */
