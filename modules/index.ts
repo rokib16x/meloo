@@ -19,6 +19,10 @@ import landed_cost from "./landed_cost/manifest";
 import pack_coldchain from "./pack_coldchain/manifest";
 import pos from "./pos/manifest";
 import restaurant from "./restaurant/manifest";
+import pharmacy from "./pharmacy/manifest";
+import pharmacy_pos from "./pharmacy_pos/manifest";
+import retail from "./retail/manifest";
+import retail_pos from "./retail_pos/manifest";
 import restaurant_stock from "./restaurant_stock/manifest";
 import pos_stock from "./pos_stock/manifest";
 import pos_accounting from "./pos_accounting/manifest";
@@ -34,6 +38,8 @@ import "./stock_account/hooks";
 import "./pos_stock/hooks";
 import "./pos_accounting/hooks";
 import "./restaurant_stock/hooks";
+import "./retail_pos/hooks";
+import "./pharmacy_pos/hooks";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos]);

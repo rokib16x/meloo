@@ -68,6 +68,9 @@ export interface PosLine {
   line_subtotal: string;
   tax_amount: string;
   refunded_qty: string;
+  refund_of_line?: string | null;
+  /** Pack data: { lotId?, rxLineId? }. */
+  extra: Record<string, string>;
 }
 export interface PosPayment {
   id: string;
@@ -113,6 +116,45 @@ async function totalsOf(tx: Tx, rows: { qty: string; price: string; disc: string
     [rows.map((x) => x.qty), rows.map((x) => x.price), rows.map((x) => x.disc), rows.map((x) => x.tax)],
   );
   return r.rows[0];
+}
+
+export interface CheckPayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; extra: Record<string, string> }[] }
+/** Mutable on purpose: handlers set `price` on the lines they know a better price for. */
+export interface PricePayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; price: string; fixed: boolean }[] }
+export interface BarcodePayload { code: string; hit: { productId: string; qty: string } | null }
+
+/** What each line costs: the product's price, unless a pack (price lists) improves on it. A price typed by a manager is never touched. */
+async function priceLines(tx: Tx, ctx: Ctx, outletId: string, customerId: string | undefined | null, lines: PricePayload["lines"]): Promise<string[]> {
+  const payload: PricePayload = { outletId, customerId: customerId ?? null, lines: lines.map((l) => ({ ...l })) };
+  await emit<PricePayload>(tx, ctx, "pos.price", payload);
+  return payload.lines.map((l) => l.price);
+}
+
+/** Prices the till should show for what is in the basket (the same answer checkout will use). */
+export async function quotePrices(ctx: Ctx, input: { outletId: string; customerId?: string; lines: { productId: string; qty: string }[] }): Promise<string[]> {
+  const d = check(z.object({ outletId: uuid(), customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), lines: z.array(z.object({ productId: uuid(), qty: quantity })).max(200) }), input, UserError);
+  if (!d.lines.length) return [];
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "create");
+    const base = await tx.query("SELECT id, sale_price::text AS price FROM product WHERE id = ANY($1::uuid[])", [d.lines.map((l) => l.productId)]);
+    const price = new Map(base.rows.map((r) => [r.id as string, r.price as string]));
+    return priceLines(tx, ctx, d.outletId, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: price.get(l.productId) ?? "0", fixed: false })));
+  });
+}
+
+/** Scan or type a code: a product's barcode or SKU, or an alias a pack knows (a six-pack barcode). */
+export async function lookupCode(ctx: Ctx, code: string): Promise<{ productId: string; name: string; qty: string } | null> {
+  const c = code.trim();
+  if (!c) return null;
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "create");
+    const own = await tx.query("SELECT id FROM product WHERE is_active AND (barcode = $1 OR lower(sku) = lower($1)) ORDER BY (barcode = $1) DESC LIMIT 1", [c]);
+    const payload: BarcodePayload = { code: c, hit: own.rows[0] ? { productId: own.rows[0].id as string, qty: "1" } : null };
+    await emit<BarcodePayload>(tx, ctx, "pos.barcode", payload);
+    if (!payload.hit) return null;
+    const p = await tx.query("SELECT name FROM product WHERE id = $1 AND is_active", [payload.hit.productId]);
+    return p.rows[0] ? { productId: payload.hit.productId, name: p.rows[0].name as string, qty: payload.hit.qty } : null;
+  });
 }
 
 // ---------------------------------------------------------------- registers
@@ -176,6 +218,7 @@ async function ownSessionTx(tx: Tx, ctx: Ctx, sessionId: string, action?: "close
 
 const saleLine = z.object({
   productId: uuid("Choose a product for every line."),
+  extra: z.record(z.string(), z.string().max(80)).optional(),
   description: z.string().trim().max(300).optional(),
   qty: quantity,
   unitPrice: unitPrice.optional(),
@@ -223,7 +266,10 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
       if (!c.rowCount) throw new UserError("That customer doesn't exist or isn't marked as a customer.");
     }
 
-    const resolved = d.lines.map((l) => ({ ...l, price: l.unitPrice ?? byId.get(l.productId)!.sale_price, tax: l.taxRate ?? reg.default_tax_rate }));
+    // Packs may price lines (price lists, quantity breaks) and may refuse a sale (prescription rules) before anything is written.
+    const priced = await priceLines(tx, ctx, session.outlet_id, d.customerId, d.lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.unitPrice ?? byId.get(l.productId)!.sale_price, fixed: l.unitPrice !== undefined })));
+    await emit<CheckPayload>(tx, ctx, "pos.checkout.check", { outletId: session.outlet_id, customerId: d.customerId ?? null, lines: d.lines.map((l) => ({ productId: l.productId, qty: l.qty, extra: l.extra ?? {} })) });
+    const resolved = d.lines.map((l, i) => ({ ...l, price: priced[i]!, tax: l.taxRate ?? reg.default_tax_rate }));
     const t = await totalsOf(tx, resolved.map((l) => ({ qty: l.qty, price: l.price, disc: l.discountPct, tax: l.tax })));
     const total = t.total;
     if (Number(total) <= 0) throw new UserError("The total is zero. Add priced items.");
@@ -245,7 +291,7 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     ).rows[0] as PosOrder;
     let seq = 1;
     for (const l of resolved) {
-      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [ctx.tenantId, order.id, seq++, l.productId, l.description ?? null, l.qty, l.price, l.discountPct, l.tax]);
+      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, extra) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [ctx.tenantId, order.id, seq++, l.productId, l.description ?? null, l.qty, l.price, l.discountPct, l.tax, JSON.stringify(l.extra ?? {})]);
     }
     // The change comes out of cash, so the drawer records only what stayed in it.
     let remainingChange = change;
@@ -288,9 +334,9 @@ export async function refundOrder(ctx: Ctx, raw: z.input<typeof refundInput>): P
     await assertCanActAt(tx, ctx, catalogue, ORDER, "refund", orig.outlet_id);
     if (orig.kind !== "sale") throw new UserError("A refund can't be refunded again.");
     if (orig.outlet_id !== session.outlet_id) throw new UserError("Refund at the outlet where the sale was made.");
-    const picked: { src: Record<string, string>; qty: string; restock: boolean }[] = [];
+    const picked: { src: Record<string, any>; qty: string; restock: boolean }[] = [];
     for (const l of d.lines) {
-      const src = (await tx.query("SELECT id, product_id, description, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate, refunded_qty::text AS refunded_qty FROM pos_line WHERE id = $1 AND order_id = $2", [l.lineId, orig.id])).rows[0];
+      const src = (await tx.query("SELECT id, product_id, description, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate, refunded_qty::text AS refunded_qty, extra FROM pos_line WHERE id = $1 AND order_id = $2", [l.lineId, orig.id])).rows[0];
       if (!src) throw new UserError("One of the items isn't on that sale.");
       const left = await sql(tx, "$1::numeric - $2::numeric", [src.qty, src.refunded_qty]);
       if (Number(await sql(tx, "$1::numeric - $2::numeric", [left, l.qty])) < 0) throw new UserError(`Only ${left.replace(/\.?0+$/, "")} left to refund for one of the items.`);
@@ -310,8 +356,8 @@ export async function refundOrder(ctx: Ctx, raw: z.input<typeof refundInput>): P
     let seq = 1;
     for (const p of picked) {
       const ins = await tx.query(
-        `INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, refund_of_line) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-        [ctx.tenantId, order.id, seq++, p.src.product_id, p.src.description, p.qty, p.src.unit_price, p.src.discount_pct, p.src.tax_rate, p.src.id],
+        `INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate, refund_of_line, extra) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [ctx.tenantId, order.id, seq++, p.src.product_id, p.src.description, p.qty, p.src.unit_price, p.src.discount_pct, p.src.tax_rate, p.src.id, JSON.stringify(p.src.extra ?? {})],
       );
       await tx.query("UPDATE pos_line SET refunded_qty = refunded_qty + $2 WHERE id = $1", [p.src.id, p.qty]);
       if (p.restock) restock.add(ins.rows[0].id as string);

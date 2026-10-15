@@ -18,7 +18,7 @@ onEvent<PaidPayload>("pos.order.paid", "pos_stock", async (tx, ctx, { order, lin
   if (!goods.length) return;
   if (order.kind === "sale") {
     const loc = await stockLocation(tx, order.outlet_id);
-    for (const l of goods) await issueStockTx(tx, ctx, { productId: l.product_id, fromLocationId: loc, qty: l.qty, refType: "pos_order", refId: order.id, note: order.number });
+    for (const l of goods) await issueStockTx(tx, ctx, { productId: l.product_id, fromLocationId: loc, qty: l.qty, lotId: l.extra?.lotId ?? null, refType: "pos_order", refId: order.id, note: order.number });
   } else {
     const back = goods.filter((l) => l.restock);
     if (!back.length) return;
