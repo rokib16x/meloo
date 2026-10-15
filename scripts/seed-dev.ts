@@ -8,6 +8,8 @@ import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
 import { createRegister } from "../modules/pos/service";
+import { addBarcode, createPriceList, setPrice } from "../modules/retail/service";
+import { createPrescription, setSchedule } from "../modules/pharmacy/service";
 import { addModifier, attachGroup, createModifierGroup, createTable, saveRecipe, setStation } from "../modules/restaurant/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 import { createParty } from "../modules/contacts/service";
@@ -33,7 +35,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -67,6 +69,8 @@ async function main() {
   await assignRole(tenantId, owner, "Cold Chain Manager");
   await assignRole(tenantId, owner, "POS Manager (stock)");
   await assignRole(tenantId, owner, "Restaurant Manager (stock)");
+  await assignRole(tenantId, owner, "Retail Manager");
+  await assignRole(tenantId, owner, "Pharmacist (counter)");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -96,6 +100,20 @@ async function main() {
   const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
   await receiveStock(actor, { productId: sku("FRY-25"), toLocationId: main.id, qty: "200", lotCode: "FR-2610", expiryDate: day(120), unitCost: "980" });
   await receiveStock(actor, { productId: sku("FRY-25"), toLocationId: main.id, qty: "80", lotCode: "FR-2608", expiryDate: day(20), unitCost: "940" });
+
+  // Retail and pharmacy: a price list with a quantity break, a carton barcode, medicines in batches, and one prescription.
+  const everyday = await createPriceList(actor, { name: "Everyday", isDefault: true });
+  await setPrice(actor, { listId: everyday.id, productId: sku("WNG-1"), minQty: "10", price: "440" });
+  await addBarcode(actor, { productId: sku("WNG-1"), code: "WNG-CARTON-10", packQty: "10", label: "Carton of 10" });
+  const med = async (code: string, name: string, price: string) => (await createProduct(actor, { sku: code, name, uomId: units.pcs!, salePrice: price, cost: "6", tracking: "lot_expiry" })).id;
+  const para = await med("PCM-500", "Paracetamol 500mg", "8");
+  const amox = await med("AMX-500", "Amoxicillin 500mg", "25");
+  await receiveStock(actor, { productId: para, toLocationId: main.id, qty: "300", lotCode: "PCM-A1", expiryDate: day(400), unitCost: "6" });
+  await receiveStock(actor, { productId: amox, toLocationId: main.id, qty: "60", lotCode: "AMX-A1", expiryDate: day(25), unitCost: "14" });
+  await receiveStock(actor, { productId: amox, toLocationId: main.id, qty: "120", lotCode: "AMX-A2", expiryDate: day(300), unitCost: "14" });
+  await setSchedule(actor, { productId: amox, schedule: "rx", genericName: "Amoxicillin", strength: "500 mg", form: "capsule" });
+  const patient = await createParty(actor, { name: "Pat Patient", isCustomer: true, phone: "+8801711000099" });
+  await createPrescription({ tenantId, userId: owner }, { outletId: root, patientId: patient.id, prescriberName: "Dr Rao", prescriberReg: "BMDC-1234", issuedOn: new Date().toISOString().slice(0, 10), validDays: 30, lines: [{ productId: amox, qty: "21", directions: "1 capsule 3 times a day for 7 days" }] });
   await receiveStock(actor, { productId: sku("WNG-1"), toLocationId: main.id, qty: "150.5", lotCode: "WN-2609", expiryDate: day(45), unitCost: "390" });
 
   const supplier = (await import("../modules/contacts/service").then((m) => m.listParties(actor, { role: "supplier" }))).rows[0]!;

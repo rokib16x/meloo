@@ -59,3 +59,26 @@ export async function checkoutAction(input: CheckoutInput): Promise<{ ok: true; 
     return { ok: false, message: r?.message ?? "Something went wrong." };
   }
 }
+
+// ---- till helpers: scanning, list prices, batches and prescriptions
+export async function lookupAction(code: string): Promise<{ productId: string; name: string; qty: string } | null> {
+  const s = await requireSession();
+  const { lookupCode } = await import("@modules/pos/service");
+  return lookupCode(s, code).catch(() => null);
+}
+export async function quoteAction(input: { outletId: string; customerId?: string; lines: { productId: string; qty: string }[] }): Promise<string[] | null> {
+  const s = await requireSession();
+  const { quotePrices } = await import("@modules/pos/service");
+  return quotePrices(s, input).catch(() => null);
+}
+export async function batchesAction(outletId: string, productId: string): Promise<{ lotId: string | null; code: string | null; expiry: string | null; qty: string; daysLeft: number | null; expired: boolean }[]> {
+  const s = await requireSession();
+  const { batchesFor } = await import("@modules/pos_stock/service");
+  return batchesFor(s, outletId, productId).catch(() => []);
+}
+export async function rxLinesAction(patientId: string, productId: string): Promise<{ id: string; number: string; remaining: string; validUntil: string; directions: string | null }[]> {
+  const s = await requireSession();
+  const { listPrescriptions } = await import("@modules/pharmacy/service");
+  const list = await listPrescriptions(s, { patientId, onlyOpen: true }).catch(() => []);
+  return list.flatMap((rx) => rx.lines.filter((l) => l.product_id === productId && Number(l.remaining) > 0).map((l) => ({ id: l.id, number: rx.number, remaining: String(Number(l.remaining)), validUntil: rx.valid_until, directions: l.directions })));
+}

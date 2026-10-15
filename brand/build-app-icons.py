@@ -47,6 +47,8 @@ ICONS = {
     "settings": ("Settings", "#5e5a75", lambda k: c(128, 128, 22) + c(128, 128, 46) + f'<path stroke-width="22" d="{spokes(128, 128, 56, 60, 8, 22.5)}"/>'),
     "pos": ("Point of sale", "#2f9e44", lambda k: '<rect x="74" y="64" width="108" height="52" rx="12"/><path d="M92 116V140H164V116"/><rect x="72" y="140" width="112" height="52" rx="12"/><path d="M98 166H116M140 166H158"/>'),
     "restaurant": ("Restaurant", "#e8590c", lambda k: c(128, 128, 44) + c(128, 128, 22) + '<path d="M70 70V110M82 70V110M94 70V110M70 110Q82 124 94 110M82 110V190M178 70Q166 90 166 118H178V190"/>'),
+    "retail": ("Retail", "#d9480f", lambda k: '<path d="M72 96H184L176 188H80Z"/><path d="M98 96V88A30 30 0 0 1 158 88V96"/><path d="M104 130V156M120 130V156M136 130V156M152 130V156" stroke-width="10"/>'),
+    "pharmacy": ("Pharmacy", "#0ca678", lambda k: '<rect x="72" y="104" width="112" height="60" rx="30" transform="rotate(-35 128 134)"/><path d="M108 96L148 172" transform="rotate(0 128 134)"/><path d="M178 78V114M160 96H196" stroke-width="12"/>'),
     "notes": ("Notes", "#e0a100", lambda k: '<path d="M82 64H148L178 94V192H82Z"/><path d="M148 64V94H178M104 132H156M104 158H146"/>'),
 }
 
