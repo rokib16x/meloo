@@ -18,21 +18,21 @@ export default async function ApiPage() {
       <h1>API and webhooks</h1>
 
       <h2>API tokens</h2>
-      <p className="muted">A token lets your software read products, contacts and stock (<code>GET /api/v1/products</code>, <code>/contacts</code>, <code>/stock</code>) as you, with your permissions. Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+      <p className="muted">A token lets your software read products, contacts and stock (<code>GET /api/v1/products</code>, <code>/contacts</code>, <code>/stock</code>) and, with write access, create them (<code>POST</code> a JSON body to <code>/products</code> or <code>/contacts</code>) as you, with your permissions. Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
       <div className="scroll"><table className="data">
-        <thead><tr><th>Name</th><th>Owner</th><th>Created</th><th>Last used</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Access</th><th>Owner</th><th>Created</th><th>Last used</th><th /></tr></thead>
         <tbody>
           {tokens.map((t) => (
             <tr key={t.id}>
-              <td>{t.name}</td><td>{t.user_name}</td><td>{when(t.created_at)}</td><td>{t.last_used_at ? when(t.last_used_at) : "Never"}</td>
+              <td>{t.name}</td><td>{t.scope === "write" ? "Read and write" : "Read only"}</td><td>{t.user_name}</td><td>{when(t.created_at)}</td><td>{t.last_used_at ? when(t.last_used_at) : "Never"}</td>
               <td>{t.revoked_at ? <span className="badge bad">Revoked</span> : <form action={revokeTokenAction}><input type="hidden" name="id" value={t.id} /><button className="btn ghost" type="submit">Revoke</button></form>}</td>
             </tr>
           ))}
-          {tokens.length === 0 && <tr><td colSpan={5} className="muted">No tokens yet.</td></tr>}
+          {tokens.length === 0 && <tr><td colSpan={6} className="muted">No tokens yet.</td></tr>}
         </tbody>
       </table></div>
       <div className="card" style={{ maxWidth: 520 }}>
-        <Form action={createTokenAction} submit="Create token"><label>Name<input name="name" required placeholder="Accounting export" /></label></Form>
+        <Form action={createTokenAction} submit="Create token"><label>Name<input name="name" required placeholder="Accounting export" /></label><label>Access<select name="scope"><option value="read">Read only</option><option value="write">Read and write (create products and contacts)</option></select></label></Form>
       </div>
 
       <h2>Webhooks</h2>

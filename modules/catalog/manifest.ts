@@ -8,7 +8,7 @@ const STARTER_UNITS: { category: string; units: { name: string; ratio: string; b
 
 export default defineModule({
   name: "catalog",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "Products",
   category: "Sales",
   application: true,
@@ -18,9 +18,10 @@ export default defineModule({
     "catalog.product": { table: "product", shared: true },
     "catalog.category": { table: "product_category", shared: true },
     "catalog.uom": { table: "uom", shared: true },
+    "catalog.template": { table: "product_template", shared: true },
   },
   // Children first: products reference units and categories.
-  ownedTables: ["product", "product_category", "uom", "uom_category"],
+  ownedTables: ["product", "product_template", "product_category", "uom", "uom_category"],
   groups: [
     { key: "catalog.user", label: "Products: Viewer", implies: ["base.user"], scopable: true },
     { key: "catalog.manager", label: "Products: Manager (add and edit)", implies: ["catalog.user"] },
@@ -29,6 +30,8 @@ export default defineModule({
     { group: "catalog.user", entity: "catalog.product", read: true },
     { group: "catalog.user", entity: "catalog.category", read: true },
     { group: "catalog.user", entity: "catalog.uom", read: true },
+    { group: "catalog.user", entity: "catalog.template", read: true },
+    { group: "catalog.manager", entity: "catalog.template", read: true, write: true, create: true, delete: true },
     { group: "catalog.manager", entity: "catalog.product", read: true, write: true, create: true, delete: true },
     { group: "catalog.manager", entity: "catalog.category", read: true, write: true, create: true, delete: true },
     { group: "catalog.manager", entity: "catalog.uom", read: true, write: true, create: true },

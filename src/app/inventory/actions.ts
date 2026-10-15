@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { applyCount, cancelCount, saveCounts, startCount } from "@modules/inventory/counts";
 import { adjustStock, createLocation, issueStock, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
@@ -95,4 +97,40 @@ export async function removeReorderAction(f: FormData): Promise<void> {
   const s = await requireSession();
   await removeReorderPoint(s, str(f, "productId"));
   revalidatePath("/inventory", "layout");
+}
+
+// ---------------------------------------------------------------- stock counts
+
+export async function startCountAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  const c = await startCount(s, { locationId: str(f, "locationId") });
+  revalidatePath("/inventory", "layout");
+  redirect(`/inventory/counts/${c.id}`);
+}
+
+export async function saveCountsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const id = str(f, "id");
+  try {
+    const entries: { lineId?: string; productId?: string; counted: string }[] = [];
+    for (const [k, v] of f.entries()) if (k.startsWith("line_")) entries.push({ lineId: k.slice(5), counted: String(v).trim() });
+    if (str(f, "newProductId") && str(f, "newCounted").trim()) entries.push({ productId: str(f, "newProductId"), counted: str(f, "newCounted").trim() });
+    await saveCounts(s, id, entries);
+    if (str(f, "apply") === "yes") {
+      const r = await applyCount(s, id);
+      revalidatePath("/inventory", "layout");
+      return { ok: true, message: `Applied. ${r.adjusted} adjustment${r.adjusted === 1 ? "" : "s"} made.` };
+    }
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/inventory", "layout");
+  return { ok: true, message: "Counts saved." };
+}
+
+export async function cancelCountAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await cancelCount(s, str(f, "id"));
+  revalidatePath("/inventory", "layout");
+  redirect("/inventory/counts");
 }

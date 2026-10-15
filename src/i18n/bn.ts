@@ -204,4 +204,6 @@ export const bn: Record<string, string> = {
   "Follow-ups": "বকেয়া তাগাদা",
   "Year end": "বছর শেষ",
   "Currencies": "মুদ্রা",
+  "Templates": "টেমপ্লেট",
+  "Counts": "গণনা",
 };

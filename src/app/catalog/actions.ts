@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createCategory, createProduct, createUnit, deleteCategory, deleteProduct, updateProduct, type ProductInput } from "@modules/catalog/service";
+import { addTemplateValues, createTemplate, createCategory, createProduct, createUnit, deleteCategory, deleteProduct, updateProduct, type ProductInput } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -87,4 +87,38 @@ export async function addUnitAction(_p: Result, form: FormData): Promise<Result>
   }
   revalidatePath("/catalog/units");
   return { ok: true, message: "Unit added." };
+}
+
+/** "Size: S, M, L" per line into { Size: ["S","M","L"] }. */
+function parseAttributes(text: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const [name, ...rest] = line.split(":");
+    const values = rest.join(":").split(",").map((v) => v.trim()).filter(Boolean);
+    if (name?.trim() && values.length) out[name.trim()] = [...new Set([...(out[name.trim()] ?? []), ...values])];
+  }
+  return out;
+}
+
+export async function createTemplateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let id: string;
+  try {
+    id = (await createTemplate(s, { name: str(f, "name"), baseSku: str(f, "baseSku"), categoryId: str(f, "categoryId"), uomId: str(f, "uomId"), kind: str(f, "kind") === "service" ? "service" : "goods", salePrice: str(f, "salePrice") || "0", cost: str(f, "cost") || "0", tracking: (["lot", "lot_expiry"].includes(str(f, "tracking")) ? str(f, "tracking") : "none") as "none", attributes: parseAttributes(str(f, "attributes")) })).id;
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/catalog", "layout");
+  redirect(`/catalog/templates/${id}`);
+}
+
+export async function addValuesAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const n = await addTemplateValues(s, str(f, "id"), parseAttributes(str(f, "attributes")));
+    revalidatePath("/catalog", "layout");
+    return { ok: true, message: n ? `${n} new product${n === 1 ? "" : "s"} created.` : "Nothing new to create." };
+  } catch (e) {
+    return failure(e);
+  }
 }

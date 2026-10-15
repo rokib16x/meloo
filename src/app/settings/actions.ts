@@ -199,7 +199,7 @@ export async function fieldRuleAction(_p: Result, form: FormData): Promise<Resul
 export async function createTokenAction(_p: Result, form: FormData): Promise<Result> {
   const a = await actor();
   try {
-    const token = await createApiToken(a, str(form, "name"));
+    const token = await createApiToken(a, str(form, "name"), str(form, "scope") === "write" ? "write" : "read");
     return { ok: true, message: `Copy it now, it is not shown again: ${token}` };
   } catch (err) {
     return failure(err);

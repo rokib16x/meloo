@@ -7,13 +7,13 @@ export interface AppNav {
 
 export const APP_NAV: Record<string, AppNav> = {
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
-  "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Units", href: "/catalog/units" }] },
+  "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
   "/inventory": {
     icon: "inventory",
     color: "#c9731a",
     sections: [
       { label: "Stock", href: "/inventory" }, { label: "Receive", href: "/inventory/receive" }, { label: "Issue / move / count", href: "/inventory/move" },
-      { label: "History", href: "/inventory/history" }, { label: "Expiry", href: "/inventory/expiry" }, { label: "Reorder", href: "/inventory/reorder" }, { label: "Value", href: "/inventory/valuation" }, { label: "Locations", href: "/inventory/locations" },
+      { label: "History", href: "/inventory/history" }, { label: "Expiry", href: "/inventory/expiry" }, { label: "Reorder", href: "/inventory/reorder" }, { label: "Counts", href: "/inventory/counts" }, { label: "Value", href: "/inventory/valuation" }, { label: "Locations", href: "/inventory/locations" },
     ],
   },
   "/pos": { icon: "pos", color: "#2f9e44", sections: [{ label: "Registers", href: "/pos" }] },

@@ -6,6 +6,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import type { Ctx } from "@/platform/security/authorize";
 import { fieldAccessTx, redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
+import { check } from "@/platform/data/validate";
 import { IMPORT_MAX_ROWS, parseCsvObjects, yes, type ImportResult } from "@/platform/csv";
 
 const PRODUCT = "catalog.product";
@@ -216,4 +217,91 @@ export async function importProducts(ctx: Ctx, text: string): Promise<ImportResu
     }
   }
   return result;
+}
+
+// ------------------------------------------------------------------ variants
+
+const TEMPLATE = "catalog.template";
+const MAX_VARIANTS = 200;
+
+export interface ProductTemplate {
+  id: string; name: string; base_sku: string; category_id: string | null; uom_id: string; kind: "goods" | "service";
+  sale_price: string; cost: string; tracking: "none" | "lot" | "lot_expiry"; attributes: Record<string, string[]>; variants: number;
+}
+
+const attributesInput = z.record(z.string().trim().min(1).max(40), z.array(z.string().trim().min(1).max(40)).min(1).max(30)).refine((a) => Object.keys(a).length >= 1 && Object.keys(a).length <= 4, "Use between one and four attributes, like Size and Colour.");
+
+/** Every combination of the attribute values, in a stable order: [["S","Red"], ["S","Blue"], ...]. */
+function combinations(attrs: Record<string, string[]>): string[][] {
+  return Object.values(attrs).reduce<string[][]>((acc, values) => acc.flatMap((a) => values.map((v) => [...a, v])), [[]]);
+}
+const abbr = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "X";
+
+/** Create the products that don't exist yet for a template's attributes. Existing variants are kept. */
+async function generateTx(tx: Tx, ctx: Ctx, t: { id: string; name: string; base_sku: string; category_id: string | null; uom_id: string; kind: string; sale_price: string; cost: string; tracking: string }, attrs: Record<string, string[]>): Promise<number> {
+  const names = Object.keys(attrs);
+  const combos = combinations(attrs);
+  if (combos.length > MAX_VARIANTS) throw new UserError(`That would make ${combos.length} products. The limit is ${MAX_VARIANTS} at a time.`);
+  const have = new Set((await tx.query("SELECT variant_label FROM product WHERE template_id = $1", [t.id])).rows.map((r) => r.variant_label as string));
+  let made = 0;
+  for (const combo of combos) {
+    const label = combo.join(", ");
+    if (have.has(label)) continue;
+    const sku = `${t.base_sku}-${combo.map(abbr).join("-")}`;
+    const r = productInput.safeParse({ sku, name: `${t.name} (${label})`, description: names.map((n, i) => `${n}: ${combo[i]}`).join("; "), kind: t.kind, categoryId: t.category_id ?? "", uomId: t.uom_id, salePrice: t.sale_price, cost: t.cost, tracking: t.tracking });
+    if (!r.success) throw new UserError(r.error.issues[0]?.message ?? "Check the details and try again.");
+    await insertRow<Product>(tx, ctx, catalogue, PRODUCT, { ...columns(r.data), template_id: t.id, variant_label: label });
+    made++;
+  }
+  return made;
+}
+
+export async function createTemplate(ctx: Ctx, input: { name: string; baseSku: string; categoryId?: string; uomId: string; kind?: "goods" | "service"; salePrice?: string; cost?: string; tracking?: "none" | "lot" | "lot_expiry"; attributes: Record<string, string[]> }): Promise<{ id: string; variants: number }> {
+  const d = check(z.object({
+    name: z.string().trim().min(1, "Enter a name.").max(180), baseSku: z.string().trim().min(1, "Enter a base code.").max(40).regex(/^[A-Za-z0-9._-]+$/, "Use letters, numbers, dots, dashes and underscores."),
+    categoryId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), uomId: z.string().uuid("Choose a unit."), kind: z.enum(["goods", "service"]).default("goods"),
+    salePrice: amount.default("0"), cost: amount.default("0"), tracking: z.enum(["none", "lot", "lot_expiry"]).default("none"), attributes: attributesInput,
+  }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const row = await insertRow<{ id: string }>(tx, ctx, catalogue, TEMPLATE, {
+      name: d.name, base_sku: d.baseSku, category_id: d.categoryId ?? null, uom_id: d.uomId, kind: d.kind, sale_price: d.salePrice, cost: d.cost, tracking: d.tracking, attributes: JSON.stringify(d.attributes),
+    });
+    const variants = await generateTx(tx, ctx, { id: row.id, name: d.name, base_sku: d.baseSku, category_id: d.categoryId ?? null, uom_id: d.uomId, kind: d.kind, sale_price: d.salePrice, cost: d.cost, tracking: d.tracking }, d.attributes);
+    return { id: row.id, variants };
+  }).catch((e) => {
+    const u = uniqueViolation(e);
+    if (u?.includes("base_sku")) throw new UserError("Another template already uses that base code.");
+    return friendly(e);
+  });
+}
+
+/** Add more values to a template's attributes (a new size, a new colour) and create the missing combinations. */
+export async function addTemplateValues(ctx: Ctx, templateId: string, add: Record<string, string[]>): Promise<number> {
+  const more = check(z.record(z.string().trim().min(1).max(40), z.array(z.string().trim().min(1).max(40)).max(30)), add, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const t = await getRow<{ id: string; name: string; base_sku: string; category_id: string | null; uom_id: string; kind: string; sale_price: string; cost: string; tracking: string; attributes: Record<string, string[]> }>(tx, ctx, catalogue, TEMPLATE, templateId);
+    const merged: Record<string, string[]> = { ...t.attributes };
+    for (const [k, vals] of Object.entries(more)) merged[k] = [...new Set([...(merged[k] ?? []), ...vals])];
+    if (Object.keys(merged).length > 4) throw new UserError("A template can have at most four attributes.");
+    for (const k of Object.keys(t.attributes)) if (!(k in merged)) merged[k] = t.attributes[k]!;
+    if (Object.keys(t.attributes).length && Object.keys(merged).some((k) => !(k in t.attributes))) throw new UserError("Add values to the template's existing attributes. A new attribute would change every existing product.");
+    await updateRow(tx, ctx, catalogue, TEMPLATE, templateId, { attributes: JSON.stringify(merged) }, { locked: "ignore" });
+    return generateTx(tx, ctx, t, merged);
+  }).catch(friendly);
+}
+
+export async function listTemplates(ctx: Ctx): Promise<ProductTemplate[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const r = await listRows<ProductTemplate>(tx, ctx, catalogue, TEMPLATE, { orderBy: "name", limit: 500 });
+    const counts = new Map((await tx.query("SELECT template_id, count(*)::int AS n FROM product WHERE template_id IS NOT NULL GROUP BY template_id")).rows.map((x) => [x.template_id as string, x.n as number]));
+    return r.rows.map((t) => ({ ...t, variants: counts.get(t.id) ?? 0 }));
+  });
+}
+
+export async function getTemplate(ctx: Ctx, id: string): Promise<{ template: ProductTemplate; variants: { id: string; sku: string; name: string; variant_label: string; is_active: boolean; sale_price: string }[] }> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const template = await getRow<ProductTemplate>(tx, ctx, catalogue, TEMPLATE, id);
+    const v = await tx.query("SELECT id, sku, name, variant_label, is_active, sale_price::text FROM product WHERE template_id = $1 ORDER BY sku", [id]);
+    return { template: { ...template, variants: v.rowCount ?? 0 }, variants: v.rows };
+  });
 }
