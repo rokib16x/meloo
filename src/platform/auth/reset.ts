@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { queueMail } from "../mail/outbox";
+import { renderMail } from "../mail/templates";
 import { checkPasswordPolicy } from "./password";
 import { setPasswordTx } from "./session";
 
@@ -35,11 +36,7 @@ export async function requestPasswordReset(slug: string, email: string): Promise
     const secret = randomBytes(32).toString("base64url");
     await tx.query("INSERT INTO password_reset (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, u.id, sha256(secret), new Date(Date.now() + RESET_TTL_MS)]);
     const link = `${base}/login/reset?token=${tenantId}.${secret}`;
-    await queueMail(tx, tenantId, {
-      to: u.email,
-      subject: "Reset your Meloo password",
-      text: `Hello ${u.name},\n\nSomeone asked to reset the password for your Meloo account. If it was you, open this link within the hour:\n\n${link}\n\nIf it wasn't you, ignore this message: your password stays as it is.\n`,
-    });
+    await queueMail(tx, tenantId, { to: u.email, ...(await renderMail(tx, "password_reset", { name: u.name, link })) });
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'password.reset_requested','user',$3)", [tenantId, u.id, u.id]);
   });
 }

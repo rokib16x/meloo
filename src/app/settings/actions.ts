@@ -11,6 +11,7 @@ import { catalogue } from "@modules/index";
 import { createRole, createUser, inviteUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
+import { resetTemplate, saveTemplate } from "@/platform/mail/templates";
 import { createApiToken, revokeApiToken } from "@/platform/api/tokens";
 import { createWebhook, deleteWebhook, setWebhookActive } from "@/platform/webhooks";
 import { failure, type Result } from "../ui/result";
@@ -230,4 +231,20 @@ export async function toggleWebhookAction(form: FormData): Promise<void> {
 export async function deleteWebhookAction(form: FormData): Promise<void> {
   await deleteWebhook(await actor(), str(form, "id"));
   revalidatePath("/settings/api");
+}
+
+export async function saveTemplateAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await actor();
+  try {
+    await saveTemplate(a, str(form, "key"), { subject: str(form, "subject"), body: str(form, "body") });
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/settings/mail");
+  return { ok: true, message: "Saved." };
+}
+
+export async function resetTemplateAction(form: FormData): Promise<void> {
+  await resetTemplate(await actor(), str(form, "key"));
+  revalidatePath("/settings/mail");
 }

@@ -4,6 +4,7 @@ import { checkPasswordPolicy } from "../auth/password";
 import { setPasswordTx } from "../auth/session";
 import { INVITE_TTL_MS, issueLinkTx } from "../auth/reset";
 import { queueMail } from "../mail/outbox";
+import { renderMail } from "../mail/templates";
 import { randomBytes } from "node:crypto";
 import { assertGroup, type Ctx } from "../security/authorize";
 
@@ -207,11 +208,7 @@ export async function inviteUser(actor: Ctx, input: { email: string; name: strin
         await tx.query("INSERT INTO user_role (tenant_id, user_id, role_id) VALUES ($1,$2,$3)", [actor.tenantId, id, roleId]);
       }
       const link = await issueLinkTx(tx, actor.tenantId, id, INVITE_TTL_MS);
-      await queueMail(tx, actor.tenantId, {
-        to: email,
-        subject: "You have been invited to Meloo",
-        text: `Hello ${name},\n\nYou have been given an account on Meloo. Open this link within three days to choose your password:\n\n${link}\n`,
-      });
+      await queueMail(tx, actor.tenantId, { to: email, ...(await renderMail(tx, "invite", { name, link })) });
       await audit(tx, actor, "user.invite", "user", id, { email, roles: input.roleIds });
       return id;
     },

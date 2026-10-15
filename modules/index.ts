@@ -51,6 +51,7 @@ import "./chain_pos/hooks";
 import "./approvals/hooks";
 import "./coldstorage/jobs";
 import "./accounting/extras";
+import "./base/reports";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */

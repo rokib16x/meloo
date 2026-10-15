@@ -6,6 +6,7 @@ import { nextNumber } from "@/platform/data/numbering";
 import { check, decimal, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/data/validate";
 import { emit } from "@/platform/events";
 import { queueMail } from "@/platform/mail/outbox";
+import { renderMail } from "@/platform/mail/templates";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -900,11 +901,14 @@ export async function sendFollowup(ctx: Ctx, partyId: string): Promise<void> {
     const total = (await tx.query("SELECT sum(x)::numeric(20,2)::text AS t FROM unnest($1::numeric[]) x", [rows.map((r) => r.owed)])).rows[0].t as string;
     const level = rows[0]!.days > 30 ? 3 : rows[0]!.days > 14 ? 2 : 1;
     const tone = ["This is a friendly reminder that", "We have not yet received payment, and", "This is a final reminder that"][level - 1];
-    await queueMail(tx, ctx.tenantId, {
-      to: party.email,
-      subject: level === 3 ? "Final reminder: overdue invoices" : "Reminder: overdue invoices",
-      text: `Hello ${party.name},\n\n${tone} the invoices below are past their due date:\n\n${rows.map((r) => `  ${r.number}  due ${r.due}  ${r.owed}  (${r.days} days late)`).join("\n")}\n\nTotal overdue: ${total}\n\nIf you have already paid, please ignore this message and accept our thanks.\n`,
+    const mail = await renderMail(tx, "followup", {
+      name: party.name,
+      reminder: level === 3 ? "Final reminder:" : "Reminder:",
+      tone: tone!,
+      invoices: rows.map((r) => `  ${r.number}  due ${r.due}  ${r.owed}  (${r.days} days late)`).join("\n"),
+      total,
     });
+    await queueMail(tx, ctx.tenantId, { to: party.email, ...mail });
     await tx.query("INSERT INTO followup_log (tenant_id, party_id, level, overdue_total, sent_by) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, partyId, level, total, ctx.userId]);
   });
 }

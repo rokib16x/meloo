@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/settings/fields", title: "Extra details", text: "Add your own fields to contacts, products, orders and more.", group: "base.security_admin" },
   { href: "/settings/jobs", title: "Background jobs", text: "What runs behind the scenes, and anything that failed.", group: "base.security_admin" },
   { href: "/settings/api", title: "API and webhooks", text: "Let your own software read Meloo, and get told when things happen.", group: "base.security_admin" },
+  { href: "/settings/mail", title: "Wording of emails", text: "Change the words of reset, invitation and reminder emails.", group: "base.security_admin" },
   { href: "/settings/outbox", title: "Outbox", text: "Email Meloo has queued, such as password reset links.", group: "base.security_admin" },
 ];
 

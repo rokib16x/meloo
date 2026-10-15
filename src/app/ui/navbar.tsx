@@ -75,6 +75,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
               {open === "user" && (
                 <div className="dropdown" role="menu">
                   <Link href="/account/security" role="menuitem">{t("Sign-in security")}</Link>
+                  <Link href="/account/reports" role="menuitem">{t("Reports by email")}</Link>
                   <Link href="/account/password" role="menuitem">{t("Change password")}</Link>
                   <LanguageSwitch className="in-menu" />
                   <form action={signOut}><button type="submit" role="menuitem">{t("Sign out")}</button></form>

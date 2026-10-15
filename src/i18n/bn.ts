@@ -206,4 +206,5 @@ export const bn: Record<string, string> = {
   "Currencies": "মুদ্রা",
   "Templates": "টেমপ্লেট",
   "Counts": "গণনা",
+  "Reports by email": "ইমেইলে রিপোর্ট",
 };
