@@ -7,6 +7,7 @@ import { setPassword } from "../src/platform/auth/session";
 import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
+import { acceptQuote, addCost, createProject, saveQuote, sendQuote, setPhaseProgress } from "../modules/interior/service";
 import { checkout, createRegister, openSession } from "../modules/pos/service";
 import { applyPricePush, createGroup, createPricePush, setGroupMembers, setOutletTerms } from "../modules/chain/service";
 import { addBarcode, createPriceList, setPrice } from "../modules/retail/service";
@@ -36,7 +37,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -73,6 +74,7 @@ async function main() {
   await assignRole(tenantId, owner, "Retail Manager");
   await assignRole(tenantId, owner, "Pharmacist (counter)");
   await assignRole(tenantId, owner, "Chain Manager");
+  await assignRole(tenantId, owner, "Project Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -120,6 +122,27 @@ async function main() {
     const shift = await openSession(boss, { registerId: reg.id, openingCash: "0" });
     for (let i = 0; i < orders; i++) await checkout(boss, { sessionId: shift.id, lines: [{ productId: basketItem, qty: String(1 + (i % 3)) }], payments: [{ method: "cash", amount: "5000" }] });
   }
+
+  // An interior project: accepted quotation in three phases, a first phase finished, and some site costs.
+  const home = await createParty(actor, { name: "Nadia Karim", isCustomer: true, phone: "+8801711000077", city: "Dhaka" });
+  const proj = await createProject(boss, { outletId: root, name: "Banani duplex fit-out", clientId: home.id, siteAddress: "House 14, Road 7, Banani", startOn: day(-20) });
+  const qt = await saveQuote(boss, {
+    projectId: proj.id, discountPct: "5", taxRate: "15", validUntil: day(30),
+    phases: [
+      { name: "Design and approvals", days: 14, lines: [{ description: "Concept and 3D drawings", unit: "lot", qty: "1", unitPrice: "60000", unitCost: "25000" }] },
+      { name: "Civil and electrical", days: 30, lines: [{ description: "Partition and false ceiling", unit: "sqm", qty: "120", unitPrice: "1800", unitCost: "1100" }, { description: "Electrical rewiring", unit: "lot", qty: "1", unitPrice: "90000", unitCost: "55000" }] },
+      { name: "Carpentry and finishing", days: 45, lines: [{ description: "Wardrobes and kitchen cabinets", unit: "lot", qty: "1", unitPrice: "350000", unitCost: "230000" }, { description: "Painting", unit: "sqm", qty: "300", unitPrice: "250", unitCost: "140" }] },
+    ],
+  });
+  await sendQuote(boss, qt.id);
+  const accepted = await acceptQuote(boss, { quoteId: qt.id, startOn: day(-20), installments: [{ label: "Advance", pct: "30", trigger: "acceptance" }, { label: "After civil works", pct: "40", trigger: "phase_done", phaseSeq: 2 }, { label: "At handover", pct: "30", trigger: "handover" }] });
+  await setPhaseProgress(boss, accepted.phases[0]!.id, 100);
+  await setPhaseProgress(boss, accepted.phases[1]!.id, 45);
+  await addCost(boss, { projectId: proj.id, phaseId: accepted.phases[0]!.id, costDate: day(-12), kind: "other", description: "Survey and drawing prints", amount: "9500", paidVia: "cash" });
+  await addCost(boss, { projectId: proj.id, phaseId: accepted.phases[1]!.id, costDate: day(-5), kind: "material", description: "Gypsum boards and channels", amount: "84000", paidVia: "bank" });
+  await addCost(boss, { projectId: proj.id, phaseId: accepted.phases[1]!.id, costDate: day(-2), kind: "labour", description: "Carpenters and electricians, week 2", amount: "46000", paidVia: "cash" });
+  const lead = await createProject(boss, { outletId: root, name: "Dhanmondi cafe", clientId: home.id });
+  await sendQuote(boss, (await saveQuote(boss, { projectId: lead.id, taxRate: "15", phases: [{ name: "Fit-out", lines: [{ description: "Counter and seating", qty: "1", unitPrice: "420000", unitCost: "290000" }] }] })).id);
 
   // Retail and pharmacy: a price list with a quantity break, a carton barcode, medicines in batches, and one prescription.
   const everyday = await createPriceList(actor, { name: "Everyday", isDefault: true });

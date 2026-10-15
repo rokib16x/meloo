@@ -21,6 +21,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/retail": { icon: "retail", color: "#d9480f", sections: [{ label: "Price lists", href: "/retail" }, { label: "Barcodes", href: "/retail/barcodes" }] },
   "/pharmacy": { icon: "pharmacy", color: "#0ca678", sections: [{ label: "Prescriptions", href: "/pharmacy" }, { label: "Medicines", href: "/pharmacy/medicines" }, { label: "Dispensing log", href: "/pharmacy/log" }] },
   "/chain": { icon: "chain", color: "#364fc7", sections: [{ label: "Franchise report", href: "/chain" }, { label: "Outlets", href: "/chain/outlets" }, { label: "Price pushes", href: "/chain/prices" }, { label: "Menus", href: "/chain/menus" }, { label: "Royalty invoices", href: "/chain/royalty" }] },
+  "/interior": { icon: "interior", color: "#a0522d", sections: [{ label: "Projects", href: "/interior" }, { label: "Installments due", href: "/interior/due" }] },
   "/purchase": { icon: "purchase", color: "#1f5bb8", sections: [{ label: "Purchase orders", href: "/purchase" }] },
   "/sales": { icon: "sales", color: "#d6455d", sections: [{ label: "Sales orders", href: "/sales" }] },
   "/billing": {

@@ -271,3 +271,12 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 @media (max-width: 900px) { .kds { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-scrim { animation: fade 160ms ease-out; } }
 .chip-btn.expired { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
+
+/* ---------- Interior ---------- */
+.qe { display: grid; gap: 12px; }
+.qe-phase { display: grid; gap: 10px; }
+.qe-phase header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.qe-phase header input:first-child { flex: 1; min-width: 180px; font-weight: 700; }
+.progress { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; min-width: 90px; }
+.progress > span { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width 400ms var(--ease-out); }
+.progress.done > span { background: var(--ok); }
