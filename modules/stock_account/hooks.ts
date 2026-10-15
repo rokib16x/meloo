@@ -54,6 +54,11 @@ onEvent<{ move: Move; from: Location; to: Location }>("stock.move", "stock_accou
 /** A delivery or receipt belongs to an order; its business-line / vehicle tags follow the goods into the books. */
 async function orderTags(tx: Tx, refType: string | null, refId: string | null): Promise<Record<string, string>> {
   if (!refType || !refId) return {};
+  // Materials issued to an interior project carry the project's tag.
+  if (refType === "int_project") {
+    const p = await tx.query("SELECT v.dimension_id, v.id FROM int_project j JOIN analytic_value v ON v.id = j.tag_value_id WHERE j.id = $1", [refId]);
+    return p.rows[0] ? { [p.rows[0].dimension_id]: p.rows[0].id } : {};
+  }
   const table = refType === "delivery" ? ["delivery", "sales_order"] : refType === "receipt" ? ["receipt", "purchase_order"] : null;
   if (!table) return {};
   const [doc, order] = table as [string, string];
