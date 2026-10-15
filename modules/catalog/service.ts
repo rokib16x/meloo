@@ -36,7 +36,7 @@ export interface Product {
   /** numeric columns arrive as strings so no precision is lost; never turn money into a float. */
   sale_price: string;
   cost: string;
-  tracking: "none" | "lot" | "lot_expiry";
+  tracking: "none" | "lot" | "lot_expiry" | "serial";
   is_active: boolean;
 }
 
@@ -60,7 +60,7 @@ export const productInput = z
     uomId: z.string().uuid("Choose a unit."),
     salePrice: amount.default("0"),
     cost: amount.default("0"),
-    tracking: z.enum(["none", "lot", "lot_expiry"]).default("none"),
+    tracking: z.enum(["none", "lot", "lot_expiry", "serial"]).default("none"),
     isActive: z.boolean().default(true),
   })
   .refine((p) => p.kind === "goods" || p.tracking === "none", { message: "Services can't be tracked by batch.", path: ["tracking"] });
@@ -207,7 +207,7 @@ export async function importProducts(ctx: Ctx, text: string): Promise<ImportResu
       await createProduct(ctx, {
         sku: r.sku ?? "", barcode: r.barcode ?? "", name: r.name ?? "", kind: r.kind === "service" ? "service" : "goods", categoryId, uomId,
         salePrice: r.sale_price || "0", cost: r.cost || "0",
-        tracking: (["lot", "lot_expiry"].includes(r.tracking ?? "") ? r.tracking : "none") as "none" | "lot" | "lot_expiry",
+        tracking: (["lot", "lot_expiry", "serial"].includes(r.tracking ?? "") ? r.tracking : "none") as "none" | "lot" | "lot_expiry" | "serial",
         isActive: yes(r.active, true),
       });
       result.created++;
@@ -226,7 +226,7 @@ const MAX_VARIANTS = 200;
 
 export interface ProductTemplate {
   id: string; name: string; base_sku: string; category_id: string | null; uom_id: string; kind: "goods" | "service";
-  sale_price: string; cost: string; tracking: "none" | "lot" | "lot_expiry"; attributes: Record<string, string[]>; variants: number;
+  sale_price: string; cost: string; tracking: "none" | "lot" | "lot_expiry" | "serial"; attributes: Record<string, string[]>; variants: number;
 }
 
 const attributesInput = z.record(z.string().trim().min(1).max(40), z.array(z.string().trim().min(1).max(40)).min(1).max(30)).refine((a) => Object.keys(a).length >= 1 && Object.keys(a).length <= 4, "Use between one and four attributes, like Size and Colour.");
@@ -256,11 +256,11 @@ async function generateTx(tx: Tx, ctx: Ctx, t: { id: string; name: string; base_
   return made;
 }
 
-export async function createTemplate(ctx: Ctx, input: { name: string; baseSku: string; categoryId?: string; uomId: string; kind?: "goods" | "service"; salePrice?: string; cost?: string; tracking?: "none" | "lot" | "lot_expiry"; attributes: Record<string, string[]> }): Promise<{ id: string; variants: number }> {
+export async function createTemplate(ctx: Ctx, input: { name: string; baseSku: string; categoryId?: string; uomId: string; kind?: "goods" | "service"; salePrice?: string; cost?: string; tracking?: "none" | "lot" | "lot_expiry" | "serial"; attributes: Record<string, string[]> }): Promise<{ id: string; variants: number }> {
   const d = check(z.object({
     name: z.string().trim().min(1, "Enter a name.").max(180), baseSku: z.string().trim().min(1, "Enter a base code.").max(40).regex(/^[A-Za-z0-9._-]+$/, "Use letters, numbers, dots, dashes and underscores."),
     categoryId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), uomId: z.string().uuid("Choose a unit."), kind: z.enum(["goods", "service"]).default("goods"),
-    salePrice: amount.default("0"), cost: amount.default("0"), tracking: z.enum(["none", "lot", "lot_expiry"]).default("none"), attributes: attributesInput,
+    salePrice: amount.default("0"), cost: amount.default("0"), tracking: z.enum(["none", "lot", "lot_expiry", "serial"]).default("none"), attributes: attributesInput,
   }), input, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
     const row = await insertRow<{ id: string }>(tx, ctx, catalogue, TEMPLATE, {

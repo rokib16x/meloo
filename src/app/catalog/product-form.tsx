@@ -63,6 +63,7 @@ export function ProductForm({ product, units, categories, readOnly, access }: { 
             <option value="none">None</option>
             <option value="lot">Batch number</option>
             <option value="lot_expiry">Batch number and expiry date</option>
+            <option value="serial">Serial number for every unit</option>
           </select>
           <span className="muted">Use for food, medicine and anything that expires or must be traceable. Services can&apos;t be tracked.</span>
         </label>

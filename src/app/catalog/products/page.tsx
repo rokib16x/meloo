@@ -55,7 +55,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <td>{p.category_id ? category.get(p.category_id) : ""}</td>
                 <td>{unit.get(p.uom_id)}</td>
                 <td className="num" style={{ textAlign: "right" }}>{p.sale_price}</td>
-                <td>{p.tracking === "lot_expiry" ? "Batch + expiry" : p.tracking === "lot" ? "Batch" : ""}</td>
+                <td>{p.tracking === "lot_expiry" ? "Batch + expiry" : p.tracking === "lot" ? "Batch" : p.tracking === "serial" ? "Serial" : ""}</td>
               </tr>
             ))}
             {rows.length === 0 && (

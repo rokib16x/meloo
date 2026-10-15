@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { applyCount, cancelCount, saveCounts, startCount } from "@modules/inventory/counts";
-import { adjustStock, createLocation, issueStock, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
+import { adjustStock, createLocation, issueSerials, issueStock, receiveSerials, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -133,4 +133,24 @@ export async function cancelCountAction(f: FormData): Promise<void> {
   await cancelCount(s, str(f, "id"));
   revalidatePath("/inventory", "layout");
   redirect("/inventory/counts");
+}
+
+export async function receiveSerialsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const r = await receiveSerials(s, { productId: str(f, "productId"), toLocationId: str(f, "locationId"), serials: str(f, "serials").split(/[\r\n,]+/), unitCost: str(f, "unitCost") || undefined });
+    return done(`${r.received} unit${r.received === 1 ? "" : "s"} received.`);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export async function issueSerialsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const r = await issueSerials(s, { productId: str(f, "productId"), locationId: str(f, "locationId"), serials: str(f, "serials").split(/[\r\n,]+/) });
+    return done(`${r.issued} unit${r.issued === 1 ? "" : "s"} taken out.`);
+  } catch (e) {
+    return failure(e);
+  }
 }

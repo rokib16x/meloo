@@ -19,7 +19,7 @@ function input(f: FormData): ProductInput {
     uomId: str(f, "uomId"),
     salePrice: str(f, "salePrice") || "0",
     cost: str(f, "cost") || "0",
-    tracking: (["lot", "lot_expiry"].includes(str(f, "tracking")) ? str(f, "tracking") : "none") as "none" | "lot" | "lot_expiry",
+    tracking: (["lot", "lot_expiry", "serial"].includes(str(f, "tracking")) ? str(f, "tracking") : "none") as "none" | "lot" | "lot_expiry" | "serial",
     isActive: f.get("isActive") === "yes",
   };
 }
@@ -104,7 +104,7 @@ export async function createTemplateAction(_p: Result, f: FormData): Promise<Res
   const s = await requireSession();
   let id: string;
   try {
-    id = (await createTemplate(s, { name: str(f, "name"), baseSku: str(f, "baseSku"), categoryId: str(f, "categoryId"), uomId: str(f, "uomId"), kind: str(f, "kind") === "service" ? "service" : "goods", salePrice: str(f, "salePrice") || "0", cost: str(f, "cost") || "0", tracking: (["lot", "lot_expiry"].includes(str(f, "tracking")) ? str(f, "tracking") : "none") as "none", attributes: parseAttributes(str(f, "attributes")) })).id;
+    id = (await createTemplate(s, { name: str(f, "name"), baseSku: str(f, "baseSku"), categoryId: str(f, "categoryId"), uomId: str(f, "uomId"), kind: str(f, "kind") === "service" ? "service" : "goods", salePrice: str(f, "salePrice") || "0", cost: str(f, "cost") || "0", tracking: (["lot", "lot_expiry", "serial"].includes(str(f, "tracking")) ? str(f, "tracking") : "none") as "none", attributes: parseAttributes(str(f, "attributes")) })).id;
   } catch (e) {
     return failure(e);
   }

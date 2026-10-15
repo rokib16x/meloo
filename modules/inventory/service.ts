@@ -204,6 +204,12 @@ export async function receiveStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof rec
     if (p.tracking !== "none") {
       if (!d.lotCode) throw new UserError("Enter the batch number for this product.");
       if (p.tracking === "lot_expiry" && !d.expiryDate) throw new UserError("Enter the expiry date for this product.");
+      if (p.tracking === "serial") {
+        // One serial number is one unit, and a number still in stock can't arrive a second time. (A unit sold and brought back can.)
+        if (Number(d.qty) !== 1) throw new UserError("A serial number is one unit. Receive each serial number on its own, or list them all together.");
+        const inStock = await tx.query("SELECT COALESCE(sum(b.qty), 0)::text AS n FROM lot l JOIN stock_balance b ON b.lot_id = l.id JOIN location loc ON loc.id = b.location_id AND loc.kind = 'internal' WHERE l.product_id = $1 AND l.code = $2 AND l.owner_party_id IS NOT DISTINCT FROM $3", [p.id, d.lotCode, to.owner_party_id]);
+        if (Number(inStock.rows[0].n) > 0) throw new UserError(`Serial number ${d.lotCode} is already in stock.`);
+      }
       lotId = await upsertLot(tx, ctx, { productId: p.id, code: d.lotCode, ownerPartyId: to.owner_party_id, expiryDate: p.tracking === "lot_expiry" ? d.expiryDate! : null, qty: d.qty, unitCost, owned });
     } else if (d.lotCode) {
       throw new UserError("This product isn't tracked by batch.");
@@ -415,7 +421,8 @@ export async function adjustStock(ctx: Ctx, input: z.input<typeof adjustInput>):
     await lockProduct(tx, p.id);
     const loc = await internalLocation(tx, ctx, d.locationId, "counted");
     await assertCanActAt(tx, ctx, catalogue, MOVE, "adjust", loc.outlet_id);
-    if (p.tracking !== "none" && !d.lotId) throw new UserError("Choose the batch you counted.");
+    if (p.tracking !== "none" && !d.lotId) throw new UserError(p.tracking === "serial" ? "Choose the serial number you counted." : "Choose the batch you counted.");
+    if (p.tracking === "serial" && Number(d.countedQty) > 1) throw new UserError("A serial number is one unit: count it as 0 or 1.");
 
     const cur = await tx.query(
       `SELECT $3::numeric - COALESCE((SELECT qty FROM stock_balance WHERE product_id = $1 AND location_id = $2 AND lot_key = COALESCE($4::uuid, '00000000-0000-0000-0000-000000000000'::uuid)), 0) AS diff`,
@@ -664,4 +671,38 @@ export async function reorderReport(ctx: Ctx): Promise<ReorderRow[]> {
     );
     return rows as ReorderRow[];
   });
+}
+
+
+/** Receive several serial-numbered units at once, one per line. All arrive together or none does. */
+export async function receiveSerials(ctx: Ctx, input: { productId: string; toLocationId: string; serials: string[]; unitCost?: string }): Promise<{ received: number }> {
+  const serials = input.serials.map((x) => x.trim()).filter(Boolean);
+  if (!serials.length) throw new UserError("Enter at least one serial number.");
+  if (serials.length > 500) throw new UserError("Receive at most 500 serial numbers at a time.");
+  if (new Set(serials).size !== serials.length) throw new UserError("A serial number appears twice in the list.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    const p = await product(tx, ctx, input.productId);
+    if (p.tracking !== "serial") throw new UserError("This product doesn't use serial numbers.");
+    for (const serial of serials) await receiveStockTx(tx, ctx, { productId: input.productId, toLocationId: input.toLocationId, qty: "1", unitCost: input.unitCost, lotCode: serial });
+    return { received: serials.length };
+  }).catch(mapStockError);
+}
+
+/** Take out the units with these serial numbers (a sale or a repair) from one place. Each must be there. */
+export async function issueSerials(ctx: Ctx, input: { productId: string; locationId: string; serials: string[] }): Promise<{ issued: number }> {
+  const serials = input.serials.map((x) => x.trim()).filter(Boolean);
+  if (!serials.length) throw new UserError("Enter at least one serial number.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    const p = await product(tx, ctx, input.productId);
+    if (p.tracking !== "serial") throw new UserError("This product doesn't use serial numbers.");
+    await lockProduct(tx, p.id);
+    const from = await internalLocation(tx, ctx, input.locationId, "issuing");
+    const to = await virtualLocation(tx, ctx, "customer");
+    for (const serial of serials) {
+      const lot = (await tx.query("SELECT l.id, l.unit_cost::text AS cost, COALESCE((SELECT qty FROM stock_balance b WHERE b.lot_id = l.id AND b.location_id = $3), 0) AS here FROM lot l WHERE l.product_id = $1 AND l.code = $2 AND l.owner_party_id IS NOT DISTINCT FROM $4", [p.id, serial, from.id, from.owner_party_id])).rows[0];
+      if (!lot || Number(lot.here) < 1) throw new UserError(`Serial number ${serial} isn't in ${from.name}.`);
+      await recordMove(tx, ctx, { outletId: from.outlet_id, productId: p.id, lotId: lot.id, from, to, qty: "1", unitCost: from.owner_party_id ? "0" : lot.cost, note: `Serial ${serial}` });
+    }
+    return { issued: serials.length };
+  }).catch(mapStockError);
 }

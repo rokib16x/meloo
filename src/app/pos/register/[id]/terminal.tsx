@@ -11,7 +11,7 @@ export interface TillProduct {
   barcode: string | null;
   price: string;
   kind: "goods" | "service";
-  tracking: "none" | "lot" | "lot_expiry";
+  tracking: "none" | "lot" | "lot_expiry" | "serial";
   schedule: "otc" | "rx" | "controlled";
 }
 

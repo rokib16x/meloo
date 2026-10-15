@@ -25,7 +25,7 @@ export default async function NewTemplate() {
           <label>Category<select name="categoryId"><option value="">None</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label>Sale price<input name="salePrice" inputMode="decimal" defaultValue="0" /></label>
           <label>Cost<input name="cost" inputMode="decimal" defaultValue="0" /></label>
-          <label>Tracking<select name="tracking"><option value="none">None</option><option value="lot">Batch</option><option value="lot_expiry">Batch and expiry</option></select></label>
+          <label>Tracking<select name="tracking"><option value="none">None</option><option value="lot">Batch</option><option value="lot_expiry">Batch and expiry</option><option value="serial">Serial number</option></select></label>
         </Form>
       </div>
     </main>
