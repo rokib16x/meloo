@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Attachments } from "../../ui/attachments";
 import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
@@ -83,6 +84,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </tbody></table></div>
         </>
       )}
+          <Attachments session={s} entity="billing.invoice" recordId={id} />
     </main>
   );
 }

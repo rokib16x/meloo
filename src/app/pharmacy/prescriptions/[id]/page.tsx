@@ -1,4 +1,5 @@
 import { getPrescription } from "@modules/pharmacy/service";
+import { Attachments } from "../../../ui/attachments";
 import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../../ui/form";
 import { PageHeader, StatusBar } from "../../../ui/page-header";
@@ -31,6 +32,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
           </div>
         </>
       )}
+          <Attachments session={s} entity="pharmacy.prescription" recordId={id} />
     </main>
   );
 }

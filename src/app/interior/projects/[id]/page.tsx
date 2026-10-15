@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Attachments } from "../../../ui/attachments";
 import { listLocations } from "@modules/inventory/service";
 import { listProducts } from "@modules/catalog/service";
 import { getProject, type ProjectStatus } from "@modules/interior/service";
@@ -127,6 +128,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           )}
         </div>
       )}
+          <Attachments session={s} entity="interior.project" recordId={id} />
     </main>
   );
 }

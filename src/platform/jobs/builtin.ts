@@ -1,4 +1,5 @@
 import { withAdmin, withTenant } from "../db/tx";
+import { purgeRemovedFiles } from "../files/service";
 import { deliverPending, envTransport } from "../mail/outbox";
 import { defineJob } from "./index";
 
@@ -25,6 +26,7 @@ defineJob({
       await tx.query("DELETE FROM outbox WHERE status = 'sent' AND sent_at < now() - interval '30 days'");
       await tx.query("DELETE FROM job WHERE status = 'done' AND finished_at < now() - interval '14 days'");
     });
+    await purgeRemovedFiles(tenantId);
     await withAdmin((tx) => tx.query("DELETE FROM rate_limit WHERE window_start < now() - interval '2 days'"));
   },
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Attachments } from "../../../ui/attachments";
 import { notFound } from "next/navigation";
 import { getProduct, listCategories, listUnits } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
@@ -37,6 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           </div>
         </>
       )}
+          <Attachments session={s} entity="catalog.product" recordId={id} />
     </main>
   );
 }
