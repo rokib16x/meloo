@@ -215,4 +215,6 @@ export const bn: Record<string, string> = {
   "Till sales this month": "এই মাসে বিক্রয় কেন্দ্রের বিক্রি",
   "Products low on stock": "কম মজুদের পণ্য",
   "Purchase orders in progress": "চলমান ক্রয় অর্ডার",
+  "My invoices": "আমার ইনভয়েস",
+  "My account": "আমার অ্যাকাউন্ট",
 };
