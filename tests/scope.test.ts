@@ -41,15 +41,16 @@ beforeAll(async () => {
   await freshDb();
   await withAdmin((tx) =>
     tx.query(`
-      CREATE TABLE IF NOT EXISTS test_sale (
+      DROP TABLE IF EXISTS test_sale;
+      CREATE TABLE test_sale (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         tenant_id uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
-        outlet_id uuid NOT NULL REFERENCES outlet(id),
+        outlet_id uuid NOT NULL,
+        FOREIGN KEY (tenant_id, outlet_id) REFERENCES outlet (tenant_id, id),
         note text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now());
       ALTER TABLE test_sale ENABLE ROW LEVEL SECURITY;
       ALTER TABLE test_sale FORCE ROW LEVEL SECURITY;
-      DROP POLICY IF EXISTS tenant_isolation ON test_sale;
       CREATE POLICY tenant_isolation ON test_sale USING (tenant_id = app_tenant()) WITH CHECK (tenant_id = app_tenant());`),
   );
   t = await newTenant("scope");

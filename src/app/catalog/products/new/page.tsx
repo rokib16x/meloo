@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { listCategories, listUnits } from "@modules/catalog/service";
+import { requireSession } from "@/platform/auth/next";
+import { userCan } from "../../../ui/can";
+import { ProductForm } from "../../product-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function NewProduct() {
+  const s = await requireSession();
+  if (!(await userCan(s, "catalog.product", "create"))) notFound();
+  const [categories, { units }] = await Promise.all([listCategories(s), listUnits(s)]);
+  return (
+    <main style={{ maxWidth: 560 }}>
+      <p><Link href="/catalog/products">← Products</Link></p>
+      <h1>New product</h1>
+      <div className="card"><ProductForm units={units} categories={categories} /></div>
+    </main>
+  );
+}

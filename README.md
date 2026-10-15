@@ -39,6 +39,10 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Module upgrades: `reconcile` permissions, menus and roles to the shipped manifest, per tenant | `installer.ts` (`upgradeModules`) | `npm run meloo -- modules upgrade --all` after `db:migrate`; Apps screen shows "Update available" |
 | Organisation tree: company → regions → outlets, admin screens | `src/platform/org/`, `src/app/settings/outlets` | needs `base.org_admin` |
 | Outlet-scoped roles: a role can be given for one region or outlet; entities with an `outletColumn` are filtered and create-checked automatically | `src/platform/security/authorize.ts` | only `scopable` groups can be scoped; admin permissions are always company-wide |
+| Record helper: permission-checked list/get/insert/update/delete with record rules, outlet scoping and audit | `src/platform/data/crud.ts` | modules use it instead of writing their own access code |
+| Contacts (customers and suppliers) | `modules/contacts/`, `src/app/contacts/` | BIN/TIN unique per company; search, filters, roles: Reader, Staff, Manager |
+| Products: units of measure with exact conversion, categories, products with batch/expiry tracking flag | `modules/catalog/`, `src/app/catalog/` | money and quantities are strings/`numeric`, never floats; roles: Viewer, Manager |
+| Tenant-safe foreign keys, enforced by a schema test | `modules/base/migrations/0005`, `tests/schema.test.ts` | a plain FK would let one company reference another's row |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)

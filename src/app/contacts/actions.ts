@@ -1,0 +1,57 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createParty, deleteParty, updateParty, type PartyInput } from "@modules/contacts/service";
+import { requireSession } from "@/platform/auth/next";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+function input(f: FormData): PartyInput {
+  return {
+    kind: str(f, "kind") === "person" ? "person" : "company",
+    name: str(f, "name"),
+    legalName: str(f, "legalName"),
+    email: str(f, "email"),
+    phone: str(f, "phone"),
+    taxId: str(f, "taxId"),
+    addressLine: str(f, "addressLine"),
+    city: str(f, "city"),
+    country: str(f, "country") || "BD",
+    isCustomer: f.get("isCustomer") === "yes",
+    isSupplier: f.get("isSupplier") === "yes",
+    isActive: f.get("isActive") === "yes",
+    notes: str(f, "notes"),
+  };
+}
+
+export async function saveContactAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireSession();
+  const id = str(form, "id");
+  try {
+    if (id) await updateParty(s, id, input(form));
+    else {
+      const created = await createParty(s, input(form));
+      revalidatePath("/contacts");
+      redirect(`/contacts/${created.id}`);
+    }
+  } catch (err) {
+    if ((err as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw err;
+    return failure(err);
+  }
+  revalidatePath("/contacts");
+  return { ok: true, message: "Saved." };
+}
+
+export async function deleteContactAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireSession();
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Tick the box to confirm." };
+  try {
+    await deleteParty(s, str(form, "id"));
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/contacts");
+  redirect("/contacts");
+}

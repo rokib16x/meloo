@@ -8,6 +8,8 @@ import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
+import { createParty } from "../modules/contacts/service";
+import { createCategory, createProduct, listUnits } from "../modules/catalog/service";
 
 const DEV_PASSWORD = "meloo-dev-password";
 const SLUG = "demo";
@@ -15,6 +17,7 @@ const SLUG = "demo";
 const USERS = [
   { email: "manager@demo.test", name: "Carol Manager", role: "Notes Manager" },
   { email: "member@demo.test", name: "Alice Member", role: "Notes Member" },
+  { email: "trader@demo.test", name: "Tariq Trader", role: "Contacts Staff" },
   { email: "nobody@demo.test", name: "Erin Newcomer", role: null },
 ];
 
@@ -23,7 +26,7 @@ async function main() {
   let tenantId = await findTenantId(SLUG);
   if (tenantId) await withAdmin((tx) => tx.query("DELETE FROM tenant WHERE id = $1", [tenantId]));
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -43,6 +46,21 @@ async function main() {
     await setPassword(tenantId, id, DEV_PASSWORD);
     if (u.role) await assignRole(tenantId, id, u.role);
   }
+  // Sample contacts and products so the screens are not empty. The owner holds no contacts/products role,
+  // so give them temporary rights through a role just for seeding.
+  await assignRole(tenantId, owner, "Contacts Manager");
+  await assignRole(tenantId, owner, "Products Manager");
+  for (const p of [
+    { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
+    { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
+    { name: "Frost Imports Ltd", isSupplier: true, email: "sales@frost.example", city: "Dhaka", taxId: "2001" },
+  ]) await createParty(actor, p);
+  const units = Object.fromEntries((await listUnits(actor)).units.map((u) => [u.name, u.id]));
+  const frozen = await createCategory(actor, "Frozen");
+  await createProduct(actor, { sku: "FRY-25", name: "Crinkle Fries 2.5kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "1250", cost: "980", tracking: "lot_expiry" });
+  await createProduct(actor, { sku: "WNG-1", name: "Chicken Wings 1kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "480", cost: "390", tracking: "lot_expiry" });
+  await createProduct(actor, { sku: "DEL-1", name: "Delivery charge", uomId: units.pcs!, kind: "service", salePrice: "100" });
+
   console.log(`Demo company "${SLUG}" ready. Sign in as owner@demo.test, ${USERS.map((u) => u.email).join(", ")}.`);
   console.log("Password for all of them: see DEV_PASSWORD in scripts/seed-dev.ts");
 }
