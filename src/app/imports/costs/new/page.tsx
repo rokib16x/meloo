@@ -20,7 +20,7 @@ export default async function NewCost() {
   ]);
   return (
     <main style={{ maxWidth: 640 }}>
-      <p><Link href="/imports/costs">← Landed costs</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports/costs">← Landed costs</Link></nav>
       <h1>New landed cost</h1>
       <div className="card"><CostForm receipts={receipts.map((r) => ({ id: r.id, label: `${r.number} (${r.po})` }))} lcs={lcs} outlets={outlets} /></div>
     </main>

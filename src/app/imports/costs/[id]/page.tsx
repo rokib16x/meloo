@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { getLandedCost, listLcs } from "@modules/landed_cost/service";
@@ -28,9 +29,8 @@ export default async function CostPage({ params }: { params: Promise<{ id: strin
   const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'billing' AND state = 'installed'")).rowCount)) === 1;
   return (
     <main style={{ maxWidth: 760 }}>
-      <p><Link href="/imports/costs">← Landed costs</Link></p>
-      <h1>{cost.number ?? "Draft landed cost"} <span className={`badge ${draft ? "info" : "ok"}`}>{cost.status}</span></h1>
-      <p className="lead">{cost.description} · total {cost.total}</p>
+      <PageHeader back={{ href: "/imports/costs", label: "Landed costs" }} title={cost.number ?? "Draft landed cost"} sub={<>{cost.description} · total {cost.total}</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "posted", label: "Posted" }]} current={cost.status} cancelled={undefined} />} />
       {draft ? (
         <div className="card"><CostForm cost={cost} receipts={receipts.map((r) => ({ id: r.id, label: `${r.number} (${r.po})` }))} lcs={lcs} outlets={outlets} /></div>
       ) : (

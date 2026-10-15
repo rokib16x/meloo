@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { APP_NAV, FALLBACK, appForPath } from "./nav";
-import { Icon } from "./icons";
+import { Icon, AppIcon } from "./icons";
 
 export interface NavApp {
   key: string;
@@ -87,7 +87,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
             const n = APP_NAV[a.route] ?? FALLBACK;
             return (
               <Link key={a.key} href={a.route} role="menuitem" className="tile">
-                <span className="tile-icon" style={{ background: n.color }}><Icon name={n.icon} size={26} /></span>
+                <AppIcon name={n.icon} size={54} />
                 <span>{a.label}</span>
               </Link>
             );

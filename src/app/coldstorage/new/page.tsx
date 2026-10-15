@@ -19,7 +19,7 @@ export default async function NewContract() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main style={{ maxWidth: 560 }}>
-      <p><Link href="/coldstorage">← Contracts</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/coldstorage">← Contracts</Link></nav>
       <h1>New storage contract</h1>
       <div className="card">
         <Form action={createContractAction} submit="Create contract">

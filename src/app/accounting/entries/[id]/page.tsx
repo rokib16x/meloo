@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { getMove, listAccounts, listDimensions, listJournals } from "@modules/accounting/service";
@@ -23,9 +24,8 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
     : [[], [], [], { rows: [] }, []];
   return (
     <main style={{ maxWidth: 1100 }}>
-      <p><Link href="/accounting/entries">← Journal entries</Link></p>
-      <h1>{move.number ?? "Draft entry"} <span className={`badge ${draft ? "info" : "ok"}`}>{move.status}</span></h1>
-      <p className="lead">{move.move_date} · {move.journal_code}{move.ref ? ` · ${move.ref}` : ""}</p>
+      <PageHeader back={{ href: "/accounting/entries", label: "Journal entries" }} title={move.number ?? "Draft entry"} sub={<>{move.move_date} · {move.journal_code}{move.ref ? ` · ${move.ref}` : ""}</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "posted", label: "Posted" }]} current={move.status} cancelled={undefined} />} />
       {draft ? (
         <div className="card">
           <EntryForm

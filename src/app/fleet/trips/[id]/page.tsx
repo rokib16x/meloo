@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listJournals } from "@modules/accounting/service";
@@ -24,9 +25,8 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
     : [[], { rows: [] }, { rows: [] }, [], []];
   return (
     <main style={{ maxWidth: 760 }}>
-      <p><Link href="/fleet/trips">← Trips</Link></p>
-      <h1>{trip.number ?? "Draft trip"} <span className={`badge ${draft ? "info" : "ok"}`}>{trip.status}</span></h1>
-      <p className="lead">{trip.reg_no} · {trip.route} · {trip.trip_date}{trip.client_name ? ` · ${trip.client_name}` : ""}</p>
+      <PageHeader back={{ href: "/fleet/trips", label: "Trips" }} title={trip.number ?? "Draft trip"} sub={<>{trip.reg_no} · {trip.route} · {trip.trip_date}{trip.client_name ? ` · ${trip.client_name}` : ""}</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Planned" }, { key: "done", label: "Completed" }]} current={trip.status} cancelled={undefined} />} />
       {draft ? (
         <div className="card"><TripForm trip={trip} vans={vans} clients={clients} people={people} outlets={outlets} /></div>
       ) : (

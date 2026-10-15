@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { getContract, listCharges, listRuns, listSnapshots, weightSeries } from "@modules/coldstorage/service";
 import { requireSession } from "@/platform/auth/next";
@@ -19,9 +20,8 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const prev = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
   return (
     <main style={{ maxWidth: 900 }}>
-      <p><Link href="/coldstorage">← Contracts</Link></p>
-      <h1>Storage contract <span className={`badge ${c.status === "active" ? "ok" : "bad"}`}>{c.status}</span></h1>
-      <p className="lead">{c.mode === "room" ? "Room rent" : c.mode === "weight" ? "By weight" : "Room rent and weight"} · since {c.start_date}{c.end_date ? ` until ${c.end_date}` : ""}</p>
+      <PageHeader back={{ href: "/coldstorage", label: "Contracts" }} title={"Storage contract"} sub={<>{c.mode === "room" ? "Room rent" : c.mode === "weight" ? "By weight" : "Room rent and weight"} · since {c.start_date}{c.end_date ? ` until ${c.end_date}` : ""}</>}
+        status={<StatusBar steps={[{ key: "active", label: "Active" }, { key: "ended", label: "Ended" }]} current={c.status} cancelled={undefined} />} />
 
       {canBill && (
         <>

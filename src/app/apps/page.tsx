@@ -17,7 +17,7 @@ export default async function AppsPage() {
     return (
       <main>
         <h1>Apps</h1>
-        <p className="badge bad" style={{ display: "block", borderRadius: 8, padding: "10px 14px" }}>
+        <p className="badge bad msg">
           You don&apos;t have permission to manage apps. Ask an administrator for the &ldquo;Manage apps&rdquo; permission.
         </p>
       </main>

@@ -14,7 +14,7 @@
   --n-100: #ececf0;
   --n-200: #d9d9e0;
   --n-400: #8e8e99;
-  --n-600: #6e6e78;
+  --n-600: #55555f;
   --n-900: #1d1d1f;
 
   /* Status */
@@ -59,7 +59,7 @@
   --surface: #1c1c1e;
   --border: #38383a;
   --text: #f5f5f7;
-  --text-muted: #a1a1aa;
+  --text-muted: #b4b4bd;
   --fill: rgb(255 255 255 / .07);
   --glass: rgb(28 28 30 / .72);
   --glass-border: rgb(255 255 255 / .1);
@@ -77,7 +77,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #000000; --surface: #1c1c1e; --border: #38383a;
-    --text: #f5f5f7; --text-muted: #a1a1aa;
+    --text: #f5f5f7; --text-muted: #b4b4bd;
     --fill: rgb(255 255 255 / .07); --glass: rgb(28 28 30 / .72); --glass-border: rgb(255 255 255 / .1); --scrim: rgb(0 0 0 / .5);
     --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #0b0a1f;
     --accent: #ff7f6d; --on-accent: #12102b; --focus: #a69cff;

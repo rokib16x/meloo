@@ -4,7 +4,8 @@ import { currentSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { visibleMenus } from "@/platform/security/authorize";
 import { APP_NAV, FALLBACK } from "./ui/nav";
-import { Icon } from "./ui/icons";
+import { AppIcon } from "./ui/icons";
+import { HeroSceneLazy } from "./ui/hero-scene-lazy";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +13,14 @@ export default async function Home() {
   const session = await currentSession();
   if (!session) {
     return (
-      <main className="hero">
-        <h1>Everything connects.</h1>
-        <p className="lead">Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.</p>
-        <p><Link className="btn lg" href="/login">Sign in</Link></p>
-      </main>
+      <>
+        <HeroSceneLazy />
+        <main className="hero">
+          <h1>Everything connects.</h1>
+          <p className="lead">Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.</p>
+          <p><Link className="btn lg" href="/login">Sign in</Link></p>
+        </main>
+      </>
     );
   }
   if (session.mustChangePassword) redirect("/account/password");
@@ -31,7 +35,7 @@ export default async function Home() {
             const n = APP_NAV[m.route!] ?? FALLBACK;
             return (
               <Link key={m.key} href={m.route!} className="tile big">
-                <span className="tile-icon" style={{ background: n.color }}><Icon name={n.icon} size={34} /></span>
+                <AppIcon name={n.icon} size={72} />
                 <span>{m.label}</span>
               </Link>
             );

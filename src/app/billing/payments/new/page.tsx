@@ -18,7 +18,7 @@ export default async function NewPayment() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main style={{ maxWidth: 520 }}>
-      <p><Link href="/billing/payments">← Payments</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/billing/payments">← Payments</Link></nav>
       <h1>Record a payment</h1>
       <div className="card">
         <Form action={registerPaymentAction} submit="Record payment">

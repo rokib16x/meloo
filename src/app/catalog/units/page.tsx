@@ -12,7 +12,7 @@ export default async function UnitsPage() {
   const [{ units, categories: kinds }, cats, canEdit] = await orNotFound(Promise.all([listUnits(s), listCategories(s), userCan(s, "catalog.uom", "create")]));
   return (
     <main>
-      <p><Link href="/catalog/products">← Products</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
       <h1>Units and categories</h1>
 
       <h2>Units</h2>

@@ -16,7 +16,7 @@ export default async function NewEntry() {
   const [accounts, journals, dims, parties, outlets] = await Promise.all([listAccounts(s), listJournals(s), listDimensions(s), listParties(s, { pageSize: 500 }), outletChoices(s, catalogue, "accounting.move", "create")]);
   return (
     <main style={{ maxWidth: 1100 }}>
-      <p><Link href="/accounting/entries">← Journal entries</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/accounting/entries">← Journal entries</Link></nav>
       <h1>New journal entry</h1>
       <div className="card">
         <EntryForm

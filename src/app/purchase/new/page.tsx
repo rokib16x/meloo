@@ -22,7 +22,7 @@ export default async function NewOrder() {
   ]);
   return (
     <main style={{ maxWidth: 820 }}>
-      <p><Link href="/purchase">← Purchase orders</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/purchase">← Purchase orders</Link></nav>
       <h1>New purchase order</h1>
       {suppliers.length === 0 ? <p className="note">Add a supplier in Contacts first (tick &ldquo;Supplier&rdquo;).</p> : (
         <div className="card"><OrderForm dimensions={dimensions} suppliers={suppliers} products={products} outlets={outlets} /></div>

@@ -11,7 +11,7 @@ export default async function NewContact() {
   if (!(await userCan(s, "contacts.party", "create"))) notFound();
   return (
     <main style={{ maxWidth: 560 }}>
-      <p><Link href="/contacts">← Contacts</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">← Contacts</Link></nav>
       <h1>New contact</h1>
       <div className="card"><ContactForm /></div>
     </main>

@@ -13,7 +13,7 @@ export default async function NewProduct() {
   const [categories, { units }] = await Promise.all([listCategories(s), listUnits(s)]);
   return (
     <main style={{ maxWidth: 560 }}>
-      <p><Link href="/catalog/products">← Products</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
       <h1>New product</h1>
       <div className="card"><ProductForm units={units} categories={categories} /></div>
     </main>

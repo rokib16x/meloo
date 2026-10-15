@@ -20,7 +20,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const [canEdit, canDelete] = await Promise.all([userCan(s, "contacts.party", "write"), userCan(s, "contacts.party", "delete")]);
   return (
     <main style={{ maxWidth: 560 }}>
-      <p><Link href="/contacts">← Contacts</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">← Contacts</Link></nav>
       <h1>{party.name}</h1>
       <div className="card"><ContactForm party={party} readOnly={!canEdit} /></div>
       {canDelete && (

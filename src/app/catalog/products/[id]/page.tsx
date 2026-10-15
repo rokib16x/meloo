@@ -20,7 +20,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const [categories, { units }, canEdit, canDelete] = await Promise.all([listCategories(s), listUnits(s), userCan(s, "catalog.product", "write"), userCan(s, "catalog.product", "delete")]);
   return (
     <main style={{ maxWidth: 560 }}>
-      <p><Link href="/catalog/products">← Products</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
       <h1>{product.name}</h1>
       <div className="card"><ProductForm product={product} units={units} categories={categories} readOnly={!canEdit} /></div>
       {canDelete && (

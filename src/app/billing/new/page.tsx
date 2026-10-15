@@ -24,7 +24,7 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
   ]);
   return (
     <main style={{ maxWidth: 900 }}>
-      <p><Link href={`/billing?type=${kind === "in_bill" ? "supplier" : "customer"}`}>← Back</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href={`/billing?type=${kind === "in_bill" ? "supplier" : "customer"}`}>← Back</Link></nav>
       <h1>{kind === "in_bill" ? "New supplier bill" : "New customer invoice"}</h1>
       <div className="card"><InvoiceForm kind={kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} /></div>
     </main>

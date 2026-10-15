@@ -24,3 +24,16 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     </svg>
   );
 }
+
+import { APP_GLYPHS } from "./app-glyphs";
+
+/** The app's own icon: a flat colour tile with a one-idea white glyph. Source of truth is brand/build-app-icons.py. */
+export function AppIcon({ name, size = 54 }: { name: string; size?: number }) {
+  const g = APP_GLYPHS[name] ?? APP_GLYPHS.apps!;
+  return (
+    <svg className="app-icon" width={size} height={size} viewBox="0 0 256 256" role="img" aria-label={g.label}>
+      <rect width="256" height="256" rx="58" fill={g.color} />
+      <g fill="none" stroke="#fff" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: g.svg }} />
+    </svg>
+  );
+}

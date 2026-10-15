@@ -19,7 +19,7 @@ export default async function NewLc() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main style={{ maxWidth: 520 }}>
-      <p><Link href="/imports">← Letters of credit</Link></p>
+      <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports">← Letters of credit</Link></nav>
       <h1>Open a letter of credit</h1>
       <div className="card">
         <Form action={openLcAction} submit="Open LC">
