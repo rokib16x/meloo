@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { listProducts } from "@modules/catalog/service";
+import { listParties } from "@modules/contacts/service";
+import { requireSession } from "@/platform/auth/next";
+import { catalogue } from "@modules/index";
+import { outletChoices } from "@/platform/org/outlets";
+import { userCan } from "../../ui/can";
+import { OrderForm } from "../order-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function NewOrder() {
+  const s = await requireSession();
+  if (!(await userCan(s, "purchase.order", "create"))) notFound();
+  const [{ rows: suppliers }, { rows: products }, outlets] = await Promise.all([
+    listParties(s, { role: "supplier", pageSize: 200 }),
+    listProducts(s, { pageSize: 500 }),
+    outletChoices(s, catalogue, "purchase.order", "create"),
+  ]);
+  return (
+    <main style={{ maxWidth: 820 }}>
+      <p><Link href="/purchase">← Purchase orders</Link></p>
+      <h1>New purchase order</h1>
+      {suppliers.length === 0 ? <p className="note">Add a supplier in Contacts first (tick &ldquo;Supplier&rdquo;).</p> : (
+        <div className="card"><OrderForm suppliers={suppliers} products={products} outlets={outlets} /></div>
+      )}
+    </main>
+  );
+}

@@ -70,7 +70,7 @@ function check<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 
 /** Turn database refusals into messages a storekeeper understands. */
-function friendly(err: unknown): never {
+export function mapStockError(err: unknown): never {
   const msg = (err as Error)?.message ?? "";
   if (pgCode(err) === "23514" && msg.includes("insufficient stock")) throw new UserError("There isn't enough stock there.");
   if (pgCode(err) === "23514" && msg.includes("different owners")) throw new UserError("Stock owned by a client can't be mixed with your own stock.");
@@ -186,9 +186,9 @@ const receiveInput = z.object({
  * Stock comes in from a supplier (or, into a client's own location, from that client). Batch-tracked products need a
  * batch code (and an expiry date if they expire). The batch's unit cost is the weighted average of what it cost.
  */
-export async function receiveStock(ctx: Ctx, input: z.input<typeof receiveInput>): Promise<Move> {
+/** Same as receiveStock, inside a transaction the caller already owns (so it can be combined with other changes). */
+export async function receiveStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof receiveInput>): Promise<Move> {
   const d = check(receiveInput, input);
-  return withTenant(ctx.tenantId, async (tx) => {
     const p = await product(tx, ctx, d.productId);
     await lockProduct(tx, p.id);
     const to = await internalLocation(tx, ctx, d.toLocationId, "receiving");
@@ -205,7 +205,10 @@ export async function receiveStock(ctx: Ctx, input: z.input<typeof receiveInput>
       throw new UserError("This product isn't tracked by batch.");
     }
     return recordMove(tx, ctx, { outletId: to.outlet_id, productId: p.id, lotId, from, to, qty: d.qty, unitCost, refType: d.refType, refId: d.refId, note: d.note });
-  }).catch(friendly);
+}
+
+export function receiveStock(ctx: Ctx, input: z.input<typeof receiveInput>): Promise<Move> {
+  return withTenant(ctx.tenantId, (tx) => receiveStockTx(tx, ctx, input)).catch(mapStockError);
 }
 
 async function upsertLot(
@@ -324,9 +327,9 @@ const issueInput = z.object({
 });
 
 /** Stock goes out to a customer. Batches are chosen by FEFO (default) or FIFO; the cost of each batch is recorded. */
-export async function issueStock(ctx: Ctx, input: z.input<typeof issueInput>): Promise<Move[]> {
+/** Same as issueStock, inside a transaction the caller already owns (so it can be combined with other changes). */
+export async function issueStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof issueInput>): Promise<Move[]> {
   const d = check(issueInput, input);
-  return withTenant(ctx.tenantId, async (tx) => {
     const p = await product(tx, ctx, d.productId);
     const from = await internalLocation(tx, ctx, d.fromLocationId, "source");
     const to = d.toLocationId ? await getRow<Location>(tx, ctx, catalogue, LOCATION, d.toLocationId) : await virtualLocation(tx, ctx, "customer");
@@ -335,7 +338,10 @@ export async function issueStock(ctx: Ctx, input: z.input<typeof issueInput>): P
     const moves: Move[] = [];
     for (const a of parts) moves.push(await recordMove(tx, ctx, { outletId: from.outlet_id, productId: p.id, lotId: a.lot_id, from, to, qty: a.take, unitCost: a.unit_cost, refType: d.refType, refId: d.refId, note: d.note }));
     return moves;
-  }).catch(friendly);
+}
+
+export function issueStock(ctx: Ctx, input: z.input<typeof issueInput>): Promise<Move[]> {
+  return withTenant(ctx.tenantId, (tx) => issueStockTx(tx, ctx, input)).catch(mapStockError);
 }
 
 const transferInput = z.object({
@@ -349,10 +355,10 @@ const transferInput = z.object({
 });
 
 /** Move stock between two stock locations (possibly in different outlets). Batches and their costs travel with it. */
-export async function transferStock(ctx: Ctx, input: z.input<typeof transferInput>): Promise<Move[]> {
+/** Same as transferStock, inside a transaction the caller already owns (so it can be combined with other changes). */
+export async function transferStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof transferInput>): Promise<Move[]> {
   const d = check(transferInput, input);
   if (d.fromLocationId === d.toLocationId) throw new UserError("Choose two different locations.");
-  return withTenant(ctx.tenantId, async (tx) => {
     const p = await product(tx, ctx, d.productId);
     const from = await internalLocation(tx, ctx, d.fromLocationId, "source");
     const to = await internalLocation(tx, ctx, d.toLocationId, "destination");
@@ -361,7 +367,10 @@ export async function transferStock(ctx: Ctx, input: z.input<typeof transferInpu
     const moves: Move[] = [];
     for (const a of parts) moves.push(await recordMove(tx, ctx, { outletId: from.outlet_id, productId: p.id, lotId: a.lot_id, from, to, qty: a.take, unitCost: a.unit_cost, note: d.note }));
     return moves;
-  }).catch(friendly);
+}
+
+export function transferStock(ctx: Ctx, input: z.input<typeof transferInput>): Promise<Move[]> {
+  return withTenant(ctx.tenantId, (tx) => transferStockTx(tx, ctx, input)).catch(mapStockError);
 }
 
 const adjustInput = z.object({
@@ -411,7 +420,7 @@ export async function adjustStock(ctx: Ctx, input: z.input<typeof adjustInput>):
       refType: "count",
       note: d.note ?? "Stock count",
     });
-  }).catch(friendly);
+  }).catch(mapStockError);
 }
 
 /** Undo a movement with an opposite one. Each movement can be reversed once, and only if the stock is still there. */
@@ -426,7 +435,7 @@ export async function reverseMove(ctx: Ctx, moveId: string, note?: string): Prom
     const from = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.to_location_id);
     const to = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.from_location_id);
     return recordMove(tx, ctx, { outletId: m.outlet_id, productId: m.product_id, lotId: m.lot_id, from, to, qty: m.qty, unitCost: m.unit_cost, refType: m.ref_type, refId: m.ref_id, reverses: m.id, note: note ?? "Reversal" });
-  }).catch(friendly);
+  }).catch(mapStockError);
 }
 
 // ---------------------------------------------------------------- reports

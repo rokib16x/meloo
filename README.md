@@ -44,6 +44,8 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Products: units of measure with exact conversion, categories, products with batch/expiry tracking flag | `modules/catalog/`, `src/app/catalog/` | money and quantities are strings/`numeric`, never floats; roles: Viewer, Manager |
 | Tenant-safe foreign keys, enforced by a schema test | `modules/base/migrations/0005`, `tests/schema.test.ts` | a plain FK would let one company reference another's row |
 | Inventory: locations, batches with expiry, append-only stock ledger, balances and value kept by database triggers, FEFO/FIFO issue, transfers, counts, reversals, client-owned stock, expiry and value reports | `modules/inventory/`, `src/app/inventory/` | no negative stock (enforced in the database); the app role cannot edit or delete ledger rows; costs visible only with `view_cost`; roles: Reader, Storekeeper, Manager (all outlet-scopable) |
+| Purchasing: draft → confirmed (manager) → received; exact totals; frozen once confirmed (also enforced by database triggers); gap-free numbers | `modules/purchase/`, `src/app/purchase/` | buyers see own orders, managers all; roles: Reader, Buyer, Manager |
+| Purchasing + Inventory (glue, installs itself): goods receipts that put stock in at the order's price, partial receipts, all-or-nothing | `modules/purchase_stock/` | role: Goods Receiver |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)

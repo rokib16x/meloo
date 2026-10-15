@@ -76,7 +76,7 @@ async function moduleActive(tx: Tx, module: string): Promise<boolean> {
 }
 
 /** Groups the user holds that grant this action on this entity. Empty means not allowed. */
-async function grantingGroups(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<string[]> {
+export async function grantingGroups(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<string[]> {
   const module = cat.entityModule(entity);
   if (!module || !(await moduleActive(tx, module))) return [];
   const groups = await effectiveGroups(tx, ctx.userId);

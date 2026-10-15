@@ -2,17 +2,18 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "contacts",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Contacts",
   category: "Sales",
   application: true,
   depends: ["base"],
-  entities: { "contacts.party": { table: "party" } },
+  // Contacts are shared by every outlet, so read access can be given for one outlet and still see them.
+  entities: { "contacts.party": { table: "party", shared: true } },
   ownedTables: ["party"],
   groups: [
     { key: "contacts.user", label: "Contacts: Staff (add and edit)", implies: ["base.user"] },
     { key: "contacts.manager", label: "Contacts: Manager (also delete)", implies: ["contacts.user"] },
-    { key: "contacts.reader", label: "Contacts: Read only", implies: ["base.user"] },
+    { key: "contacts.reader", label: "Contacts: Read only", implies: ["base.user"], scopable: true },
   ],
   acl: [
     { group: "contacts.reader", entity: "contacts.party", read: true },

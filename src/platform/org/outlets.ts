@@ -1,6 +1,7 @@
 import type { Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
-import { effectiveGroups, ForbiddenError, type Ctx } from "../security/authorize";
+import type { Catalogue } from "../modules/catalogue";
+import { effectiveGroups, ForbiddenError, grantingGroups, outletIdsFor, type Ctx } from "../security/authorize";
 
 export class OrgError extends Error {
   constructor(message: string) {
@@ -116,5 +117,16 @@ export async function updateOutlet(actor: Ctx, id: string, patch: { name?: strin
       await tx.query("UPDATE outlet SET is_active = $2 WHERE id = $1", [id, patch.isActive]);
     }
     await audit(tx, actor, "outlet.update", id, patch);
+  });
+}
+
+/**
+ * Outlets where this person may perform `action` on `entity` (for "which outlet is this order for?" pickers).
+ * Needs no admin rights: it only returns places the person already has the permission for.
+ */
+export function outletChoices(ctx: Ctx, cat: Catalogue, entity: string, action: string): Promise<{ id: string; name: string; depth: number }[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const allowed = new Set(await outletIdsFor(tx, ctx.userId, await grantingGroups(tx, ctx, cat, entity, action)));
+    return (await listOutletsTx(tx)).filter((o) => o.isActive && o.kind !== "region" && allowed.has(o.id)).map((o) => ({ id: o.id, name: o.name, depth: o.depth }));
   });
 }

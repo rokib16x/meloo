@@ -6,6 +6,8 @@ import notes_digest from "./notes_digest/manifest";
 import contacts from "./contacts/manifest";
 import catalog from "./catalog/manifest";
 import inventory from "./inventory/manifest";
+import purchase from "./purchase/manifest";
+import purchase_stock from "./purchase_stock/manifest";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock]);

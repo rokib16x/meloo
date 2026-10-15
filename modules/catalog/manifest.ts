@@ -8,7 +8,7 @@ const STARTER_UNITS: { category: string; units: { name: string; ratio: string; b
 
 export default defineModule({
   name: "catalog",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Products",
   category: "Sales",
   application: true,
