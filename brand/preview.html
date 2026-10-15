@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meloo Brand Kit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;800&family=Hind+Siliguri:wght@400;600&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.55 var(--font-sans)}
+  main{max-width:1040px;margin:0 auto;padding:0 16px 64px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:24px 0}
+  header img{height:36px}
+  button.theme{font:600 14px var(--font-sans);padding:8px 14px;border-radius:var(--radius-pill);border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer}
+  h1{font-size:clamp(32px,6vw,56px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:24px 0 12px}
+  h2{font-size:22px;font-weight:800;margin:48px 0 16px;letter-spacing:-.01em}
+  p.lead{font-size:18px;color:var(--text-muted);max-width:60ch;margin:0}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;display:flex;align-items:center;justify-content:center;min-height:140px}
+  .card.light{background:#fff;border-color:#dedbe8}
+  .card.dark{background:#1b1740;border-color:#1b1740}
+  .card.primary{background:var(--meloo-indigo)}
+  .card.melon{background:var(--meloo-melon)}
+  .card img{max-width:100%}
+  .cap{font-size:13px;color:var(--text-muted);margin-top:8px}
+  .sw{border-radius:var(--radius);padding:16px;min-height:110px;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;border:1px solid var(--border)}
+  .sw b{font-size:15px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{font:600 15px var(--font-sans);padding:10px 18px;border-radius:var(--radius);border:0;cursor:pointer;background:var(--primary);color:var(--on-primary)}
+  .btn:hover{background:var(--primary-hover)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.accent{background:var(--accent);color:var(--on-accent)}
+  .btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .badge{font:600 12px var(--font-sans);padding:3px 10px;border-radius:var(--radius-pill)}
+  .ok{background:var(--ok-100);color:var(--ok)} .warn{background:var(--warn-100);color:var(--warn)}
+  .bad{background:var(--bad-100);color:var(--bad)} .info{background:var(--info-100);color:var(--info)}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:15px}
+  th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--border)} th{font-size:13px;color:var(--text-muted);font-weight:600}
+  td.r,th.r{text-align:right} tr:last-child td{border-bottom:0}
+  .tile{width:72px;height:72px;border-radius:18px}
+  .mono{font-family:var(--font-mono);font-size:13px}
+  .bn{font-family:"Hind Siliguri",var(--font-sans)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo/meloo-lockup.svg" alt="Meloo" id="hlogo">
+    <button class="theme" id="t">Toggle dark</button>
+  </header>
+
+  <h1>Everything connects.</h1>
+  <p class="lead">Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.</p>
+
+  <h2>Logo</h2>
+  <div class="grid g2">
+    <div><div class="card light"><img src="logo/meloo-lockup.svg" alt="Meloo lockup" width="360"></div><div class="cap">Primary lockup, on light</div></div>
+    <div><div class="card dark"><img src="logo/meloo-lockup-white.svg" alt="Meloo lockup on dark" width="360"></div><div class="cap">On ink or dark surfaces</div></div>
+    <div><div class="card light"><img src="logo/meloo-wordmark.svg" alt="meloo wordmark" width="260"></div><div class="cap">Wordmark only</div></div>
+    <div><div class="card light"><img src="logo/meloo-lockup-mono.svg" alt="Meloo mono" width="360"></div><div class="cap">One colour (uses currentColor)</div></div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <img class="tile" src="logo/meloo-app-icon.svg" alt="App icon">
+    <img class="tile" src="logo/meloo-app-icon.svg" alt="App icon" style="width:40px;height:40px;border-radius:10px">
+    <img src="logo/meloo-symbol.svg" alt="Symbol" width="72">
+    <img src="logo/meloo-symbol.svg" alt="Symbol small" width="24">
+    <span class="cap">App icon, favicon-size icon, symbol at 72 and 24 px</span>
+  </div>
+
+  <h2>Colour</h2>
+  <div class="grid g4">
+    <div class="sw" style="background:var(--meloo-indigo);color:#fff"><b>Indigo</b>#5B4BDB<br>primary · 6.0:1 on white</div>
+    <div class="sw" style="background:var(--meloo-melon);color:var(--meloo-ink)"><b>Melon</b>#FF6B57<br>accent · ink text only</div>
+    <div class="sw" style="background:var(--meloo-ink);color:#fff"><b>Ink</b>#1B1740<br>text, dark surfaces</div>
+    <div class="sw" style="background:var(--n-50);color:var(--text)"><b>Paper</b>#F8F7FB<br>app background</div>
+  </div>
+  <div class="row" style="margin-top:16px">
+    <span class="badge ok">Paid</span><span class="badge warn">Expires in 12 days</span>
+    <span class="badge bad">Out of stock</span><span class="badge info">Draft</span>
+  </div>
+
+  <h2>Type</h2>
+  <div class="card" style="display:block;text-align:left">
+    <div style="font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.1">Plus Jakarta Sans</div>
+    <p style="margin:12px 0 0">Headings 800, body 400, labels 600. Numbers use tabular figures so totals line up.</p>
+    <p class="bn" style="margin:12px 0 0;font-size:18px">বাংলা টেক্সট: Hind Siliguri · আপনার পুরো ব্যবসা এক জায়গায়।</p>
+    <p class="mono" style="margin:12px 0 0">JetBrains Mono · INV-2026-00142 · 1,284.50 kg</p>
+  </div>
+
+  <h2>In the product</h2>
+  <div class="row" style="margin-bottom:16px">
+    <button class="btn">Install app</button>
+    <button class="btn accent">Open POS</button>
+    <button class="btn ghost">Disable</button>
+  </div>
+  <table>
+    <thead><tr><th>Product</th><th>Lot</th><th>Expiry</th><th class="r">On hand (kg)</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Crinkle fries 2.5 kg</td><td class="mono">L-2610-A</td><td>12 Dec 2026</td><td class="r num">1,284.50</td><td><span class="badge ok">In stock</span></td></tr>
+      <tr><td>Chicken wings 1 kg</td><td class="mono">L-2609-C</td><td>28 Oct 2026</td><td class="r num">96.00</td><td><span class="badge warn">Near expiry</span></td></tr>
+      <tr><td>Mozzarella block</td><td class="mono">L-2608-B</td><td>—</td><td class="r num">0.00</td><td><span class="badge bad">Out of stock</span></td></tr>
+    </tbody>
+  </table>
+</main>
+<script>
+  const t=document.getElementById('t'),r=document.documentElement;
+  t.onclick=()=>{const d=r.dataset.theme==='dark';r.dataset.theme=d?'light':'dark';
+    document.getElementById('hlogo').src=d?'logo/meloo-lockup.svg':'logo/meloo-lockup-white.svg';};
+</script>
+</body>
+</html>

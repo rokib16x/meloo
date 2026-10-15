@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: meloo
+          POSTGRES_PASSWORD: meloo_dev
+          POSTGRES_DB: meloo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meloo -d meloo"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgres://meloo_app:meloo_app_dev@localhost:5432/meloo
+      DATABASE_ADMIN_URL: postgres://meloo:meloo_dev@localhost:5432/meloo
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      # The app role and default privileges normally come from docker/initdb when the local container starts.
+      - name: Create database roles
+        run: psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 -f docker/initdb/01-roles.sql
+
+      - name: Migrate
+        run: npm run db:migrate
+
+      - name: Test
+        run: npm test

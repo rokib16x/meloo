@@ -1,0 +1,103 @@
+import { catalogue } from "../modules";
+import { closePools } from "../src/platform/db/pool";
+import { withTenant } from "../src/platform/db/tx";
+import {
+  disableModule,
+  getStates,
+  installModules,
+  planInstall,
+  planUninstall,
+  uninstallModule,
+} from "../src/platform/modules/installer";
+import { setPassword } from "../src/platform/auth/session";
+import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
+
+const USAGE = `meloo <command>
+
+  tenant create <name> <slug>
+  user create --tenant <slug> --email <e> --name <n> [--role <role>]   (password from MELOO_NEW_PASSWORD)
+  modules list      --tenant <slug>
+  modules plan      --tenant <slug> install <module...>
+  modules plan      --tenant <slug> uninstall <module>
+  modules install   --tenant <slug> <module...>
+  modules disable   --tenant <slug> <module>
+  modules uninstall --tenant <slug> <module>      (deletes the tenant's data in those modules)
+`;
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => {
+  const i = args.indexOf(`--${name}`);
+  if (i === -1) return undefined;
+  const [, v] = args.splice(i, 2);
+  return v;
+};
+
+const tenantSlug = flag("tenant");
+const userFlags = { email: flag("email"), name: flag("name"), role: flag("role") }; // take the flag out before positional parsing
+
+async function tenantId(): Promise<string> {
+  const slug = tenantSlug;
+  if (!slug) throw new Error("--tenant <slug> is required");
+  const id = await findTenantId(slug);
+  if (!id) throw new Error(`No tenant "${slug}"`);
+  return id;
+}
+
+async function main() {
+  const [group, cmd, ...rest] = args;
+  if (group === "tenant" && cmd === "create") {
+    const [name, slug] = rest;
+    if (!name || !slug) throw new Error("usage: tenant create <name> <slug>");
+    console.log(`Created tenant ${slug}: ${await provisionTenant(catalogue, { name, slug })}`);
+    return;
+  }
+  if (group === "user" && cmd === "create") {
+    const password = process.env.MELOO_NEW_PASSWORD;
+    if (!userFlags.email || !userFlags.name) throw new Error("--email and --name are required");
+    if (!password) throw new Error("Set MELOO_NEW_PASSWORD (kept out of shell history and the process list)");
+    const tid = await tenantId();
+    const id = await createUser(tid, { email: userFlags.email, name: userFlags.name });
+    await setPassword(tid, id, password);
+    if (userFlags.role) await assignRole(tid, id, userFlags.role);
+    console.log(`Created user ${userFlags.email}`);
+    return;
+  }
+  if (group !== "modules") return console.log(USAGE);
+
+  const tid = await tenantId();
+  if (cmd === "list") {
+    const states = await withTenant(tid, getStates);
+    for (const name of catalogue.order) {
+      const m = catalogue.get(name)!;
+      console.log(`${(states.get(name) ?? "available").padEnd(10)} ${name.padEnd(14)} ${m.label}${m.application ? "  [app]" : ""}`);
+    }
+  } else if (cmd === "plan") {
+    const [what, ...names] = rest;
+    if (what === "install") {
+      const plan = await withTenant(tid, (tx) => planInstall(tx, catalogue, names));
+      plan.steps.forEach((s) => console.log(`${s.action.padEnd(8)} ${s.name}  (${s.reason})`));
+      plan.conflicts.forEach((c) => console.log(`CONFLICT ${c}`));
+    } else if (what === "uninstall") {
+      const p = await withTenant(tid, (tx) => planUninstall(tx, catalogue, names[0] ?? ""));
+      console.log(`remove: ${p.remove.join(", ") || "-"}`);
+      p.dataImpact.forEach((d) => console.log(`  deletes ${d.rows} row(s) from ${d.table} (${d.module})`));
+      p.blockers.forEach((b) => console.log(`BLOCKED ${b}`));
+    } else console.log(USAGE);
+  } else if (cmd === "install") {
+    const plan = await installModules(tid, catalogue, rest);
+    plan.steps.forEach((s) => console.log(`${s.action} ${s.name} (${s.reason})`));
+  } else if (cmd === "disable") {
+    console.log(`Disabled: ${(await disableModule(tid, catalogue, rest[0] ?? "")).join(", ")}`);
+  } else if (cmd === "uninstall") {
+    console.log(`Uninstalled: ${(await uninstallModule(tid, catalogue, rest[0] ?? "")).join(", ")}`);
+  } else console.log(USAGE);
+}
+
+try {
+  await main();
+} catch (err) {
+  console.error((err as Error).message);
+  process.exitCode = 1;
+} finally {
+  await closePools();
+}
