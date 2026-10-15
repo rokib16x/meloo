@@ -5,10 +5,11 @@ import { useActionState } from "react";
 type State = { created: number; errors: string[]; fatal?: undefined } | { fatal: string; created?: undefined; errors?: undefined } | undefined;
 
 /** Upload a CSV file and show how many rows were created and which lines failed. */
-export function ImportForm({ action, columns }: { action: (prev: State, form: FormData) => Promise<State>; columns: string }) {
+export function ImportForm({ action, columns, hidden = {} }: { action: (prev: State, form: FormData) => Promise<State>; columns: string; hidden?: Record<string, string> }) {
   const [state, run, pending] = useActionState<State, FormData>(action, undefined);
   return (
     <form action={run} className="form">
+      {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <label>
         CSV file
         <input type="file" name="file" accept=".csv,text/csv" required />

@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import {
   addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
 } from "@modules/accounting/service";
+import { autoMatch, importStatement, matchLine, unmatchLine } from "@modules/accounting/bank";
 import { requireSession } from "@/platform/auth/next";
+import { UserError } from "@/platform/errors";
+import { importOutcome } from "../ui/import-outcome";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -88,4 +91,41 @@ export async function addValueAction(_p: Result, f: FormData) {
 export async function setSettingAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => setSetting(s, str(f, "key"), str(f, "accountId")), "Saved.");
+}
+
+// ---------------------------------------------------------------- bank reconciliation
+
+export async function importStatementAction(_p: unknown, form: FormData) {
+  const s = await requireSession();
+  const accountId = String(form.get("accountId") ?? "");
+  const r = await importOutcome(form, (text) => importStatement(s, accountId, text));
+  revalidatePath("/accounting/reconcile");
+  return r;
+}
+
+export async function autoMatchAction(form: FormData): Promise<void> {
+  const s = await requireSession();
+  await autoMatch(s, String(form.get("accountId") ?? ""));
+  revalidatePath("/accounting/reconcile");
+}
+
+export async function matchAction(form: FormData): Promise<void> {
+  const s = await requireSession();
+  const ledger = String(form.get("ledgerLineId") ?? "");
+  const account = String(form.get("accountId") ?? "");
+  if (ledger) {
+    try {
+      await matchLine(s, String(form.get("statementLineId") ?? ""), ledger);
+    } catch (e) {
+      if (e instanceof UserError) redirect(`/accounting/reconcile?account=${encodeURIComponent(account)}&error=${encodeURIComponent(e.message)}`);
+      throw e;
+    }
+  }
+  revalidatePath("/accounting/reconcile");
+}
+
+export async function unmatchAction(form: FormData): Promise<void> {
+  const s = await requireSession();
+  await unmatchLine(s, String(form.get("statementLineId") ?? ""));
+  revalidatePath("/accounting/reconcile");
 }

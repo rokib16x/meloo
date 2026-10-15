@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.6.0",
+  version: "0.7.0",
   label: "Accounting",
   category: "Finance",
   application: true,
@@ -15,8 +15,9 @@ export default defineModule({
     "accounting.value": { table: "analytic_value", shared: true },
     "accounting.move": { table: "move", outletColumn: "outlet_id" },
     "accounting.line": { table: "move_line", outletColumn: "outlet_id" },
+    "accounting.bank": { table: "bank_statement_line", shared: true },
   },
-  ownedTables: ["account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
+  ownedTables: ["bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
   // The ledger is history: once there are entries, uninstalling is refused (disable instead).
   appendOnlyTables: ["move_line_tag", "move_line", "move"],
   groups: [
@@ -32,6 +33,9 @@ export default defineModule({
     { group: "accounting.reader", entity: "accounting.value", read: true },
     { group: "accounting.reader", entity: "accounting.move", read: true },
     { group: "accounting.reader", entity: "accounting.line", read: true },
+    { group: "accounting.reader", entity: "accounting.bank", read: true },
+    // Importing a statement and matching its lines to the books.
+    { group: "accounting.user", entity: "accounting.bank", read: true, write: true, create: true, delete: true },
     // post = turn a draft into a permanent entry.
     { group: "accounting.user", entity: "accounting.move", read: true, write: true, create: true, delete: true, actions: ["post"] },
     // configure = chart of accounts, journals, tags, settings; reverse = undo a posted entry; lock = close a period.

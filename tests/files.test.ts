@@ -142,3 +142,18 @@ describe("removing", () => {
     expect(log).toEqual(expect.arrayContaining(["file.attached", "file.removed"]));
   });
 });
+
+describe("virus scan hook", () => {
+  it("refuses a file when the scan command fails, and allows it when it passes", async () => {
+    try {
+      process.env.MELOO_SCAN_COMMAND = "false";
+      await expect(attach(boss, "a.pdf", PDF)).rejects.toThrow(/virus scan/);
+      process.env.MELOO_SCAN_COMMAND = "true";
+      expect((await attach(boss, "b.pdf", PDF)).name).toBe("b.pdf");
+      process.env.MELOO_SCAN_COMMAND = "no-such-scanner-binary";
+      await expect(attach(boss, "c.pdf", PDF)).rejects.toThrow(/virus scan/); // an unavailable scanner fails closed
+    } finally {
+      delete process.env.MELOO_SCAN_COMMAND;
+    }
+  });
+});

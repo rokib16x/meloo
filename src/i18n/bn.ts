@@ -193,4 +193,7 @@ export const bn: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "এই লিংকের মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। নতুন একটি চান।",
   "Print or save as PDF": "প্রিন্ট বা PDF হিসেবে সংরক্ষণ",
   "Reorder": "পুনরায় অর্ডার",
+  "Promotions": "প্রমোশন",
+  "Loyalty": "লয়ালটি",
+  "Bank": "ব্যাংক",
 };

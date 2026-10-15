@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Catalogue } from "../modules/catalogue";
 import { withTenant } from "../db/tx";
 import type { Tx } from "../db/pool";
+import { scanUpload } from "./scan";
 import { assertCan, assertRowAccess, ForbiddenError, scopedWhere, type Ctx } from "../security/authorize";
 import { fileStore } from "./store";
 import { ALLOWED, contentMatches, extOf, sanitizeName } from "./types";
@@ -48,6 +49,7 @@ export async function attachFile(ctx: Ctx, cat: Catalogue, input: { entity: stri
   if (input.data.length === 0) throw new FileError("That file is empty.");
   if (input.data.length > MAX_BYTES()) throw new FileError(`That file is too big. The limit is ${MAX_BYTES() / 1024 / 1024} MB.`);
   if (!contentMatches(ext, input.data)) throw new FileError("The content doesn't match the file's type.");
+  if ((await scanUpload(input.data)) === "infected") throw new FileError("That file was refused by the virus scan.");
 
   const key = `${ctx.tenantId}/${randomUUID()}`;
   let stored = false;

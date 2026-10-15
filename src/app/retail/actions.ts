@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addBarcode, assignCustomerList, createPriceList, removeBarcode, removePrice, setListActive, setPrice } from "@modules/retail/service";
+import { addBarcode, adjustLoyalty, assignCustomerList, createPriceList, createPromo, deletePromo, saveLoyaltySetting, setPromoActive, removeBarcode, removePrice, setListActive, setPrice } from "@modules/retail/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -44,4 +44,27 @@ export async function removePriceAction(_p: Result, f: FormData) {
 export async function assignListAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => assignCustomerList(s, str(f, "partyId"), str(f, "listId") || null), "Saved.");
+}
+
+export async function createPromoAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => createPromo(s, { name: str(f, "name"), productId: str(f, "productId"), kind: str(f, "kind") === "amount" ? "amount" : "percent", value: str(f, "value"), minQty: str(f, "minQty") || "1", startsOn: str(f, "startsOn"), endsOn: str(f, "endsOn") }), "Promotion added.");
+}
+export async function togglePromoAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setPromoActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/retail", "layout");
+}
+export async function deletePromoAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await deletePromo(s, str(f, "id"));
+  revalidatePath("/retail", "layout");
+}
+export async function saveLoyaltyAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => saveLoyaltySetting(s, { enabled: f.get("enabled") === "on", spendPerPoint: str(f, "spendPerPoint"), pointValue: str(f, "pointValue") || "0" }), "Saved.");
+}
+export async function adjustLoyaltyAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => adjustLoyalty(s, { partyId: str(f, "partyId"), points: Number(str(f, "points")), reason: str(f, "reason") === "redeem" ? "redeem" : "adjust", note: str(f, "note") }), "Done.");
 }

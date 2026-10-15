@@ -69,20 +69,23 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Field-level permissions: a security administrator hides a field (a product's cost, a contact's tax number) from most roles, or makes it read-only for all but some; hidden fields are left out of records and lists, can't be found by searching, can't be changed (a screen that omits it leaves the stored value alone), and the system's own logic still reads the real values; enforced in the shared record layer and applied on products and contacts | `src/platform/security/fields.ts`, `src/app/settings/field-rules/` | other modules opt in with `redactRows` on what they show and `guardWrite` on what they save; screens built on raw SQL are not covered until they do |
 | Languages (English and Bangla): each person's own language (remembered on their account and in a cookie, falling back to the browser's), switchable from the top bar and before sign-in; the shell, sign-in and recovery pages, home, settings and set-up screens are translated, with a test that fails if a text passed to `t("…")` has no Bangla entry; numbers and dates follow the language while amounts keep Western digits; untranslated texts show in English | `src/i18n/` | add a language by adding a catalogue file and listing it in `src/i18n/index.ts` |
 | Business-type bundles: pick restaurant, coffee shop, supershop, pharmacy, chain and franchise, interior company, cold chain trading, or trading and distribution; Meloo switches on the right apps (with their glue), gives the person setting up the roles to use them (only if they may manage roles), and can add sample data that runs through the same permission checks as any user; a new company is offered the choice on its first screen; also `npm run meloo -- bundle apply --tenant <slug> --user <email> <bundle> --demo` | `src/bundles/`, `src/app/apps/bundles/` | setup is recorded per company, so sample data is never added twice |
+| Data in and out: CSV export of products, contacts and stock; CSV import of products and contacts (every row goes through the normal checks and permissions, bad rows are listed by line); reorder points with a low-stock list; invitations by email so nobody sets another person's password | `src/platform/csv.ts`, `modules/inventory` | exports neutralise spreadsheet formulas |
+| Printing and the app on a phone: every receipt, invoice, order and quotation prints cleanly (and "Save as PDF" from the print dialog); installable web app with an offline page (pages and data are never cached) | `src/app/ui/print-button.tsx`, `public/sw.js` | |
+| Integration: API tokens that act as their owner (`GET /api/v1/products`, `/contacts`, `/stock`), and signed webhooks for business events with retries, blocked from private network addresses | `src/platform/api`, `src/platform/webhooks.ts`, Settings → API and webhooks | |
+| Retail extras: promotions (percent or amount off from a quantity, for a period) applied by the till on top of price lists; loyalty points earned on named-customer sales and taken back on refunds, kept as an append-only ledger | `modules/retail`, `modules/retail_pos/hooks.ts` | |
+| Bank reconciliation: upload a statement (CSV, duplicates ignored), exact-amount matching to posted entries, automatic matching of the unambiguous ones, summary of what differs | `modules/accounting/bank.ts` | |
+| Safety: optional virus scan of uploads through any command (`MELOO_SCAN_COMMAND`, fails closed); background worker starts with the dev server | `src/platform/files/scan.ts`, `instrumentation.ts` | |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet
-All the planned packs and the Phase 0 platform work are built. Known gaps, found in QA:
+Known gaps:
 
-- Offline-capable POS (no web manifest or service worker yet).
-- Printing and PDF for receipts, invoices and quotations.
-- CSV import and export of products, contacts and ledgers.
-- Promotions and loyalty, product variants, reorder points.
-- Multi-currency and a tax master (rates, withholding).
-- Public API and webhooks, client portal, bank reconciliation screen.
-- Email invitations for new users.
+- Selling while offline (the app installs and shows an offline page, but a sale needs the server).
+- Product variants (size, colour), multi-currency, and a tax master (rates, withholding).
+- Customer portal.
+- Loyalty points are earned automatically but spent by hand (the cashier gives the discount, then records it).
 - Bangla coverage of the pack pages and service error messages; field rules apply only to products and contacts.
-- Malware scanning of uploads; the background worker is not started by the dev server (`/api/jobs/run`).
+- API tokens are read-only and cover products, contacts and stock.
 
 | Doc | What it covers |
 |---|---|

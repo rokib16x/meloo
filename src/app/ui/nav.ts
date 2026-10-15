@@ -18,7 +18,7 @@ export const APP_NAV: Record<string, AppNav> = {
   },
   "/pos": { icon: "pos", color: "#2f9e44", sections: [{ label: "Registers", href: "/pos" }] },
   "/restaurant": { icon: "restaurant", color: "#e8590c", sections: [{ label: "Floor", href: "/restaurant" }, { label: "Kitchen", href: "/restaurant/kitchen" }, { label: "Menu setup", href: "/restaurant/menu" }] },
-  "/retail": { icon: "retail", color: "#d9480f", sections: [{ label: "Price lists", href: "/retail" }, { label: "Barcodes", href: "/retail/barcodes" }] },
+  "/retail": { icon: "retail", color: "#d9480f", sections: [{ label: "Price lists", href: "/retail" }, { label: "Barcodes", href: "/retail/barcodes" }, { label: "Promotions", href: "/retail/promos" }, { label: "Loyalty", href: "/retail/loyalty" }] },
   "/pharmacy": { icon: "pharmacy", color: "#0ca678", sections: [{ label: "Prescriptions", href: "/pharmacy" }, { label: "Medicines", href: "/pharmacy/medicines" }, { label: "Dispensing log", href: "/pharmacy/log" }] },
   "/chain": { icon: "chain", color: "#364fc7", sections: [{ label: "Franchise report", href: "/chain" }, { label: "Outlets", href: "/chain/outlets" }, { label: "Price pushes", href: "/chain/prices" }, { label: "Menus", href: "/chain/menus" }, { label: "Royalty invoices", href: "/chain/royalty" }] },
   "/interior": { icon: "interior", color: "#a0522d", sections: [{ label: "Projects", href: "/interior" }, { label: "Installments due", href: "/interior/due" }] },
@@ -39,7 +39,7 @@ export const APP_NAV: Record<string, AppNav> = {
     sections: [
       { label: "Overview", href: "/accounting" }, { label: "Journal entries", href: "/accounting/entries" }, { label: "Accounts", href: "/accounting/accounts" },
       { label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" },
-      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Settings", href: "/accounting/settings" },
+      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Settings", href: "/accounting/settings" },
     ],
   },
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },
