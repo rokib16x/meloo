@@ -12,6 +12,7 @@ import { createParty } from "../modules/contacts/service";
 import { createCategory, createProduct, listUnits } from "../modules/catalog/service";
 import { listLocations, receiveStock } from "../modules/inventory/service";
 import { confirmPurchaseOrder, savePurchaseOrder } from "../modules/purchase/service";
+import { confirmSalesOrder, saveSalesOrder } from "../modules/sales/service";
 
 const DEV_PASSWORD = "meloo-dev-password";
 const SLUG = "demo";
@@ -28,7 +29,7 @@ async function main() {
   let tenantId = await findTenantId(SLUG);
   if (tenantId) await withAdmin((tx) => tx.query("DELETE FROM tenant WHERE id = $1", [tenantId]));
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -55,6 +56,8 @@ async function main() {
   await assignRole(tenantId, owner, "Inventory Manager");
   await assignRole(tenantId, owner, "Purchasing Manager");
   await assignRole(tenantId, owner, "Goods Receiver");
+  await assignRole(tenantId, owner, "Sales Manager");
+  await assignRole(tenantId, owner, "Deliverer");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -78,6 +81,11 @@ async function main() {
   const po = await savePurchaseOrder(actor, { outletId: root, supplierId: supplier.id, expectedDate: day(7), lines: [{ productId: sku("FRY-25"), qty: "100", unitCost: "960", taxRate: "15" }, { productId: sku("WNG-1"), qty: "50", unitCost: "380", taxRate: "15" }] });
   await confirmPurchaseOrder(actor, po.id);
   await savePurchaseOrder(actor, { outletId: root, supplierId: supplier.id, lines: [{ productId: sku("WNG-1"), qty: "20", unitCost: "385" }] });
+
+  const buyer = (await import("../modules/contacts/service").then((m) => m.listParties(actor, { role: "customer" }))).rows[0]!;
+  const so = await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(14), lines: [{ productId: sku("FRY-25"), qty: "20", unitPrice: "1250", taxRate: "15" }, { productId: sku("DEL-1"), qty: "1", unitPrice: "100" }] });
+  await confirmSalesOrder(actor, so.id);
+  await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(7), lines: [{ productId: sku("WNG-1"), qty: "10", unitPrice: "480", discountPct: "5", taxRate: "15" }] });
 
   console.log(`Demo company "${SLUG}" ready. Sign in as owner@demo.test, ${USERS.map((u) => u.email).join(", ")}.`);
   console.log("Password for all of them: see DEV_PASSWORD in scripts/seed-dev.ts");

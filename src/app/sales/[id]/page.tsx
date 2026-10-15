@@ -1,0 +1,126 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { catalogue } from "@modules/index";
+import { listProducts } from "@modules/catalog/service";
+import { listParties } from "@modules/contacts/service";
+import { listLocations } from "@modules/inventory/service";
+import { getSalesOrder } from "@modules/sales/service";
+import { listDeliveries } from "@modules/sales_stock/service";
+import { requireSession } from "@/platform/auth/next";
+import { withTenant } from "@/platform/db/tx";
+import { outletChoices } from "@/platform/org/outlets";
+import { Form } from "../../ui/form";
+import { userCan } from "../../ui/can";
+import { cancelOrderAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
+import { OrderForm } from "../order-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function SalesOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = await requireSession();
+  const order = await getSalesOrder(s, id).catch(() => notFound());
+  const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_stock' AND state = 'installed'")).rowCount)) === 1;
+  const [canConfirm, canCancel, canDiscount] = await Promise.all([userCan(s, "sales.order", "confirm"), userCan(s, "sales.order", "cancel"), userCan(s, "sales.order", "discount")]);
+  const isDraft = order.status === "draft";
+  const deliveries = glue ? await listDeliveries(s, id).catch(() => []) : [];
+  const places = glue ? (await listLocations(s).catch(() => [])).filter((l) => l.kind === "internal" && l.is_active && !l.owner_party_id) : [];
+  const [{ rows: customers }, { rows: products }, outlets] = isDraft
+    ? await Promise.all([listParties(s, { role: "customer", pageSize: 200 }), listProducts(s, { pageSize: 500 }), outletChoices(s, catalogue, "sales.order", "create")])
+    : [{ rows: [] }, { rows: [] }, []];
+  const open = order.status === "confirmed" || order.status === "delivered";
+  const remaining = order.lines.filter((l) => l.kind === "goods" && Number(l.qty) > Number(l.qty_delivered));
+  const label = { draft: "Quote", confirmed: "Order", delivered: "Delivered", done: "Done", cancelled: "Cancelled" }[order.status];
+
+  return (
+    <main style={{ maxWidth: 900 }}>
+      <p><Link href="/sales">← Quotes and orders</Link></p>
+      <h1>{order.number} <span className="badge info">{label}</span></h1>
+      <p className="lead">{order.customer_name} · total {order.total} (tax {order.tax_total})</p>
+
+      {isDraft ? (
+        <div className="card"><OrderForm order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>
+      ) : (
+        <div className="scroll">
+          <table className="data">
+            <thead><tr><th>Product</th><th style={{ textAlign: "right" }}>Qty</th><th style={{ textAlign: "right" }}>Delivered</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Disc.</th><th style={{ textAlign: "right" }}>Tax</th><th style={{ textAlign: "right" }}>Amount</th></tr></thead>
+            <tbody>
+              {order.lines.map((l) => (
+                <tr key={l.id}>
+                  <td>{l.product_name} <span className="muted mono">{l.sku}</span></td>
+                  <td className="num" style={{ textAlign: "right" }}>{Number(l.qty)}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{Number(l.qty_delivered)}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{l.unit_price}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{Number(l.discount_pct)}%</td>
+                  <td className="num" style={{ textAlign: "right" }}>{Number(l.tax_rate)}%</td>
+                  <td className="num" style={{ textAlign: "right" }}>{l.line_subtotal}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="toolbar">
+        {isDraft && canConfirm && <Form action={confirmOrderAction} submit="Confirm order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit="Cancel order" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {isDraft && <Form action={deleteOrderAction} submit="Delete quote" className=""><input type="hidden" name="id" value={order.id} /></Form>}
+      </div>
+
+      {glue && open && remaining.length > 0 && places.length > 0 && (
+        <>
+          <h2>Deliver goods</h2>
+          <div className="card">
+            <Form action={createDeliveryAction} submit="Draft delivery">
+              <input type="hidden" name="orderId" value={order.id} />
+              <label>
+                From
+                <select name="locationId">
+                  {places.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Which batch first?
+                <select name="strategy">
+                  <option value="fefo">Earliest expiry first (recommended)</option>
+                  <option value="fifo">Oldest received first</option>
+                </select>
+              </label>
+              {remaining.map((l) => (
+                <label key={l.id}>
+                  <input type="hidden" name="lineId" value={l.id} />
+                  {l.product_name}: {Number(l.qty) - Number(l.qty_delivered)} still to deliver
+                  <input name={`qty:${l.id}`} inputMode="decimal" placeholder="Deliver now" />
+                </label>
+              ))}
+            </Form>
+          </div>
+        </>
+      )}
+
+      {deliveries.length > 0 && (
+        <>
+          <h2>Deliveries</h2>
+          {deliveries.map((d) => (
+            <div className="card" key={d.id} style={{ marginBottom: 12 }}>
+              <strong>{d.number}</strong> <span className={`badge ${d.status === "done" ? "ok" : "info"}`}>{d.status}</span> <span className="muted">from {d.location_name}</span>
+              <ul>
+                {d.lines.map((l) => (
+                  <li key={l.id}>{l.product_name}: {Number(l.qty)}</li>
+                ))}
+              </ul>
+              {d.status === "draft" && (
+                <div className="toolbar">
+                  <Form action={validateDeliveryAction} submit="Validate: goods are out" className=""><input type="hidden" name="id" value={d.id} /></Form>
+                  <Form action={deleteDeliveryAction} submit="Discard draft" className=""><input type="hidden" name="id" value={d.id} /></Form>
+                </div>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}

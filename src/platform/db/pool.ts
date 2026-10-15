@@ -2,6 +2,9 @@ import pg from "pg";
 
 export type Tx = pg.PoolClient;
 
+// Dates are calendar days with no time zone: keep them as "YYYY-MM-DD" strings instead of local-midnight Date objects.
+pg.types.setTypeParser(1082, (v) => v);
+
 type Pools = { app?: pg.Pool; admin?: pg.Pool };
 const holder = globalThis as unknown as { __melooPools?: Pools };
 const pools = (): Pools => (holder.__melooPools ??= {});
