@@ -625,3 +625,30 @@ export async function vatReport(ctx: Ctx, f: { from: string; to: string }): Prom
     return { from: f.from, to: f.to, sales: pick("sales"), purchases: pick("purchases"), output_vat: sums.rows[0].o, input_vat: sums.rows[0].i, net_payable: sums.rows[0].n };
   });
 }
+
+/**
+ * Apply the customer's (or supplier's) unapplied payments to a posted invoice, oldest first, up to what is owed.
+ * This is how advances are "adjusted" against a monthly invoice. Returns the amount applied.
+ */
+export async function applyCredits(ctx: Ctx, invoiceId: string): Promise<string> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, invoiceId);
+    await assertCanActAt(tx, ctx, catalogue, PAYMENT, "pay", inv.outlet_id);
+    if (inv.status !== "posted" || (inv.kind !== "out_invoice" && inv.kind !== "in_bill")) throw new UserError("Credits can only be applied to a posted invoice or bill.");
+    const kind = inv.kind === "out_invoice" ? "in" : "out";
+    const plan = await tx.query(
+      `WITH want AS (SELECT (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0)) AS residual FROM invoice i WHERE i.id = $1),
+            cr AS (SELECT p.id, p.payment_date, p.created_at, p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE payment_id = p.id), 0) AS credit
+                     FROM payment p WHERE p.party_id = $2 AND p.kind = $3 AND p.status = 'posted'),
+            run AS (SELECT id, credit, sum(credit) OVER (ORDER BY payment_date, created_at, id) AS cum FROM cr WHERE credit > 0)
+       SELECT run.id, LEAST(run.credit, (SELECT residual FROM want) - (run.cum - run.credit))::text AS amount
+         FROM run WHERE (SELECT residual FROM want) - (run.cum - run.credit) > 0 ORDER BY run.cum`,
+      [invoiceId, inv.party_id, kind],
+    );
+    for (const r of plan.rows) {
+      await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, payment_id, amount, allocated_on, created_by) VALUES ($1,$2,$3,$4,current_date,$5)", [ctx.tenantId, invoiceId, r.id, r.amount, ctx.userId]);
+    }
+    const total = await tx.query("SELECT COALESCE(sum(a::numeric), 0)::numeric(20, 2)::text AS t FROM unnest($1::text[]) a", [plan.rows.map((r) => r.amount)]);
+    return total.rows[0].t as string;
+  }).catch(friendly);
+}

@@ -11,6 +11,7 @@ import {
   uninstallModule,
 } from "../src/platform/modules/installer";
 import { setPassword } from "../src/platform/auth/session";
+import { snapshotAllContracts } from "../modules/coldstorage/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 
 const USAGE = `meloo <command>
@@ -23,6 +24,7 @@ const USAGE = `meloo <command>
   modules install   --tenant <slug> <module...>
   modules disable   --tenant <slug> <module>
   modules uninstall --tenant <slug> <module>      (deletes the tenant's data in those modules)
+  coldstorage snapshot --tenant <slug> [--date YYYY-MM-DD]   (daily job: save today's weight for every active contract)
   modules upgrade   --tenant <slug> | --all       (run db:migrate first; applies new permissions and menus)
 `;
 
@@ -72,6 +74,12 @@ async function main() {
       const done = await upgradeModules(t.id, catalogue);
       console.log(`${t.slug}: ${done.length ? done.map((d) => `${d.module} ${d.from} -> ${d.to}`).join(", ") : "up to date"}`);
     }
+    return;
+  }
+  if (group === "coldstorage" && cmd === "snapshot") {
+    const tid = await tenantId();
+    const day = flag("date") ?? new Date().toISOString().slice(0, 10);
+    console.log(`Saved the weight for ${await snapshotAllContracts(tid, day)} contract(s) on ${day}.`);
     return;
   }
   if (group !== "modules") return console.log(USAGE);

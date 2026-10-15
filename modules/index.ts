@@ -16,10 +16,11 @@ import sales_billing from "./sales_billing/manifest";
 import purchase_billing from "./purchase_billing/manifest";
 import stock_account from "./stock_account/manifest";
 import landed_cost from "./landed_cost/manifest";
+import coldstorage from "./coldstorage/manifest";
 // Event handlers register themselves when imported.
 import "./sales_billing/hooks";
 import "./purchase_billing/hooks";
 import "./stock_account/hooks";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage]);
