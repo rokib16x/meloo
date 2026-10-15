@@ -120,12 +120,12 @@ async function totalsOf(tx: Tx, rows: { qty: string; price: string; disc: string
 
 export interface CheckPayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; extra: Record<string, string> }[] }
 /** Mutable on purpose: handlers set `price` on the lines they know a better price for. */
-export interface PricePayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; price: string; fixed: boolean }[] }
+export interface PricePayload { outletId: string; customerId: string | null; lines: { productId: string; qty: string; price: string; /** The product's own price, for handlers that only act when nobody else has priced the line. */ base: string; fixed: boolean }[] }
 export interface BarcodePayload { code: string; hit: { productId: string; qty: string } | null }
 
 /** What each line costs: the product's price, unless a pack (price lists) improves on it. A price typed by a manager is never touched. */
-async function priceLines(tx: Tx, ctx: Ctx, outletId: string, customerId: string | undefined | null, lines: PricePayload["lines"]): Promise<string[]> {
-  const payload: PricePayload = { outletId, customerId: customerId ?? null, lines: lines.map((l) => ({ ...l })) };
+async function priceLines(tx: Tx, ctx: Ctx, outletId: string, customerId: string | undefined | null, lines: Omit<PricePayload["lines"][number], "base">[]): Promise<string[]> {
+  const payload: PricePayload = { outletId, customerId: customerId ?? null, lines: lines.map((l) => ({ ...l, base: l.price })) };
   await emit<PricePayload>(tx, ctx, "pos.price", payload);
   return payload.lines.map((l) => l.price);
 }
