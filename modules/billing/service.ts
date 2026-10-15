@@ -7,6 +7,7 @@ import { check, decimal, isoDate, percent, quantity, unitPrice, uuid } from "@/p
 import { emit } from "@/platform/events";
 import { queueMail } from "@/platform/mail/outbox";
 import { renderMail } from "@/platform/mail/templates";
+import { redactRows } from "@/platform/security/fields";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -589,7 +590,7 @@ export async function cancelPayment(ctx: Ctx, id: string): Promise<Payment> {
 export const getInvoice = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => getInvoiceTx(tx, ctx, id));
 
 export async function getInvoiceTx(tx: Tx, ctx: Ctx, id: string): Promise<InvoiceView> {
-  const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, id);
+  const inv = (await redactRows(tx, ctx, INVOICE, [await getRow<Invoice>(tx, ctx, catalogue, INVOICE, id)]))[0]!;
   const p = await tx.query("SELECT name FROM party WHERE id = $1", [inv.party_id]);
   const lines = await tx.query(
     `SELECT id, seq, product_id, description, account_id, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate,

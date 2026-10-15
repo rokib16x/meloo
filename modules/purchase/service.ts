@@ -6,6 +6,7 @@ import { nextNumber } from "@/platform/data/numbering";
 import { check, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/data/validate";
 import { emit } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
+import { redactRows } from "@/platform/security/fields";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import type { Party } from "../contacts/service";
@@ -146,7 +147,7 @@ export async function getPurchaseOrder(ctx: Ctx, id: string): Promise<PurchaseOr
 }
 
 export async function getPurchaseOrderTx(tx: Tx, ctx: Ctx, id: string): Promise<PurchaseOrderView> {
-  const order = await getRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, id);
+  const order = (await redactRows(tx, ctx, ORDER, [await getRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, id)]))[0]!;
   const sup = await tx.query("SELECT name FROM party WHERE id = $1", [order.supplier_id]);
   const lines = await tx.query(
     `SELECT l.id, l.order_id, l.seq, l.product_id, p.sku, p.name AS product_name, p.kind, l.description,
@@ -187,7 +188,7 @@ export async function listPurchaseOrders(
       params,
     );
     const total = await tx.query(`SELECT count(*)::int AS n ${base}`, params);
-    return { rows: rows.rows, total: total.rows[0].n };
+    return { rows: await redactRows(tx, ctx, ORDER, rows.rows), total: total.rows[0].n };
   });
 }
 

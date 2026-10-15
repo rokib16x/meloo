@@ -7,6 +7,7 @@ import { check, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/d
 import { emit } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
 import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
+import { redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
 import type { Party } from "../contacts/service";
 import type { Product } from "../catalog/service";
@@ -156,7 +157,7 @@ export async function saveSalesOrder(ctx: Ctx, raw: SalesOrderInput): Promise<Sa
 export const getSalesOrder = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => getSalesOrderTx(tx, ctx, id));
 
 export async function getSalesOrderTx(tx: Tx, ctx: Ctx, id: string): Promise<SalesOrderView> {
-  const order = await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, id);
+  const order = (await redactRows(tx, ctx, ORDER, [await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, id)]))[0]!;
   const c = await tx.query("SELECT name FROM party WHERE id = $1", [order.customer_id]);
   const lines = await tx.query(
     `SELECT l.id, l.order_id, l.seq, l.product_id, p.sku, p.name AS product_name, p.kind, l.description,
@@ -194,7 +195,7 @@ export async function listSalesOrders(ctx: Ctx, f: { status?: SalesStatus; q?: s
       params,
     );
     const total = await tx.query(`SELECT count(*)::int AS n ${base}`, params);
-    return { rows: rows.rows, total: total.rows[0].n };
+    return { rows: await redactRows(tx, ctx, ORDER, rows.rows), total: total.rows[0].n };
   });
 }
 

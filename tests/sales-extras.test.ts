@@ -73,3 +73,17 @@ describe("quotation templates", () => {
     await deleteSalesTemplate(boss, t.id);
   });
 });
+
+describe("field rules on sales orders", () => {
+  it("hide the amounts from people who aren't in the allowed group, in the order and in the list", async () => {
+    const { setFieldRule } = await import("../src/platform/security/fields");
+    const { listSalesOrders } = await import("../modules/sales/service");
+    const q = await saveSalesOrder(seller, { outletId: hq, customerId: cust, lines: [{ productId: desk, qty: "1", unitPrice: "1000" }] });
+    await setFieldRule(boss, catalogue, { entity: "sales.order", field: "total", readGroups: ["sales.manager"], writeGroups: [] });
+    expect((await getSalesOrder(seller, q.id) as unknown as Record<string, unknown>).total).toBeUndefined();
+    expect((await getSalesOrder(boss, q.id)).total).toBe("1000.00");
+    expect((await listSalesOrders(seller)).rows.every((r) => (r as unknown as Record<string, unknown>).total === undefined)).toBe(true);
+    await setFieldRule(boss, catalogue, { entity: "sales.order", field: "total", readGroups: [], writeGroups: [] });
+    expect((await getSalesOrder(seller, q.id)).total).toBe("1000.00");
+  });
+});
