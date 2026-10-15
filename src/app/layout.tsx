@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { currentSession, userHasGroup } from "@/platform/auth/next";
+import { Suspense } from "react";
+import { currentSession } from "@/platform/auth/next";
+import { withTenant } from "@/platform/db/tx";
+import { visibleMenus } from "@/platform/security/authorize";
 import { logoutAction } from "./login/actions";
+import { APP_NAV } from "./ui/nav";
+import { Navbar, type NavApp } from "./ui/navbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,46 +15,22 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await currentSession();
-  const isAppsAdmin = session ? await userHasGroup(session, "base.apps_admin") : false;
-  const isSettingsUser = session
-    ? (await userHasGroup(session, "base.security_admin")) || (await userHasGroup(session, "base.org_admin"))
-    : false;
+  const signedIn = !!session && !session.mustChangePassword;
+  const menus = signedIn ? await withTenant(session.tenantId, (tx) => visibleMenus(tx, session)) : [];
+  const apps: NavApp[] = menus.filter((m) => m.route && APP_NAV[m.route]).map((m) => ({ key: m.key, label: m.label, route: m.route! }));
   return (
     <html lang="en">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=Hind+Siliguri:wght@400;600&display=swap"
-        />
+        <link rel="preconnect" href="https://api.fontshare.com" />
+        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" />
       </head>
       <body>
-        <div className="shell">
-          <header className="bar">
-            <Link href="/" aria-label="Meloo home">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="logo-light" src="/brand/meloo-lockup.svg" alt="Meloo" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="logo-dark" src="/brand/meloo-lockup-white.svg" alt="" aria-hidden="true" />
-            </Link>
-            <nav className="nav">
-              {isAppsAdmin && <Link href="/apps">Apps</Link>}
-              {isSettingsUser && <Link href="/settings">Settings</Link>}
-              {session && <Link href="/account/password">Account</Link>}
-              {session ? (
-                <form action={logoutAction} style={{ display: "inline" }}>
-                  <span className="muted">{session.name}</span>
-                  <button className="btn ghost small" type="submit">
-                    Sign out
-                  </button>
-                </form>
-              ) : (
-                <Link href="/login">Sign in</Link>
-              )}
-            </nav>
-          </header>
-          {children}
-        </div>
+        <Suspense fallback={<header className="topbar" />}>
+          <Navbar apps={apps} user={signedIn ? session.name : null} signOut={logoutAction} />
+        </Suspense>
+        <div className="shell">{children}</div>
       </body>
     </html>
   );

@@ -37,11 +37,11 @@
   --focus: #5b4bdb;
 
   /* Type */
-  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif; /* Hind Siliguri covers Bangla */
+  --font-sans: "Satoshi", "Hind Siliguri", system-ui, sans-serif; /* Hind Siliguri covers Bangla */
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Shape and space */
-  --radius-sm: 8px; --radius: 12px; --radius-lg: 20px; --radius-pill: 999px;
+  --radius-sm: 4px; --radius: 6px; --radius-lg: 10px; --radius-pill: 999px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
   --shadow-1: 0 1px 2px rgb(27 23 64 / .08), 0 1px 1px rgb(27 23 64 / .04);
@@ -76,4 +76,4 @@
 }
 
 /* Numbers in tables and totals always align. */
-.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+

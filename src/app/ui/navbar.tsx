@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { APP_NAV, FALLBACK, appForPath } from "./nav";
+import { Icon } from "./icons";
+
+export interface NavApp {
+  key: string;
+  label: string;
+  route: string;
+}
+
+export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string | null; signOut: () => Promise<void> }) {
+  const path = usePathname();
+  const search = useSearchParams();
+  const [open, setOpen] = useState<"apps" | "user" | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  const current = appForPath(path);
+  const app = current ? apps.find((a) => a.route === current) : undefined;
+  const nav = current ? APP_NAV[current] ?? FALLBACK : FALLBACK;
+
+  useEffect(() => setOpen(null), [path]);
+  useEffect(() => {
+    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, []);
+
+  const here = path + (search.toString() ? "?" + search.toString() : "");
+  const active = (href: string) => {
+    const [p, q] = href.split("?");
+    if (q) return here === href || (path === p && search.toString() === "" && q === "type=customer");
+    // The most specific section wins, so "Stock" is not lit up on /inventory/history.
+    const best = nav.sections.filter((s) => path === s.href.split("?")[0] || path.startsWith(s.href.split("?")[0] + "/")).sort((a, b) => b.href.length - a.href.length)[0];
+    return best?.href === href;
+  };
+
+  return (
+    <header className="topbar" ref={ref}>
+      <div className="topbar-main">
+        {user && (
+          <button className="icon-btn" aria-label="Apps" aria-expanded={open === "apps"} onClick={() => setOpen(open === "apps" ? null : "apps")}>
+            <Icon name="grid" size={20} />
+          </button>
+        )}
+        <Link href="/" className="brand" aria-label="Meloo home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="logo-light" src="/brand/meloo-symbol.svg" alt="" />
+          <span>{app ? app.label : "Meloo"}</span>
+        </Link>
+        {user && (
+          <nav className="sections" aria-label="Sections">
+            {nav.sections.map((s) => (
+              <Link key={s.href} href={s.href} className={active(s.href) ? "on" : ""} aria-current={active(s.href) ? "page" : undefined}>{s.label}</Link>
+            ))}
+          </nav>
+        )}
+        <div className="topbar-end">
+          {user ? (
+            <div className="menu-wrap">
+              <button className="user-btn" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? null : "user")}>
+                <span className="avatar">{user.slice(0, 1).toUpperCase()}</span>
+                <span className="user-name">{user}</span>
+                <Icon name="chevron" size={14} />
+              </button>
+              {open === "user" && (
+                <div className="dropdown" role="menu">
+                  <Link href="/account/password" role="menuitem">Change password</Link>
+                  <form action={signOut}><button type="submit" role="menuitem">Sign out</button></form>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link href="/login" className="btn">Sign in</Link>
+          )}
+        </div>
+      </div>
+      {open === "apps" && (
+        <div className="launcher" role="menu">
+          {apps.map((a) => {
+            const n = APP_NAV[a.route] ?? FALLBACK;
+            return (
+              <Link key={a.key} href={a.route} role="menuitem" className="tile">
+                <span className="tile-icon" style={{ background: n.color }}><Icon name={n.icon} size={26} /></span>
+                <span>{a.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </header>
+  );
+}
