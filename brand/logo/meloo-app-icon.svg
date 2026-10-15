@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Meloo">
+  <defs><clipPath id="a"><circle cx="34" cy="50" r="30"/></clipPath></defs>
+  <rect width="120" height="120" rx="28" fill="#1b1740"/>
+  <g transform="translate(11 10)">
+    <circle cx="34" cy="50" r="30" fill="#8f83ff"/>
+    <circle cx="64" cy="50" r="30" fill="#ff7f6d"/>
+    <circle cx="64" cy="50" r="30" fill="#ffffff" clip-path="url(#a)"/>
+  </g>
+</svg>

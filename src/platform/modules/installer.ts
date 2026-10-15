@@ -1,0 +1,201 @@
+import type { Tx } from "../db/pool";
+import { withTenant } from "../db/tx";
+import type { Catalogue } from "./catalogue";
+import { resolveInstall, resolveUninstall, type InstallPlan } from "./resolver";
+import type { ModuleCtx, ModuleManifest } from "./types";
+
+export type ModuleStateName = "installed" | "disabled";
+
+export class ModuleError extends Error {
+  constructor(message: string, readonly details: string[] = []) {
+    super(details.length ? `${message}: ${details.join("; ")}` : message);
+    this.name = "ModuleError";
+  }
+}
+
+export async function getStates(tx: Tx): Promise<Map<string, ModuleStateName>> {
+  const { rows } = await tx.query("SELECT module, state FROM module_state");
+  return new Map(rows.map((r) => [r.module as string, r.state as ModuleStateName]));
+}
+
+const setsOf = (states: Map<string, ModuleStateName>) => ({
+  active: new Set([...states].filter(([, s]) => s === "installed").map(([m]) => m)),
+  disabled: new Set([...states].filter(([, s]) => s === "disabled").map(([m]) => m)),
+  present: new Set(states.keys()),
+});
+
+async function lock(tx: Tx, tenantId: string): Promise<void> {
+  // One install/uninstall at a time per tenant; others wait for this transaction to end.
+  await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`modules:${tenantId}`]);
+}
+
+async function audit(tx: Tx, tenantId: string, action: string, module: string, detail: object = {}): Promise<void> {
+  await tx.query("INSERT INTO audit_log (tenant_id, action, entity, entity_id, detail) VALUES ($1,$2,'module',$3,$4)", [
+    tenantId,
+    action,
+    module,
+    JSON.stringify(detail),
+  ]);
+}
+
+function ctxFor(tx: Tx, tenantId: string, module: string): ModuleCtx {
+  return {
+    tx,
+    tenantId,
+    record: async (table, rowId, noupdate = false) => {
+      await tx.query(
+        "INSERT INTO module_data (tenant_id, module, table_name, row_id, noupdate) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
+        [tenantId, module, table, rowId, noupdate],
+      );
+    },
+  };
+}
+
+/** What would installing these modules do? No changes are made. */
+export async function planInstall(tx: Tx, cat: Catalogue, requested: string[]): Promise<InstallPlan> {
+  const { active, disabled } = setsOf(await getStates(tx));
+  return resolveInstall(cat, active, disabled, requested);
+}
+
+export interface UninstallPreview {
+  remove: string[];
+  blockers: string[];
+  /** Rows of the tenant that will be deleted if data is removed. */
+  dataImpact: { module: string; table: string; rows: number }[];
+}
+
+export async function planUninstall(tx: Tx, cat: Catalogue, name: string): Promise<UninstallPreview> {
+  const { present } = setsOf(await getStates(tx));
+  const plan = resolveUninstall(cat, present, name);
+  const dataImpact: UninstallPreview["dataImpact"] = [];
+  for (const m of plan.remove) {
+    for (const table of cat.get(m)!.ownedTables ?? []) {
+      const r = await tx.query(`SELECT count(*)::int AS n FROM "${table}"`);
+      dataImpact.push({ module: m, table, rows: r.rows[0].n });
+    }
+  }
+  return { ...plan, dataImpact };
+}
+
+async function register(tx: Tx, tenantId: string, m: ModuleManifest): Promise<void> {
+  const ids = new Map<string, string>();
+  for (const g of m.groups ?? []) {
+    const r = await tx.query("INSERT INTO perm_group (tenant_id, module, key, label) VALUES ($1,$2,$3,$4) RETURNING id", [
+      tenantId,
+      m.name,
+      g.key,
+      g.label,
+    ]);
+    ids.set(g.key, r.rows[0].id);
+  }
+  // Groups of modules this one depends on are already registered.
+  for (const r of (await tx.query("SELECT id, key FROM perm_group")).rows) ids.set(r.key, r.id);
+  const gid = (key: string): string => {
+    const id = ids.get(key);
+    if (!id) throw new ModuleError(`Group "${key}" is not registered`);
+    return id;
+  };
+
+  for (const g of m.groups ?? []) {
+    for (const implied of g.implies ?? []) {
+      await tx.query("INSERT INTO perm_group_implies (tenant_id, group_id, implied_group_id) VALUES ($1,$2,$3)", [
+        tenantId,
+        gid(g.key),
+        gid(implied),
+      ]);
+    }
+  }
+  for (const a of m.acl ?? []) {
+    await tx.query(
+      `INSERT INTO acl (tenant_id, module, group_id, entity, can_read, can_write, can_create, can_delete, actions)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [tenantId, m.name, gid(a.group), a.entity, !!a.read, !!a.write, !!a.create, !!a.delete, a.actions ?? []],
+    );
+  }
+  for (const r of m.rules ?? []) {
+    await tx.query(
+      "INSERT INTO record_rule (tenant_id, module, entity, name, group_id, predicate, applies_to) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      [tenantId, m.name, r.entity, r.name, r.group ? gid(r.group) : null, JSON.stringify(r.predicate), r.appliesTo ?? ["read", "write", "delete"]],
+    );
+  }
+  for (const x of m.menus ?? []) {
+    await tx.query(
+      "INSERT INTO menu (tenant_id, module, key, parent_key, label, route, group_keys, sequence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [tenantId, m.name, x.key, x.parent ?? null, x.label, x.route ?? null, x.groups ?? [], x.sequence ?? 10],
+    );
+  }
+  for (const role of m.roles ?? []) {
+    const r = await tx.query("INSERT INTO role (tenant_id, module, name) VALUES ($1,$2,$3) RETURNING id", [tenantId, m.name, role.name]);
+    for (const g of role.groups) {
+      await tx.query("INSERT INTO role_group (tenant_id, role_id, group_id) VALUES ($1,$2,$3)", [tenantId, r.rows[0].id, gid(g)]);
+    }
+  }
+}
+
+async function installOne(tx: Tx, tenantId: string, m: ModuleManifest): Promise<void> {
+  await register(tx, tenantId, m);
+  await m.install?.(ctxFor(tx, tenantId, m.name));
+  await tx.query("INSERT INTO module_state (tenant_id, module, version, state) VALUES ($1,$2,$3,'installed')", [tenantId, m.name, m.version]);
+}
+
+/** Install (or re-enable) modules together with their dependencies and glue modules, all-or-nothing. */
+export async function installModules(tenantId: string, cat: Catalogue, requested: string[]): Promise<InstallPlan> {
+  return withTenant(tenantId, async (tx) => {
+    await lock(tx, tenantId);
+    const plan = await planInstall(tx, cat, requested);
+    if (plan.conflicts.length) throw new ModuleError("Cannot install", plan.conflicts);
+    for (const step of plan.steps) {
+      const m = cat.get(step.name)!;
+      if (step.action === "install") await installOne(tx, tenantId, m);
+      else await tx.query("UPDATE module_state SET state='installed', updated_at=now() WHERE module=$1", [step.name]);
+      await audit(tx, tenantId, step.action === "install" ? "module.install" : "module.enable", step.name, { reason: step.reason });
+    }
+    return plan;
+  });
+}
+
+/** Hide a module and everything that depends on it. All data and ledger history stay. Reversible. */
+export async function disableModule(tenantId: string, cat: Catalogue, name: string): Promise<string[]> {
+  return withTenant(tenantId, async (tx) => {
+    await lock(tx, tenantId);
+    const { active } = setsOf(await getStates(tx));
+    const plan = resolveUninstall(cat, active, name);
+    if (plan.blockers.length) throw new ModuleError("Cannot disable", plan.blockers);
+    for (const n of plan.remove) {
+      await tx.query("UPDATE module_state SET state='disabled', updated_at=now() WHERE module=$1", [n]);
+      await audit(tx, tenantId, "module.disable", n);
+    }
+    return plan.remove;
+  });
+}
+
+/** Remove a module, everything that depends on it, and (when allowed) the tenant's data in them. */
+export async function uninstallModule(tenantId: string, cat: Catalogue, name: string): Promise<string[]> {
+  return withTenant(tenantId, async (tx) => {
+    await lock(tx, tenantId);
+    const { present } = setsOf(await getStates(tx));
+    const plan = resolveUninstall(cat, present, name);
+    if (plan.blockers.length) throw new ModuleError("Cannot uninstall", plan.blockers);
+
+    const refusals: string[] = [];
+    for (const n of plan.remove) {
+      const msg = await cat.get(n)!.dataGuard?.(ctxFor(tx, tenantId, n));
+      if (msg) refusals.push(`${n}: ${msg}`);
+    }
+    if (refusals.length) throw new ModuleError("Data cannot be deleted; disable the module instead", refusals);
+
+    for (const n of plan.remove) {
+      const m = cat.get(n)!;
+      await m.uninstall?.(ctxFor(tx, tenantId, n));
+      for (const table of m.ownedTables ?? []) await tx.query(`DELETE FROM "${table}"`);
+      const seeded = await tx.query("SELECT table_name, row_id FROM module_data WHERE module = $1", [n]);
+      for (const r of seeded.rows) await tx.query(`DELETE FROM "${r.table_name}" WHERE id = $1`, [r.row_id]);
+      await tx.query("DELETE FROM module_data WHERE module = $1", [n]);
+      for (const t of ["menu", "record_rule", "acl", "role"]) await tx.query(`DELETE FROM ${t} WHERE module = $1`, [n]);
+      await tx.query("DELETE FROM perm_group WHERE module = $1", [n]); // implies and role links cascade
+      await tx.query("DELETE FROM module_state WHERE module = $1", [n]);
+      await audit(tx, tenantId, "module.uninstall", n);
+    }
+    return plan.remove;
+  });
+}
