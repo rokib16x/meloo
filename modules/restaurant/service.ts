@@ -272,7 +272,7 @@ export async function addLine(ctx: Ctx, raw: z.input<typeof addLineInput>): Prom
     if (!p || !p.is_active) throw new UserError("That item isn't on the menu.");
     const groups = (await tx.query("SELECT g.id, g.name, g.min_select, g.max_select FROM rest_product_group pg JOIN rest_modifier_group g ON g.id = pg.group_id WHERE pg.product_id = $1", [d.productId])).rows;
     const chosen = d.modifierIds.length
-      ? (await tx.query("SELECT m.id, m.name, m.group_id, m.extra_price::text AS extra FROM rest_modifier m WHERE m.id = ANY($1::uuid[]) AND m.is_active", [d.modifierIds])).rows
+      ? (await tx.query("SELECT m.id, m.name, m.group_id, m.extra_price::text AS extra FROM rest_modifier m WHERE m.id = ANY($1::uuid[]) AND m.is_active ORDER BY m.name", [d.modifierIds])).rows
       : [];
     if (chosen.length !== new Set(d.modifierIds).size) throw new UserError("One of the choices isn't available.");
     for (const m of chosen) if (!groups.some((g) => g.id === m.group_id)) throw new UserError(`${m.name} isn't offered with ${p.name}.`);
