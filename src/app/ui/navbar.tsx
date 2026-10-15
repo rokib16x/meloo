@@ -40,6 +40,8 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
   };
 
   return (
+    <>
+    {open === "apps" && <button className="scrim" aria-label="Close apps" tabIndex={-1} onClick={() => setOpen(null)} />}
     <header className="topbar" ref={ref}>
       <div className="topbar-main">
         {user && (
@@ -93,5 +95,6 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
         </div>
       )}
     </header>
+    </>
   );
 }

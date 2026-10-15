@@ -10,12 +10,12 @@
 
   /* Neutrals (warm) */
   --n-0: #ffffff;
-  --n-50: #f8f7fb;
-  --n-100: #efedf5;
-  --n-200: #dedbe8;
-  --n-400: #9a96ad;
-  --n-600: #5e5a75;
-  --n-900: #1b1740;
+  --n-50: #f5f5f7;
+  --n-100: #ececf0;
+  --n-200: #d9d9e0;
+  --n-400: #8e8e99;
+  --n-600: #6e6e78;
+  --n-900: #1d1d1f;
 
   /* Status */
   --ok: #11704c;   --ok-100: #e1f5ec;
@@ -29,6 +29,12 @@
   --border: var(--n-200);
   --text: var(--n-900);
   --text-muted: var(--n-600);
+  --fill: rgb(0 0 0 / .04);
+  --glass: rgb(255 255 255 / .72);
+  --glass-border: rgb(0 0 0 / .08);
+  --scrim: rgb(0 0 0 / .28);
+  --ease-spring: linear(0, .32 8%, .62 17%, .84 27%, .97 38%, 1.03 49%, 1.02 60%, 1 75%, 1);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
   --primary: var(--meloo-indigo);
   --primary-hover: var(--meloo-indigo-600);
   --on-primary: #ffffff;
@@ -41,22 +47,26 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Shape and space */
-  --radius-sm: 4px; --radius: 6px; --radius-lg: 10px; --radius-pill: 999px;
+  --radius-sm: 8px; --radius: 10px; --radius-lg: 16px; --radius-pill: 999px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
-  --shadow-1: 0 1px 2px rgb(27 23 64 / .08), 0 1px 1px rgb(27 23 64 / .04);
-  --shadow-2: 0 8px 24px rgb(27 23 64 / .12);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .04), 0 0 0 .5px rgb(0 0 0 / .06);
+  --shadow-2: 0 18px 48px rgb(0 0 0 / .18), 0 0 0 .5px rgb(0 0 0 / .08);
 }
 
 :root[data-theme="dark"] {
-  --bg: #12102b;
-  --surface: #1b1840;
-  --border: #322e63;
-  --text: #f3f2fb;
-  --text-muted: #a9a5c7;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --border: #38383a;
+  --text: #f5f5f7;
+  --text-muted: #a1a1aa;
+  --fill: rgb(255 255 255 / .07);
+  --glass: rgb(28 28 30 / .72);
+  --glass-border: rgb(255 255 255 / .1);
+  --scrim: rgb(0 0 0 / .5);
   --primary: #8f83ff;
   --primary-hover: #a69cff;
-  --on-primary: #12102b;
+  --on-primary: #0b0a1f;
   --accent: #ff7f6d;
   --on-accent: #12102b;
   --focus: #a69cff;
@@ -66,9 +76,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12102b; --surface: #1b1840; --border: #322e63;
-    --text: #f3f2fb; --text-muted: #a9a5c7;
-    --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #12102b;
+    --bg: #000000; --surface: #1c1c1e; --border: #38383a;
+    --text: #f5f5f7; --text-muted: #a1a1aa;
+    --fill: rgb(255 255 255 / .07); --glass: rgb(28 28 30 / .72); --glass-border: rgb(255 255 255 / .1); --scrim: rgb(0 0 0 / .5);
+    --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #0b0a1f;
     --accent: #ff7f6d; --on-accent: #12102b; --focus: #a69cff;
     --ok: #4fd1a0; --warn: #f2b45a; --bad: #ff7c70; --info: #7db0ff;
     --ok-100: #12382b; --warn-100: #3d2f12; --bad-100: #43201e; --info-100: #142a4d;
