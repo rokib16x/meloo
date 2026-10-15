@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, saveTax, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
+import { UserError } from "@/platform/errors";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -115,4 +116,35 @@ export async function unapplyAction(_p: Result, f: FormData) {
 export async function cancelPaymentAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => cancelPayment(s, str(f, "id")), "Payment cancelled.");
+}
+
+export async function saveTaxAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const scope = str(f, "scope");
+  return run(() => saveTax(s, { name: str(f, "name"), rate: str(f, "rate"), scope: scope === "sales" || scope === "purchase" ? scope : "both" }), "Tax added.");
+}
+export async function saveTermAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  return run(() => saveTerm(s, { name: str(f, "name"), days: Number(str(f, "days")) }), "Payment terms added.");
+}
+export async function toggleTaxAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setTaxActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/billing", "layout");
+}
+export async function toggleTermAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setTermActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/billing", "layout");
+}
+
+export async function sendFollowupAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  try {
+    await sendFollowup(s, str(f, "partyId"));
+  } catch (e) {
+    if (e instanceof UserError) redirect(`/billing/followups?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  redirect("/billing/followups?sent=1");
 }

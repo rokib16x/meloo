@@ -196,4 +196,10 @@ export const bn: Record<string, string> = {
   "Promotions": "প্রমোশন",
   "Loyalty": "লয়ালটি",
   "Bank": "ব্যাংক",
+  "Taxes and terms": "কর ও পরিশোধের শর্ত",
+  "Cash flow": "নগদ প্রবাহ",
+  "Partner ledger": "পার্টনার খতিয়ান",
+  "Budget": "বাজেট",
+  "Recurring": "পুনরাবৃত্ত এন্ট্রি",
+  "Follow-ups": "বকেয়া তাগাদা",
 };

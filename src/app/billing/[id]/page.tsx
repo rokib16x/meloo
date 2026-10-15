@@ -4,7 +4,7 @@ import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions, listJournals } from "@modules/accounting/service";
-import { getInvoice } from "@modules/billing/service";
+import { getInvoice, listTaxes, listTerms } from "@modules/billing/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
@@ -26,6 +26,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const [{ rows: parties }, { rows: products }, outlets, dimensions, journals] = draft
     ? await Promise.all([listParties(s, { role: out ? "customer" : "supplier", pageSize: 300 }), listProducts(s, { pageSize: 500 }), outletChoices(s, catalogue, "billing.invoice", "create"), listDimensions(s).catch(() => []), Promise.resolve([])])
     : [{ rows: [] }, { rows: [] }, [], [], await listJournals(s).catch(() => [])];
+  const [taxes, terms] = draft ? await Promise.all([listTaxes(s, { forKind: out ? "sales" : "purchase" }).catch(() => []), listTerms(s).catch(() => [])]) : [[], []];
   const open = inv.status === "posted" && Number(inv.residual) > 0 && (inv.kind === "out_invoice" || inv.kind === "in_bill");
   const today = new Date().toISOString().slice(0, 10);
   const title = { out_invoice: "Invoice", out_refund: "Credit note", in_bill: "Bill", in_refund: "Debit note" }[inv.kind];
@@ -36,7 +37,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "posted", label: "Posted" }, { key: "paid", label: "Paid" }]} current={inv.status === "posted" && Number(inv.residual) <= 0 ? "paid" : inv.status} cancelled={inv.status === "cancelled"} />} />
 
       {draft ? (
-        <div className="card"><InvoiceForm invoice={inv} kind={inv.kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} /></div>
+        <div className="card"><InvoiceForm invoice={inv} kind={inv.kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} taxes={taxes} terms={terms} /></div>
       ) : (
         <div className="scroll">
           <table className="data">

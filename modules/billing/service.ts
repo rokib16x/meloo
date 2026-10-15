@@ -5,6 +5,7 @@ import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, decimal, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/data/validate";
 import { emit } from "@/platform/events";
+import { queueMail } from "@/platform/mail/outbox";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -652,4 +653,122 @@ export async function applyCredits(ctx: Ctx, invoiceId: string): Promise<string>
     const total = await tx.query("SELECT COALESCE(sum(a::numeric), 0)::numeric(20, 2)::text AS t FROM unnest($1::text[]) a", [plan.rows.map((r) => r.amount)]);
     return total.rows[0].t as string;
   }).catch(friendly);
+}
+
+// ---------------------------------------------------------------- taxes and payment terms
+
+const SETUP = "billing.setup";
+export interface Tax { id: string; name: string; rate: string; scope: "sales" | "purchase" | "both"; is_active: boolean }
+export interface PaymentTerm { id: string; name: string; days: number; is_active: boolean }
+
+export async function listTaxes(ctx: Ctx, f: { forKind?: "sales" | "purchase"; includeInactive?: boolean } = {}): Promise<Tax[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "read");
+    return (await tx.query("SELECT id, name, rate::text, scope, is_active FROM tax WHERE ($1::boolean OR is_active) AND ($2::text IS NULL OR scope IN ('both', $2)) ORDER BY rate, name", [f.includeInactive ?? false, f.forKind ?? null])).rows;
+  });
+}
+
+export async function saveTax(ctx: Ctx, input: { name: string; rate: string; scope: "sales" | "purchase" | "both" }): Promise<void> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), rate: percent, scope: z.enum(["sales", "purchase", "both"]) }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "create");
+    await tx.query("INSERT INTO tax (tenant_id, name, rate, scope) VALUES ($1,$2,$3,$4)", [ctx.tenantId, d.name, d.rate, d.scope]);
+  }).catch((e) => {
+    if (uniqueViolation(e)) throw new UserError("A tax with that name already exists.");
+    throw e;
+  });
+}
+
+export async function setTaxActive(ctx: Ctx, id: string, active: boolean): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "write");
+    await tx.query("UPDATE tax SET is_active = $2 WHERE id = $1", [id, active]);
+  });
+}
+
+export async function listTerms(ctx: Ctx, includeInactive = false): Promise<PaymentTerm[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "read");
+    return (await tx.query("SELECT id, name, days, is_active FROM payment_term WHERE ($1::boolean OR is_active) ORDER BY days, name", [includeInactive])).rows;
+  });
+}
+
+export async function saveTerm(ctx: Ctx, input: { name: string; days: number }): Promise<void> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), days: z.number().int("Days are a whole number.").min(0).max(365) }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "create");
+    await tx.query("INSERT INTO payment_term (tenant_id, name, days) VALUES ($1,$2,$3)", [ctx.tenantId, d.name, d.days]);
+  }).catch((e) => {
+    if (uniqueViolation(e)) throw new UserError("Payment terms with that name already exist.");
+    throw e;
+  });
+}
+
+export async function setTermActive(ctx: Ctx, id: string, active: boolean): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "write");
+    await tx.query("UPDATE payment_term SET is_active = $2 WHERE id = $1", [id, active]);
+  });
+}
+
+// ---------------------------------------------------------------- follow-ups (overdue reminders)
+
+export interface FollowupRow { party_id: string; party_name: string; email: string | null; invoices: number; overdue: string; oldest_days: number; level: 1 | 2 | 3; last_sent: string | null }
+const REMIND_EVERY_DAYS = 7;
+
+/** Customers with invoices past their due date, worst first. The level grows with how late the oldest one is (1 to 14 days, 15 to 30, more). */
+export async function overdueCustomers(ctx: Ctx): Promise<FollowupRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, INVOICE, "read");
+    const inv = await scopedWhere(tx, ctx, catalogue, INVOICE, "read");
+    const r = await tx.query(
+      `WITH open AS (
+         SELECT i.party_id, i.due_date, i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) AS residual
+           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.status = 'posted' AND i.kind = 'out_invoice'
+       )
+       SELECT o.party_id, p.name AS party_name, p.email, count(*)::int AS invoices, sum(o.residual)::numeric(20,2)::text AS overdue,
+              max(current_date - o.due_date)::int AS oldest_days,
+              CASE WHEN max(current_date - o.due_date) > 30 THEN 3 WHEN max(current_date - o.due_date) > 14 THEN 2 ELSE 1 END AS level,
+              (SELECT max(sent_at)::text FROM followup_log f WHERE f.party_id = o.party_id) AS last_sent
+         FROM open o JOIN party p ON p.id = o.party_id
+        WHERE o.residual > 0 AND o.due_date < current_date
+        GROUP BY o.party_id, p.name, p.email ORDER BY max(current_date - o.due_date) DESC, p.name`,
+      inv.params,
+    );
+    return r.rows;
+  });
+}
+
+/** Email a customer a polite reminder listing what is overdue. Once a week at most per customer; needs an email address on the contact. */
+export async function sendFollowup(ctx: Ctx, partyId: string): Promise<void> {
+  uuid("Choose a customer.").parse(partyId);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, INVOICE, "write");
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`followup:${partyId}`]);
+    const party = (await tx.query("SELECT name, email FROM party WHERE id = $1", [partyId])).rows[0];
+    if (!party) throw new UserError("That customer no longer exists.");
+    if (!party.email) throw new UserError(`${party.name} has no email address. Add one on the contact first.`);
+    const recent = await tx.query("SELECT 1 FROM followup_log WHERE party_id = $1 AND sent_at > now() - make_interval(days => $2)", [partyId, REMIND_EVERY_DAYS]);
+    if (recent.rowCount) throw new UserError(`${party.name} was reminded in the last ${REMIND_EVERY_DAYS} days.`);
+    const inv = await scopedWhere(tx, ctx, catalogue, INVOICE, "read", 2);
+    const rows = (
+      await tx.query(
+        `SELECT i.number, i.due_date::text AS due, (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0))::numeric(20,2)::text AS owed, (current_date - i.due_date)::int AS days
+           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i
+          WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind = 'out_invoice' AND i.due_date < current_date
+            AND i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) > 0 ORDER BY i.due_date`,
+        [partyId, ...inv.params],
+      )
+    ).rows;
+    if (!rows.length) throw new UserError("Nothing is overdue for this customer.");
+    const total = (await tx.query("SELECT sum(x)::numeric(20,2)::text AS t FROM unnest($1::numeric[]) x", [rows.map((r) => r.owed)])).rows[0].t as string;
+    const level = rows[0]!.days > 30 ? 3 : rows[0]!.days > 14 ? 2 : 1;
+    const tone = ["This is a friendly reminder that", "We have not yet received payment, and", "This is a final reminder that"][level - 1];
+    await queueMail(tx, ctx.tenantId, {
+      to: party.email,
+      subject: level === 3 ? "Final reminder: overdue invoices" : "Reminder: overdue invoices",
+      text: `Hello ${party.name},\n\n${tone} the invoices below are past their due date:\n\n${rows.map((r) => `  ${r.number}  due ${r.due}  ${r.owed}  (${r.days} days late)`).join("\n")}\n\nTotal overdue: ${total}\n\nIf you have already paid, please ignore this message and accept our thanks.\n`,
+    });
+    await tx.query("INSERT INTO followup_log (tenant_id, party_id, level, overdue_total, sent_by) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, partyId, level, total, ctx.userId]);
+  });
 }

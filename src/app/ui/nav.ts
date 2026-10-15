@@ -30,7 +30,7 @@ export const APP_NAV: Record<string, AppNav> = {
     color: "#7a4fd0",
     sections: [
       { label: "Customer invoices", href: "/billing?type=customer" }, { label: "Supplier bills", href: "/billing?type=supplier" }, { label: "Payments", href: "/billing/payments" },
-      { label: "Who owes whom", href: "/billing/reports/aged" }, { label: "VAT", href: "/billing/reports/vat" },
+      { label: "Who owes whom", href: "/billing/reports/aged" }, { label: "VAT", href: "/billing/reports/vat" }, { label: "Follow-ups", href: "/billing/followups" }, { label: "Taxes and terms", href: "/billing/settings" },
     ],
   },
   "/accounting": {
@@ -39,7 +39,7 @@ export const APP_NAV: Record<string, AppNav> = {
     sections: [
       { label: "Overview", href: "/accounting" }, { label: "Journal entries", href: "/accounting/entries" }, { label: "Accounts", href: "/accounting/accounts" },
       { label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" },
-      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Settings", href: "/accounting/settings" },
+      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }, { label: "Partner ledger", href: "/accounting/reports/partner" }, { label: "Budget", href: "/accounting/budget" }, { label: "Recurring", href: "/accounting/recurring" }, { label: "Settings", href: "/accounting/settings" },
     ],
   },
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },

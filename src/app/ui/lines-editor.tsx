@@ -29,6 +29,7 @@ export function LinesEditor({
   readOnly = false,
   defaultTax = "0",
   allowFree = false,
+  taxes,
 }: {
   products: ProductChoice[];
   initial: LineRow[];
@@ -38,6 +39,8 @@ export function LinesEditor({
   defaultTax?: string;
   /** Offer "Description only" lines (invoices can carry fees that are not products). */
   allowFree?: boolean;
+  /** Named taxes to pick from instead of typing a percentage. */
+  taxes?: { name: string; rate: string }[];
 }) {
   const blank = (): LineRow => ({ productId: products[0]?.id ?? "", qty: "1", price: products[0]?.price ?? "0", discount: "0", taxRate: defaultTax });
   const [rows, setRows] = useState<LineRow[]>(initial.length ? initial : [blank()]);
@@ -76,7 +79,16 @@ export function LinesEditor({
                 <td><input value={r.qty} readOnly={readOnly} inputMode="decimal" aria-label="Quantity" onChange={(e) => set(i, { qty: e.target.value })} style={{ width: "100%" }} /></td>
                 <td><input value={r.price} readOnly={readOnly} inputMode="decimal" aria-label={priceLabel} onChange={(e) => set(i, { price: e.target.value })} style={{ width: "100%" }} /></td>
                 {withDiscount && <td><input value={r.discount ?? "0"} readOnly={readOnly} inputMode="decimal" aria-label="Discount percent" onChange={(e) => set(i, { discount: e.target.value })} style={{ width: "100%" }} /></td>}
-                <td><input value={r.taxRate} readOnly={readOnly} inputMode="decimal" aria-label="Tax percent" onChange={(e) => set(i, { taxRate: e.target.value })} style={{ width: "100%" }} /></td>
+                <td>
+                  {taxes && !readOnly ? (
+                    <select value={r.taxRate} aria-label="Tax" onChange={(e) => set(i, { taxRate: e.target.value })} style={{ width: "100%" }}>
+                      {!taxes.some((x) => Number(x.rate) === Number(r.taxRate)) && <option value={r.taxRate}>{r.taxRate}%</option>}
+                      {taxes.map((x) => <option key={x.name} value={String(Number(x.rate))}>{x.name}</option>)}
+                    </select>
+                  ) : (
+                    <input value={r.taxRate} readOnly={readOnly} inputMode="decimal" aria-label="Tax percent" onChange={(e) => set(i, { taxRate: e.target.value })} style={{ width: "100%" }} />
+                  )}
+                </td>
                 {!readOnly && (
                   <td>
                     <button type="button" className="btn ghost small" onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((_, j) => j !== i) : rs))} aria-label="Remove line">

@@ -75,6 +75,7 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Retail extras: promotions (percent or amount off from a quantity, for a period) applied by the till on top of price lists; loyalty points earned on named-customer sales and taken back on refunds, kept as an append-only ledger | `modules/retail`, `modules/retail_pos/hooks.ts` | |
 | Bank reconciliation: upload a statement (CSV, duplicates ignored), exact-amount matching to posted entries, automatic matching of the unambiguous ones, summary of what differs | `modules/accounting/bank.ts` | |
 | Safety: optional virus scan of uploads through any command (`MELOO_SCAN_COMMAND`, fails closed); background worker starts with the dev server | `src/platform/files/scan.ts`, `instrumentation.ts` | |
+| Accounting and invoicing, the ERP way: named taxes and payment terms on invoices, customer follow-ups for overdue invoices, partner ledger, cash flow, budgets against actual, recurring entries | `modules/billing`, `modules/accounting/extras.ts` | the full feature-by-feature comparison and what is missing is in [08-feature-comparison](docs/08-feature-comparison.md) |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet
@@ -96,6 +97,7 @@ Known gaps:
 | [04-bonton-pack](docs/04-bonton-pack.md) | Bonton Foods requirements mapped to engines and data model |
 | [05-roadmap](docs/05-roadmap.md) | Phases with exit criteria |
 | [06-integration](docs/06-integration.md) | How all packs share one database, ledger and stock |
+| [08-feature-comparison](docs/08-feature-comparison.md) | What the ERP's apps do, what Meloo has, and what is missing |
 | [07-apps-and-permissions](docs/07-apps-and-permissions.md) | Install/remove features like ERP Apps, roles and access control |
 
 Inspiration: the *structure* of ERP (core apps, auto-installed glue modules, extension by

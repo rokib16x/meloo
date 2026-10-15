@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
 } from "@modules/accounting/service";
+import { createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, unmatchLine } from "@modules/accounting/bank";
 import { requireSession } from "@/platform/auth/next";
 import { UserError } from "@/platform/errors";
@@ -128,4 +129,39 @@ export async function unmatchAction(form: FormData): Promise<void> {
   const s = await requireSession();
   await unmatchLine(s, String(form.get("statementLineId") ?? ""));
   revalidatePath("/accounting/reconcile");
+}
+
+// ---------------------------------------------------------------- budgets and recurring entries
+
+export async function setBudgetAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await setBudget(s, { accountId: str(f, "accountId"), fromMonth: str(f, "fromMonth"), toMonth: str(f, "toMonth"), amount: str(f, "amount") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/budget");
+  return { ok: true, message: "Budget saved." };
+}
+
+export async function createRecurringAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const amount = str(f, "amount");
+  try {
+    await createRecurring(s, {
+      name: str(f, "name"), journalId: str(f, "journalId"), outletId: str(f, "outletId"), frequency: str(f, "frequency") as "monthly", firstDate: str(f, "firstDate"), endDate: str(f, "endDate"),
+      autoPost: f.get("autoPost") === "on",
+      lines: [{ accountId: str(f, "debitAccountId"), debit: amount, credit: "0" }, { accountId: str(f, "creditAccountId"), debit: "0", credit: amount }],
+    });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/recurring");
+  return { ok: true, message: "Saved. It runs on its own from the first date." };
+}
+
+export async function toggleRecurringAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setRecurringActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/accounting/recurring");
 }

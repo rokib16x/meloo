@@ -50,6 +50,7 @@ import "./pharmacy_pos/hooks";
 import "./chain_pos/hooks";
 import "./approvals/hooks";
 import "./coldstorage/jobs";
+import "./accounting/extras";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */

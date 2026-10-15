@@ -248,6 +248,8 @@ const moveInput = z.object({
   lines: z.array(lineInput).min(1, "Add the lines of the entry.").max(500),
 });
 export type MoveInput = z.input<typeof moveInput>;
+/** Validate an entry the way saving does; for code that creates drafts inside its own transaction. */
+export const parseMoveInput = (raw: MoveInput) => check(moveInput, raw, UserError);
 
 async function writeLines(tx: Tx, ctx: Ctx, moveId: string, defaultOutlet: string, lines: z.output<typeof lineInput>[]): Promise<void> {
   const outlets = new Set([defaultOutlet, ...lines.map((l) => l.outletId).filter((x): x is string => !!x)]);
@@ -412,7 +414,7 @@ export async function listMoves(
 
 // ---------------------------------------------------------------- reports (posted entries only, limited to outlets you may see)
 
-async function postedLines(tx: Tx, ctx: Ctx): Promise<{ cte: string; params: unknown[] }> {
+export async function postedLines(tx: Tx, ctx: Ctx): Promise<{ cte: string; params: unknown[] }> {
   await assertCan(tx, ctx, catalogue, LINE, "read");
   const scope = await scopedWhere(tx, ctx, catalogue, LINE, "read");
   return {

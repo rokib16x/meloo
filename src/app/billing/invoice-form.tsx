@@ -1,18 +1,20 @@
 import type { Product } from "@modules/catalog/service";
 import type { Party } from "@modules/contacts/service";
 import type { Dimension } from "@modules/accounting/service";
-import type { InvoiceView } from "@modules/billing/service";
+import type { InvoiceView, PaymentTerm, Tax } from "@modules/billing/service";
 import { Form } from "../ui/form";
 import { LinesEditor } from "../ui/lines-editor";
 import { saveInvoiceAction } from "./actions";
 
-export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensions }: {
+export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensions, taxes = [], terms = [] }: {
   invoice?: InvoiceView;
   kind: string;
   parties: Party[];
   products: Product[];
   outlets: { id: string; name: string }[];
   dimensions: Dimension[];
+  taxes?: Tax[];
+  terms?: PaymentTerm[];
 }) {
   const out = kind === "out_invoice" || kind === "out_refund";
   const today = new Date().toISOString().slice(0, 10);
@@ -23,7 +25,11 @@ export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensi
       <label>{out ? "Customer" : "Supplier"}<select name="partyId" defaultValue={invoice?.party_id} required>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label>Outlet<select name="outletId" defaultValue={invoice?.outlet_id}>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
       <label>Date<input name="invoiceDate" type="date" defaultValue={invoice?.invoice_date ?? today} required /></label>
-      <label>Payment terms (days until due)<input name="termsDays" type="number" min={0} max={365} defaultValue={invoice ? 0 : 0} /></label>
+      {terms.length ? (
+        <label>Payment terms<select name="termsDays" defaultValue="0">{terms.map((t) => <option key={t.id} value={t.days}>{t.name}{t.days ? ` (${t.days} days)` : ""}</option>)}</select></label>
+      ) : (
+        <label>Payment terms (days until due)<input name="termsDays" type="number" min={0} max={365} defaultValue={0} /></label>
+      )}
       {!out && <label>Supplier&apos;s invoice number<input name="ref" defaultValue={invoice?.ref ?? ""} /></label>}
       {dimensions.map((d) => (
         <label key={d.id}>
@@ -41,6 +47,7 @@ export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensi
         withDiscount={out}
         defaultTax="15"
         allowFree
+        taxes={taxes.length ? taxes.map((x) => ({ name: x.name, rate: x.rate })) : undefined}
       />
       <label>Note<textarea name="note" defaultValue={invoice?.note ?? ""} rows={2} /></label>
     </Form>
