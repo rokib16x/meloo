@@ -1,0 +1,79 @@
+/* Meloo design tokens. Source of truth for colour, type, radius, spacing. */
+:root {
+  /* Brand */
+  --meloo-indigo: #5b4bdb;      /* primary */
+  --meloo-indigo-600: #4a3bc4;  /* hover / pressed */
+  --meloo-indigo-100: #ecebfc;  /* tint */
+  --meloo-melon: #ff6b57;       /* accent, decoration and highlights */
+  --meloo-melon-100: #ffe9e5;
+  --meloo-ink: #1b1740;         /* text, dark surfaces, logo lens */
+
+  /* Neutrals (warm) */
+  --n-0: #ffffff;
+  --n-50: #f8f7fb;
+  --n-100: #efedf5;
+  --n-200: #dedbe8;
+  --n-400: #9a96ad;
+  --n-600: #5e5a75;
+  --n-900: #1b1740;
+
+  /* Status */
+  --ok: #11704c;   --ok-100: #e1f5ec;
+  --warn: #8f5400; --warn-100: #fff1d6;
+  --bad: #b32d23;  --bad-100: #fde7e5;
+  --info: #1f5bb8; --info-100: #e3eefc;
+
+  /* Semantic (light) */
+  --bg: var(--n-50);
+  --surface: var(--n-0);
+  --border: var(--n-200);
+  --text: var(--n-900);
+  --text-muted: var(--n-600);
+  --primary: var(--meloo-indigo);
+  --primary-hover: var(--meloo-indigo-600);
+  --on-primary: #ffffff;
+  --accent: var(--meloo-melon);
+  --on-accent: var(--meloo-ink);
+  --focus: #5b4bdb;
+
+  /* Type */
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", system-ui, sans-serif; /* Hind Siliguri covers Bangla */
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Shape and space */
+  --radius-sm: 8px; --radius: 12px; --radius-lg: 20px; --radius-pill: 999px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-12: 48px;
+  --shadow-1: 0 1px 2px rgb(27 23 64 / .08), 0 1px 1px rgb(27 23 64 / .04);
+  --shadow-2: 0 8px 24px rgb(27 23 64 / .12);
+}
+
+:root[data-theme="dark"] {
+  --bg: #12102b;
+  --surface: #1b1840;
+  --border: #322e63;
+  --text: #f3f2fb;
+  --text-muted: #a9a5c7;
+  --primary: #8f83ff;
+  --primary-hover: #a69cff;
+  --on-primary: #12102b;
+  --accent: #ff7f6d;
+  --on-accent: #12102b;
+  --focus: #a69cff;
+  --ok: #4fd1a0; --warn: #f2b45a; --bad: #ff7c70; --info: #7db0ff;
+  --ok-100: #12382b; --warn-100: #3d2f12; --bad-100: #43201e; --info-100: #142a4d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12102b; --surface: #1b1840; --border: #322e63;
+    --text: #f3f2fb; --text-muted: #a9a5c7;
+    --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #12102b;
+    --accent: #ff7f6d; --on-accent: #12102b; --focus: #a69cff;
+    --ok: #4fd1a0; --warn: #f2b45a; --bad: #ff7c70; --info: #7db0ff;
+    --ok-100: #12382b; --warn-100: #3d2f12; --bad-100: #43201e; --info-100: #142a4d;
+  }
+}
+
+/* Numbers in tables and totals always align. */
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
