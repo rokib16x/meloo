@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import {
   addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
 } from "@modules/accounting/service";
-import { createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
+import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, unmatchLine } from "@modules/accounting/bank";
 import { requireSession } from "@/platform/auth/next";
 import { UserError } from "@/platform/errors";
@@ -164,4 +164,15 @@ export async function toggleRecurringAction(f: FormData): Promise<void> {
   const s = await requireSession();
   await setRecurringActive(s, str(f, "id"), str(f, "active") === "yes");
   revalidatePath("/accounting/recurring");
+}
+
+export async function closeYearAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const r = await closeFiscalYear(s, { yearEnd: str(f, "yearEnd"), lockBooks: f.get("lockBooks") === "on" });
+    revalidatePath("/accounting", "layout");
+    return { ok: true, message: `Year closed. Profit moved to retained earnings: ${r.profit}.` };
+  } catch (e) {
+    return failure(e);
+  }
 }

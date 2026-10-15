@@ -202,4 +202,5 @@ export const bn: Record<string, string> = {
   "Budget": "বাজেট",
   "Recurring": "পুনরাবৃত্ত এন্ট্রি",
   "Follow-ups": "বকেয়া তাগাদা",
+  "Year end": "বছর শেষ",
 };

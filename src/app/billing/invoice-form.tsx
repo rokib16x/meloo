@@ -40,6 +40,7 @@ export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensi
           </select>
         </label>
       ))}
+      <label className="checks"><span><input type="checkbox" name="pricesIncludeTax" /> The prices I type already include the tax</span></label>
       <LinesEditor
         products={products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, price: out ? p.sale_price : p.cost }))}
         initial={(invoice?.lines ?? []).map((l) => ({ productId: l.product_id ?? "", description: l.description ?? "", qty: String(Number(l.qty)), price: l.unit_price, discount: String(Number(l.discount_pct)), taxRate: String(Number(l.tax_rate)) }))}

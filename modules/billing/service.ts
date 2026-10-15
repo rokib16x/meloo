@@ -101,6 +101,8 @@ const lineInput = z.object({
   unitPrice,
   discountPct: percent.default("0"),
   taxRate: percent.default("0"),
+  /** The price already contains the tax; the net price is worked out from it. */
+  priceIncludesTax: z.boolean().default(false),
   tags: tagMap.optional(),
   sourceLineId: z.string().uuid().optional(),
 });
@@ -211,6 +213,7 @@ export async function saveInvoiceTx(tx: Tx, ctx: Ctx, raw: InvoiceInput): Promis
     inv = await insertRow<Invoice>(tx, ctx, catalogue, INVOICE, { ...header, kind: d.kind, source_type: d.sourceType ?? null, source_id: d.sourceId ?? null, created_by: ctx.userId });
   }
 
+  const fiscal = await fiscalMapTx(tx, d.partyId);
   let seq = 0;
   for (const l of d.lines) {
     let product: Product | null = null;
@@ -221,10 +224,13 @@ export async function saveInvoiceTx(tx: Tx, ctx: Ctx, raw: InvoiceInput): Promis
     }
     const description = l.description || product?.name;
     if (!description) throw new UserError("Every line needs a product or a description.");
+    const net = l.priceIncludesTax ? ((await tx.query("SELECT round($1::numeric * 100 / (100 + $2::numeric), 4)::text AS p", [l.unitPrice, l.taxRate])).rows[0].p as string) : l.unitPrice;
+    // A customer under a fiscal position pays the mapped rate instead (an exporter, a diplomat, a tax-free zone).
+    const rate = fiscal.get(Number(l.taxRate)) ?? l.taxRate;
     await tx.query(
       `INSERT INTO invoice_line (tenant_id, invoice_id, seq, product_id, description, account_id, qty, unit_price, discount_pct, tax_rate, tags, source_line_id)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [ctx.tenantId, inv.id, ++seq, l.productId ?? null, description, l.accountId ?? defaultAccount, l.qty, l.unitPrice, l.discountPct, l.taxRate, JSON.stringify(l.tags ?? {}), l.sourceLineId ?? null],
+      [ctx.tenantId, inv.id, ++seq, l.productId ?? null, description, l.accountId ?? defaultAccount, l.qty, net, l.discountPct, rate, JSON.stringify(l.tags ?? {}), l.sourceLineId ?? null],
     );
   }
   await recompute(tx, inv.id);
@@ -345,7 +351,11 @@ export type PaymentInput = z.input<typeof paymentInput>;
 /** Money in from a customer or out to a supplier: booked at once, and optionally applied to invoices. Leftover stays as unapplied credit. */
 export async function registerPayment(ctx: Ctx, raw: PaymentInput): Promise<Payment> {
   const d = check(paymentInput, raw, UserError);
-  return withTenant(ctx.tenantId, async (tx) => {
+  return withTenant(ctx.tenantId, (tx) => registerPaymentTx(tx, ctx, d)).catch(friendly);
+}
+
+async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInput>): Promise<Payment> {
+  {
     await assertCanActAt(tx, ctx, catalogue, PAYMENT, "pay", d.outletId);
     const kindForParty: InvoiceKind = d.kind === "in" ? "out_invoice" : "in_bill";
     const p = await party(tx, ctx, d.partyId, kindForParty);
@@ -400,6 +410,38 @@ export async function registerPayment(ctx: Ctx, raw: PaymentInput): Promise<Paym
     });
     for (const a of allocations) await allocateTx(tx, ctx, pay, a.invoiceId, a.amount);
     return pay;
+  }
+}
+
+/**
+ * Pay (or collect) a whole set of invoices at once, the way a payment run works: one payment per customer or supplier for exactly what
+ * is still owed on the chosen invoices, each applied to them. All succeed together or none does.
+ */
+export async function registerBatchPayments(ctx: Ctx, raw: { kind: "in" | "out"; date: string; journalId: string; outletId: string; invoiceIds: string[] }): Promise<{ payments: number; total: string }> {
+  const d = check(z.object({ kind: z.enum(["in", "out"]), date: isoDate, journalId: uuid("Choose where the money goes (bank or cash)."), outletId: uuid("Choose the outlet."), invoiceIds: z.array(z.string().uuid()).min(1, "Choose at least one invoice.").max(200) }), raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const want: InvoiceKind = d.kind === "in" ? "out_invoice" : "in_bill";
+    const scope = await scopedWhere(tx, ctx, catalogue, INVOICE, "read", 3);
+    const rows = (
+      await tx.query(
+        `SELECT i.id, i.party_id, (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0))::text AS residual
+           FROM (SELECT * FROM invoice WHERE ${scope.sql}) i WHERE i.id = ANY($1::uuid[]) AND i.status = 'posted' AND i.kind = $2 ORDER BY i.party_id, i.due_date`,
+        [[...new Set(d.invoiceIds)], want, ...scope.params],
+      )
+    ).rows;
+    if (rows.length !== new Set(d.invoiceIds).size) throw new UserError("Some of the chosen invoices are not posted, are the wrong type, or can't be seen.");
+    const byParty = new Map<string, { id: string; residual: string }[]>();
+    for (const r of rows) {
+      if (Number(r.residual) <= 0) throw new UserError("One of the chosen invoices is already fully paid.");
+      byParty.set(r.party_id, [...(byParty.get(r.party_id) ?? []), { id: r.id, residual: r.residual }]);
+    }
+    let cents = 0;
+    for (const [partyId, list] of byParty) {
+      const amount = (await tx.query("SELECT sum(x::numeric)::numeric(20,2)::text AS t FROM unnest($1::text[]) x", [list.map((l) => l.residual)])).rows[0].t as string;
+      cents += Math.round(Number(amount) * 100);
+      await registerPaymentTx(tx, ctx, paymentInput.parse({ kind: d.kind, partyId, amount, date: d.date, journalId: d.journalId, outletId: d.outletId, ref: "Batch", allocations: list.map((l) => ({ invoiceId: l.id, amount: l.residual })) }));
+    }
+    return { payments: byParty.size, total: (cents / 100).toFixed(2) };
   }).catch(friendly);
 }
 
@@ -770,5 +812,56 @@ export async function sendFollowup(ctx: Ctx, partyId: string): Promise<void> {
       text: `Hello ${party.name},\n\n${tone} the invoices below are past their due date:\n\n${rows.map((r) => `  ${r.number}  due ${r.due}  ${r.owed}  (${r.days} days late)`).join("\n")}\n\nTotal overdue: ${total}\n\nIf you have already paid, please ignore this message and accept our thanks.\n`,
     });
     await tx.query("INSERT INTO followup_log (tenant_id, party_id, level, overdue_total, sent_by) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, partyId, level, total, ctx.userId]);
+  });
+}
+
+
+// ---------------------------------------------------------------- fiscal positions
+
+export interface FiscalPosition { id: string; name: string; mappings: { from_rate: string; to_rate: string }[]; customers: number }
+
+/** The tax rate swaps for one customer or supplier: rate in (as typed or defaulted), rate out (what the invoice uses). */
+async function fiscalMapTx(tx: Tx, partyId: string): Promise<Map<number, string>> {
+  const r = await tx.query("SELECT m.from_rate::text, m.to_rate::text FROM party_fiscal_position pf JOIN fiscal_position_map m ON m.position_id = pf.position_id WHERE pf.party_id = $1", [partyId]);
+  return new Map(r.rows.map((x) => [Number(x.from_rate), x.to_rate as string]));
+}
+
+export async function listFiscalPositions(ctx: Ctx): Promise<FiscalPosition[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "read");
+    return (
+      await tx.query(
+        `SELECT f.id, f.name, (SELECT count(*)::int FROM party_fiscal_position p WHERE p.position_id = f.id) AS customers,
+                COALESCE((SELECT json_agg(json_build_object('from_rate', m.from_rate::text, 'to_rate', m.to_rate::text) ORDER BY m.from_rate) FROM fiscal_position_map m WHERE m.position_id = f.id), '[]') AS mappings
+           FROM fiscal_position f ORDER BY f.name`,
+      )
+    ).rows;
+  });
+}
+
+export async function createFiscalPosition(ctx: Ctx, input: { name: string; mappings: { from: string; to: string }[] }): Promise<void> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), mappings: z.array(z.object({ from: percent, to: percent })).min(1, "Add at least one rate swap.").max(20) }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "create");
+    const id = (await tx.query("INSERT INTO fiscal_position (tenant_id, name) VALUES ($1,$2) RETURNING id", [ctx.tenantId, d.name])).rows[0].id as string;
+    for (const m of d.mappings) await tx.query("INSERT INTO fiscal_position_map (tenant_id, position_id, from_rate, to_rate) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id, position_id, from_rate) DO UPDATE SET to_rate = EXCLUDED.to_rate", [ctx.tenantId, id, m.from, m.to]);
+  }).catch((e) => {
+    if (uniqueViolation(e)) throw new UserError("A fiscal position with that name already exists.");
+    throw e;
+  });
+}
+
+export async function assignFiscalPosition(ctx: Ctx, partyId: string, positionId: string | null): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "write");
+    if (!positionId) await tx.query("DELETE FROM party_fiscal_position WHERE party_id = $1", [partyId]);
+    else await tx.query("INSERT INTO party_fiscal_position (tenant_id, party_id, position_id) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, party_id) DO UPDATE SET position_id = EXCLUDED.position_id", [ctx.tenantId, partyId, positionId]);
+  });
+}
+
+export async function partyPositions(ctx: Ctx): Promise<{ party_id: string; party_name: string; position_id: string | null }[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "read");
+    return (await tx.query("SELECT p.id AS party_id, p.name AS party_name, pf.position_id FROM party p LEFT JOIN party_fiscal_position pf ON pf.party_id = p.id WHERE p.is_active ORDER BY p.name LIMIT 500")).rows;
   });
 }

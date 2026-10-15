@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, saveTax, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
@@ -15,7 +15,8 @@ const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith
 function lines(f: FormData) {
   try {
     const rows = JSON.parse(str(f, "lines")) as { productId: string; description?: string; qty: string; price: string; taxRate: string; discount?: string }[];
-    return rows.map((r) => ({ productId: r.productId, description: r.productId ? undefined : r.description, qty: r.qty, unitPrice: r.price, taxRate: r.taxRate, discountPct: r.discount ?? "0" }));
+    const gross = f.get("pricesIncludeTax") === "on";
+    return rows.map((r) => ({ productId: r.productId, description: r.productId ? undefined : r.description, qty: r.qty, unitPrice: r.price, taxRate: r.taxRate, discountPct: r.discount ?? "0", priceIncludesTax: gross }));
   } catch {
     return [];
   }
@@ -147,4 +148,30 @@ export async function sendFollowupAction(f: FormData): Promise<void> {
     throw e;
   }
   redirect("/billing/followups?sent=1");
+}
+
+export async function batchPayAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const r = await registerBatchPayments(s, { kind: str(f, "kind") === "in" ? "in" : "out", date: str(f, "date"), journalId: str(f, "journalId"), outletId: str(f, "outletId"), invoiceIds: f.getAll("invoiceIds").map(String) });
+    revalidatePath("/billing", "layout");
+    return { ok: true, message: `${r.payments} payment${r.payments === 1 ? "" : "s"} recorded, ${r.total} in total.` };
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export async function createPositionAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const mappings = str(f, "mappings").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [from = "", to = ""] = l.split(/\s*(?:=|>|->)\s*/);
+    return { from: from.replace("%", ""), to: to.replace("%", "") };
+  });
+  return run(() => createFiscalPosition(s, { name: str(f, "name"), mappings }), "Fiscal position added.");
+}
+
+export async function assignPositionAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await assignFiscalPosition(s, str(f, "partyId"), str(f, "positionId") || null);
+  revalidatePath("/billing/settings");
 }

@@ -13,7 +13,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "billing",
-  version: "0.3.0",
+  version: "0.4.0",
   label: "Invoicing",
   category: "Finance",
   application: true,
@@ -23,7 +23,7 @@ export default defineModule({
     "billing.payment": { table: "payment", outletColumn: "outlet_id" },
     "billing.setup": { table: "tax", shared: true },
   },
-  ownedTables: ["tax", "payment_term", "followup_log"],
+  ownedTables: ["tax", "payment_term", "followup_log", "party_fiscal_position", "fiscal_position_map", "fiscal_position"],
   appendOnlyTables: ["invoice_allocation", "invoice_line", "payment", "invoice"],
   groups: [
     { key: "billing.reader", label: "Invoicing: Read only", implies: ["accounting.reader", "catalog.user", "contacts.reader"], scopable: true },

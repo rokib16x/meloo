@@ -14,7 +14,7 @@ export default async function PaymentsPage() {
   return (
     <main>
       <h1>Payments</h1>
-      {canPay && <p><Link className="btn" href="/billing/payments/new">Record a payment</Link></p>}
+      {canPay && <p><Link className="btn" href="/billing/payments/new">Record a payment</Link> <Link href="/billing/payments/run?kind=out">Pay several bills at once</Link> <Link href="/billing/payments/run?kind=in">Collect several invoices at once</Link></p>}
       <div className="scroll">
         <table className="data">
           <thead><tr><th>Number</th><th>Date</th><th>Who</th><th>Through</th><th style={{ textAlign: "right" }}>Amount</th><th style={{ textAlign: "right" }}>Not yet applied</th><th /></tr></thead>

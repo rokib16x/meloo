@@ -418,7 +418,7 @@ export async function postedLines(tx: Tx, ctx: Ctx): Promise<{ cte: string; para
   await assertCan(tx, ctx, catalogue, LINE, "read");
   const scope = await scopedWhere(tx, ctx, catalogue, LINE, "read");
   return {
-    cte: `pl AS (SELECT l.id, l.account_id, l.party_id, l.outlet_id, l.debit, l.credit, l.due_date, l.description, m.move_date, m.number, m.id AS move_id, m.ref
+    cte: `pl AS (SELECT l.id, l.account_id, l.party_id, l.outlet_id, l.debit, l.credit, l.due_date, l.description, m.move_date, m.number, m.id AS move_id, m.ref, m.source_type
                    FROM (SELECT * FROM move_line WHERE ${scope.sql}) l JOIN move m ON m.id = l.move_id WHERE m.status = 'posted')`,
     params: scope.params,
   };
@@ -508,7 +508,7 @@ export async function profitAndLoss(
   return withTenant(ctx.tenantId, async (tx) => {
     const { cte, params } = await postedLines(tx, ctx);
     const p = [...params, f.from, f.to];
-    const range = `pl.move_date >= $${p.length - 1} AND pl.move_date <= $${p.length}`;
+    const range = `pl.move_date >= $${p.length - 1} AND pl.move_date <= $${p.length} AND pl.source_type IS DISTINCT FROM 'year_close'`;
     const tagJoin = f.tag
       ? `JOIN move_line_tag t ON t.line_id = pl.id JOIN analytic_dimension d ON d.id = t.dimension_id AND d.key = $${p.push(f.tag.dimensionKey)} AND t.value_id = $${p.push(f.tag.valueId)}`
       : "";
@@ -551,7 +551,7 @@ export async function profitByTag(ctx: Ctx, f: { dimensionKey: string; from: str
          SELECT pl.*, a.type, v.id AS value_id, COALESCE(v.name, 'Untagged') AS value_name
            FROM pl JOIN account a ON a.id = pl.account_id AND a.type IN ('income', 'expense')
            LEFT JOIN (move_line_tag t JOIN analytic_dimension d ON d.id = t.dimension_id AND d.key = ${k} JOIN analytic_value v ON v.id = t.value_id) ON t.line_id = pl.id
-          WHERE pl.move_date >= $${p.length - 1} AND pl.move_date <= $${p.length})
+          WHERE pl.move_date >= $${p.length - 1} AND pl.move_date <= $${p.length} AND pl.source_type IS DISTINCT FROM 'year_close')
        SELECT value_id, value_name AS value,
               COALESCE(sum(credit - debit) FILTER (WHERE type = 'income'), 0)::text AS income,
               COALESCE(sum(debit - credit) FILTER (WHERE type = 'expense'), 0)::text AS expense,

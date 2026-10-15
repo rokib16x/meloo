@@ -3,12 +3,13 @@ import { withTenant } from "@/platform/db/tx";
 import { check, isoDate, uuid } from "@/platform/data/validate";
 import { UserError } from "@/platform/errors";
 import { defineJob } from "@/platform/jobs";
-import { assertCan, type Ctx } from "@/platform/security/authorize";
+import { assertCan, assertCanActAt, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
-import { createPostedMoveTx, parseMoveInput, postedLines, saveDraftMoveTx, type MoveInput } from "./service";
+import { createPostedMoveTx, parseMoveInput, postSystemEntryTx, postedLines, saveDraftMoveTx, type MoveInput } from "./service";
 
 const RECURRING = "accounting.recurring";
 const BUDGET = "accounting.budget";
+const ACCOUNT_ENTITY = "accounting.account";
 
 // ---------------------------------------------------------------- partner ledger
 
@@ -105,8 +106,8 @@ export async function budgetVsActual(ctx: Ctx, f: { from: string; to: string }):
       `WITH ${cte}, b AS (
          SELECT account_id, sum(amount) AS budget FROM budget_line WHERE month >= date_trunc('month', $${n + 1}::date) AND month <= $${n + 2}::date GROUP BY account_id)
        SELECT a.id AS account_id, a.code, a.name, a.type, b.budget::numeric(20,2)::text AS budget,
-              COALESCE((SELECT sum(CASE WHEN a.type = 'income' THEN pl.credit - pl.debit ELSE pl.debit - pl.credit END) FROM pl WHERE pl.account_id = a.id AND pl.move_date >= date_trunc('month', $${n + 1}::date) AND pl.move_date <= $${n + 2}::date), 0)::numeric(20,2)::text AS actual,
-              (COALESCE((SELECT sum(CASE WHEN a.type = 'income' THEN pl.credit - pl.debit ELSE pl.debit - pl.credit END) FROM pl WHERE pl.account_id = a.id AND pl.move_date >= date_trunc('month', $${n + 1}::date) AND pl.move_date <= $${n + 2}::date), 0) - b.budget)::numeric(20,2)::text AS difference
+              COALESCE((SELECT sum(CASE WHEN a.type = 'income' THEN pl.credit - pl.debit ELSE pl.debit - pl.credit END) FROM pl WHERE pl.source_type IS DISTINCT FROM 'year_close' AND pl.account_id = a.id AND pl.move_date >= date_trunc('month', $${n + 1}::date) AND pl.move_date <= $${n + 2}::date), 0)::numeric(20,2)::text AS actual,
+              (COALESCE((SELECT sum(CASE WHEN a.type = 'income' THEN pl.credit - pl.debit ELSE pl.debit - pl.credit END) FROM pl WHERE pl.source_type IS DISTINCT FROM 'year_close' AND pl.account_id = a.id AND pl.move_date >= date_trunc('month', $${n + 1}::date) AND pl.move_date <= $${n + 2}::date), 0) - b.budget)::numeric(20,2)::text AS difference
          FROM b JOIN account a ON a.id = b.account_id ORDER BY a.type DESC, a.code`,
       [...params, d.from, d.to],
     );
@@ -212,3 +213,68 @@ defineJob({
     await runRecurring(tenantId, new Date().toISOString().slice(0, 10));
   },
 });
+
+
+// ---------------------------------------------------------------- year-end closing
+
+export interface YearClose { id: string; year_end: string; move_number: string | null; profit: string; closed_at: string }
+
+export async function listYearCloses(ctx: Ctx): Promise<YearClose[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ACCOUNT_ENTITY, "read");
+    return (await tx.query("SELECT c.id, c.year_end::text, m.number AS move_number, c.profit::text, c.closed_at::text FROM fiscal_close c LEFT JOIN move m ON m.id = c.move_id ORDER BY c.year_end DESC")).rows;
+  });
+}
+
+/**
+ * Close a financial year: one posted entry dated the last day that zeroes every income and expense account for that year and moves
+ * the profit (or loss) into retained earnings. Profit and loss reports keep showing the year as it was. Optionally locks the books up to that day.
+ * Needs the lock permission. A year can be closed once, and the year before must be closed first.
+ */
+export async function closeFiscalYear(ctx: Ctx, input: { yearEnd: string; lockBooks?: boolean }): Promise<{ moveId: string; profit: string }> {
+  const d = check(z.object({ yearEnd: isoDate, lockBooks: z.boolean().default(false) }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCanActAt(tx, ctx, catalogue, "accounting.move", "lock", null);
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`yearclose:${ctx.tenantId}`]);
+    if (d.yearEnd > new Date().toISOString().slice(0, 10)) throw new UserError("That year hasn't ended yet.");
+    const dup = await tx.query("SELECT 1 FROM fiscal_close WHERE year_end = $1", [d.yearEnd]);
+    if (dup.rowCount) throw new UserError("That year is already closed.");
+    const last = (await tx.query("SELECT max(year_end)::text AS d FROM fiscal_close")).rows[0].d as string | null;
+    if (last && d.yearEnd <= last) throw new UserError(`The year ending ${last} is already closed; close later years only.`);
+    const start = (await tx.query("SELECT COALESCE($1::date + 1, ($2::date - interval '1 year')::date + 1)::text AS s", [last, d.yearEnd])).rows[0].s as string;
+    if (last) {
+      const expectEnd = (await tx.query("SELECT ($1::date + interval '1 year')::date::text AS e", [last])).rows[0].e as string;
+      if (d.yearEnd !== expectEnd) throw new UserError(`The next year to close ends on ${expectEnd}.`);
+    }
+    const { cte, params } = await postedLines(tx, ctx);
+    const n = params.length;
+    const rows = (
+      await tx.query(
+        `WITH ${cte}
+         SELECT a.id, a.type, sum(pl.debit - pl.credit)::numeric(20,2) AS net
+           FROM pl JOIN account a ON a.id = pl.account_id AND a.type IN ('income', 'expense')
+          WHERE pl.move_date BETWEEN $${n + 1} AND $${n + 2} AND pl.source_type IS DISTINCT FROM 'year_close'
+          GROUP BY a.id, a.type HAVING sum(pl.debit - pl.credit) <> 0`,
+        [...params, start, d.yearEnd],
+      )
+    ).rows;
+    const retained = (await tx.query("SELECT account_id FROM account_setting WHERE key = 'retained_earnings'")).rows[0]?.account_id as string | undefined;
+    if (!retained) throw new UserError("Set the retained earnings account in Accounting settings first.");
+    const root = (await tx.query("SELECT id FROM outlet WHERE parent_id IS NULL")).rows[0].id as string;
+    const net = rows.reduce((a, r) => a + Math.round(Number(r.net) * 100), 0); // debit minus credit; negative is a profit
+    let moveId: string | null = null;
+    if (rows.length) {
+      const lines = rows.map((r) => (Number(r.net) > 0 ? { accountId: r.id, credit: String(r.net) } : { accountId: r.id, debit: (-Number(r.net)).toFixed(2) }));
+      if (net < 0) lines.push({ accountId: retained, credit: (-net / 100).toFixed(2) } as never);
+      else if (net > 0) lines.push({ accountId: retained, debit: (net / 100).toFixed(2) } as never);
+      const entry = await postSystemEntryTx(tx, ctx, { journalCode: "GEN", outletId: root, date: d.yearEnd, ref: `Year close ${d.yearEnd}`, narration: "Closing entry: profit moved to retained earnings", sourceType: "year_close", lines });
+      moveId = entry.id;
+    }
+    await tx.query("INSERT INTO fiscal_close (tenant_id, year_end, move_id, profit, closed_by) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, d.yearEnd, moveId, (-net / 100).toFixed(2), ctx.userId]);
+    if (d.lockBooks) {
+      await tx.query("INSERT INTO accounting_lock (tenant_id, lock_date) VALUES ($1,$2) ON CONFLICT (tenant_id) DO UPDATE SET lock_date = greatest(accounting_lock.lock_date, EXCLUDED.lock_date)", [ctx.tenantId, d.yearEnd]);
+    }
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'accounting.year_close','accounting',$3,$4)", [ctx.tenantId, ctx.userId, "year", JSON.stringify({ yearEnd: d.yearEnd, profit: (-net / 100).toFixed(2) })]);
+    return { moveId: moveId ?? "", profit: (-net / 100).toFixed(2) };
+  });
+}
