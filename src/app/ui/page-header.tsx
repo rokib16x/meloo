@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PrintButton } from "./print-button";
 
 export interface Step {
   key: string;
@@ -27,12 +28,15 @@ export function PageHeader({
   title,
   sub,
   status,
+  printable,
   children,
 }: {
   back?: { href: string; label: string };
   title: React.ReactNode;
   sub?: React.ReactNode;
   status?: React.ReactNode;
+  /** Show a Print / save as PDF button (documents like receipts, invoices and quotations). */
+  printable?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -45,6 +49,7 @@ export function PageHeader({
         </div>
         {status}
       </div>
+      {printable && <div className="actions no-print"><PrintButton /></div>}
       {children && <div className="actions">{children}</div>}
     </header>
   );

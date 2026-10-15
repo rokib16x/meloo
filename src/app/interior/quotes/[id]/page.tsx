@@ -23,7 +23,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const showCost = canWrite || canAccept;
   return (
     <main style={{ maxWidth: 980 }}>
-      <PageHeader back={{ href: `/interior/projects/${q.project_id}`, label: q.project_name }} title={<>{q.number} <span className="muted">v{q.version} · {q.kind}</span></>} sub={<>{q.project_number} · {project?.client_name}{q.valid_until && ` · valid until ${q.valid_until}`}</>}
+      <PageHeader printable back={{ href: `/interior/projects/${q.project_id}`, label: q.project_name }} title={<>{q.number} <span className="muted">v{q.version} · {q.kind}</span></>} sub={<>{q.project_number} · {project?.client_name}{q.valid_until && ` · valid until ${q.valid_until}`}</>}
         status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "sent", label: "Sent" }, { key: "accepted", label: "Accepted" }]} current={q.status === "superseded" ? "sent" : q.status === "rejected" ? "sent" : q.status} cancelled={q.status === "rejected"} />}>
         {draft && canSend && <Form action={sendAction} submit="Send to client" className=""><input type="hidden" name="id" value={id} /></Form>}
         {q.status === "sent" && canSend && <Form action={rejectAction} submit="Mark rejected" className=""><input type="hidden" name="id" value={id} /></Form>}

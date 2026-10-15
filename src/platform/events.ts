@@ -1,5 +1,6 @@
 import type { Tx } from "./db/pool";
 import type { Ctx } from "./security/authorize";
+import { queueWebhooks } from "./webhooks";
 
 /**
  * In-process events that run inside the caller's transaction, so a document and everything it triggers
@@ -24,6 +25,7 @@ export function onEvent<P>(name: string, module: string, handler: (tx: Tx, ctx: 
 }
 
 export async function emit<P>(tx: Tx, ctx: Ctx, name: string, payload: P): Promise<void> {
+  await queueWebhooks(tx, ctx.tenantId, name, payload);
   const list = registry().get(name) ?? [];
   if (!list.length) return;
   const active = await tx.query("SELECT module FROM module_state WHERE state = 'installed'");

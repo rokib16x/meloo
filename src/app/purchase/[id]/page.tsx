@@ -41,7 +41,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   return (
     <main style={{ maxWidth: 860 }}>
-      <PageHeader back={{ href: "/purchase", label: "Purchase orders" }} title={order.number} sub={<>{order.supplier_name} · total {order.total} (tax {order.tax_total})</>}
+      <PageHeader printable back={{ href: "/purchase", label: "Purchase orders" }} title={order.number} sub={<>{order.supplier_name} · total {order.total} (tax {order.tax_total})</>}
         status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "confirmed", label: "Ordered" }, { key: "received", label: "Received" }, { key: "done", label: "Done" }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
       {isDraft ? (

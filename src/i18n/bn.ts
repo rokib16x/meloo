@@ -191,4 +191,5 @@ export const bn: Record<string, string> = {
   "Enter your company and email.": "আপনার কোম্পানি ও ইমেইল দিন।",
   "Too many attempts. Try again later.": "অনেকবার চেষ্টা করা হয়েছে। পরে আবার চেষ্টা করুন।",
   "This link has expired or was already used. Ask for a new one.": "এই লিংকের মেয়াদ শেষ অথবা আগেই ব্যবহার করা হয়েছে। নতুন একটি চান।",
+  "Print or save as PDF": "প্রিন্ট বা PDF হিসেবে সংরক্ষণ",
 };

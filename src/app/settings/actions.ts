@@ -11,6 +11,8 @@ import { catalogue } from "@modules/index";
 import { createRole, createUser, inviteUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
+import { createApiToken, revokeApiToken } from "@/platform/api/tokens";
+import { createWebhook, deleteWebhook, setWebhookActive } from "@/platform/webhooks";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -190,4 +192,42 @@ export async function fieldRuleAction(_p: Result, form: FormData): Promise<Resul
   }
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved." };
+}
+
+// ---------------------------------------------------------------- API tokens and webhooks
+
+export async function createTokenAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await actor();
+  try {
+    const token = await createApiToken(a, str(form, "name"));
+    return { ok: true, message: `Copy it now, it is not shown again: ${token}` };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+export async function revokeTokenAction(form: FormData): Promise<void> {
+  await revokeApiToken(await actor(), str(form, "id"));
+  revalidatePath("/settings/api");
+}
+
+export async function createWebhookAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await actor();
+  try {
+    const secret = await createWebhook(a, { url: str(form, "url"), events: ids(form, "events") });
+    revalidatePath("/settings/api");
+    return { ok: true, message: `Saved. Signing secret (shown once): ${secret}` };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+export async function toggleWebhookAction(form: FormData): Promise<void> {
+  await setWebhookActive(await actor(), str(form, "id"), str(form, "active") === "yes");
+  revalidatePath("/settings/api");
+}
+
+export async function deleteWebhookAction(form: FormData): Promise<void> {
+  await deleteWebhook(await actor(), str(form, "id"));
+  revalidatePath("/settings/api");
 }

@@ -19,7 +19,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const refundable = o.lines.filter((l) => Number(l.qty) - Number(l.refunded_qty) > 0);
   return (
     <main style={{ maxWidth: 760 }}>
-      <PageHeader back={{ href: `/pos/shifts/${o.session_id}`, label: "Shift" }} title={`${o.kind === "refund" ? "Refund" : "Receipt"} ${o.number}`} sub={<>{when(o.created_at)}{o.refund_of && <> · refund of <Link href={`/pos/orders/${o.refund_of}`}>the sale</Link></>}</>} />
+      <PageHeader printable back={{ href: `/pos/shifts/${o.session_id}`, label: "Shift" }} title={`${o.kind === "refund" ? "Refund" : "Receipt"} ${o.number}`} sub={<>{when(o.created_at)}{o.refund_of && <> · refund of <Link href={`/pos/orders/${o.refund_of}`}>the sale</Link></>}</>} />
       <div className="scroll"><table className="data">
         <thead><tr><th>Item</th><th style={right}>Qty</th><th style={right}>Price</th><th style={right}>Disc %</th><th style={right}>Amount</th></tr></thead>
         <tbody>{o.lines.map((l) => <tr key={l.id}><td>{l.product_name}{Number(l.refunded_qty) > 0 && <span className="badge warn" style={{ marginLeft: 8 }}>{Number(l.refunded_qty)} refunded</span>}</td><td className="num" style={right}>{Number(l.qty)}</td><td className="num" style={right}>{l.unit_price}</td><td className="num" style={right}>{Number(l.discount_pct)}</td><td className="num" style={right}>{l.line_subtotal}</td></tr>)}</tbody>

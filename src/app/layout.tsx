@@ -7,6 +7,7 @@ import { logoutAction } from "./login/actions";
 import { catalogFor } from "@/i18n";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale } from "@/i18n/server";
+import { RegisterSw } from "./ui/register-sw";
 import { APP_NAV } from "./ui/nav";
 import { Navbar, type NavApp } from "./ui/navbar";
 import "./globals.css";
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Navbar apps={apps} user={signedIn ? session.name : null} signOut={logoutAction} />
           </Suspense>
           <div className="shell">{children}</div>
+          <RegisterSw />
         </I18nProvider>
       </body>
     </html>

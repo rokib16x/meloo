@@ -306,3 +306,14 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .lang button:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); }
 .dropdown .lang.in-menu { margin: 6px 6px 2px; justify-content: center; }
 :lang(bn) body, body:lang(bn), html:lang(bn) body { font-family: "Satoshi", "Hind Siliguri", system-ui, sans-serif; line-height: 1.65; }
+
+/* Printing: documents print as plain pages, without menus, buttons or forms. */
+@media print {
+  .topbar, .sections, .scrim, .crumbs, .actions, .no-print, .statusbar, form, button, .toolbar { display: none !important; }
+  body, .shell, main { background: #fff !important; color: #000 !important; }
+  main { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .card, table.data { box-shadow: none !important; border-color: #999 !important; }
+  .scroll { overflow: visible !important; }
+  a { color: inherit !important; text-decoration: none !important; }
+  @page { margin: 14mm; }
+}
