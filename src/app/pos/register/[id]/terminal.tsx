@@ -45,6 +45,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   const [queue, setQueue] = useState<QueuedSale[]>([]);
   const [online, setOnline] = useState(true);
   const [keepMsg, setKeepMsg] = useState("");
+  const [canKeep, setCanKeep] = useState(false);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<{ p: TillProduct; qty: number; batches: Batch[]; rx: RxLine[] } | null>(null);
   const [chosenLot, setChosenLot] = useState("");
@@ -153,6 +154,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   useEffect(() => {
     setQueue(loadQueue());
     setOnline(navigator.onLine);
+    setCanKeep("serviceWorker" in navigator && process.env.NODE_ENV === "production");
     const up = () => { setOnline(true); void sync(); };
     const down = () => setOnline(false);
     window.addEventListener("online", up);
@@ -219,7 +221,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
       <aside className="till-cart" aria-label="Sale">
         {(!online || queue.length > 0) && (
           <div className={`till-offline ${queue.some((x) => x.error) ? "bad" : ""}`} role="status">
-            <strong>{online ? "Sending saved sales" : "No connection"}</strong>
+            <strong>{online ? "Saved sales" : "No connection"}</strong>
             <span>{queue.filter((x) => !x.error).length} sale{queue.filter((x) => !x.error).length === 1 ? "" : "s"} waiting to be sent{online ? "" : ". You can keep selling."}</span>
             {online && queue.some((x) => !x.error) && <button type="button" className="btn ghost small" onClick={() => void sync()}>Send now</button>}
             {queue.filter((x) => x.error).map((x) => (
@@ -284,7 +286,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
         )}
         {method === "cash" && change > 0 && <p className="till-change num">Change {fmt(change)}</p>}
         {error && <p role="alert" className="badge bad msg">{error}</p>}
-        {typeof window !== "undefined" && "serviceWorker" in navigator && process.env.NODE_ENV === "production" && (
+        {canKeep && (
           <p className="muted"><button type="button" className="btn ghost small" onClick={() => void keepOffline()}>Keep this till available offline</button> {keepMsg}</p>
         )}
         <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < due} onClick={charge}>{pending ? "Working…" : `Charge ${fmt(total)}`}</button>
