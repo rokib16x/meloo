@@ -211,6 +211,28 @@ export async function receiveStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof rec
     return recordMove(tx, ctx, { outletId: to.outlet_id, productId: p.id, lotId, from, to, qty: d.qty, unitCost, refType: d.refType, refId: d.refId, note: d.note });
 }
 
+const returnInput = z.object({
+  productId: uuid,
+  toLocationId: uuid,
+  qty,
+  unitCost: cost.optional(),
+  refType: z.string().max(40).nullable().optional(),
+  refId: z.string().uuid().nullable().optional(),
+  note: z.string().max(500).nullable().optional(),
+});
+
+/** A customer brings goods back: stock returns from the customer place into one of our own locations. Batch-tracked products are returned through a receipt instead. */
+export async function returnStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof returnInput>): Promise<Move> {
+  const d = check(returnInput, input);
+  const p = await product(tx, ctx, d.productId);
+  if (p.tracking !== "none") throw new UserError("Batch-tracked products can't be restocked automatically. Receive them back from Inventory with their batch.");
+  await lockProduct(tx, p.id);
+  const to = await internalLocation(tx, ctx, d.toLocationId, "receiving");
+  const from = await virtualLocation(tx, ctx, "customer");
+  const unitCost = to.owner_party_id ? "0" : (d.unitCost ?? p.cost);
+  return recordMove(tx, ctx, { outletId: to.outlet_id, productId: p.id, lotId: null, from, to, qty: d.qty, unitCost, refType: d.refType, refId: d.refId, note: d.note });
+}
+
 export function receiveStock(ctx: Ctx, input: z.input<typeof receiveInput>): Promise<Move> {
   return withTenant(ctx.tenantId, (tx) => receiveStockTx(tx, ctx, input)).catch(mapStockError);
 }

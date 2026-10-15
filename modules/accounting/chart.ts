@@ -38,6 +38,7 @@ export const STARTER_ACCOUNTS: { code: string; name: string; type: AccountType; 
   { code: "5600", name: "Depreciation", type: "expense" },
   { code: "5700", name: "Bank charges", type: "expense" },
   { code: "5900", name: "Other expenses", type: "expense" },
+  { code: "5960", name: "Cash over and short", type: "expense" },
   { code: "5950", name: "Stock adjustments and wastage", type: "expense" },
 ];
 
@@ -80,4 +81,5 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   asset_vehicles: "1500",
   asset_equipment: "1510",
   other_income: "4900",
+  cash_difference: "5960",
 };

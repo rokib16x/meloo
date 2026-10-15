@@ -17,6 +17,9 @@ import purchase_billing from "./purchase_billing/manifest";
 import stock_account from "./stock_account/manifest";
 import landed_cost from "./landed_cost/manifest";
 import pack_coldchain from "./pack_coldchain/manifest";
+import pos from "./pos/manifest";
+import pos_stock from "./pos_stock/manifest";
+import pos_accounting from "./pos_accounting/manifest";
 import coldstorage from "./coldstorage/manifest";
 import fleet from "./fleet/manifest";
 import assets from "./assets/manifest";
@@ -26,6 +29,8 @@ import "./fleet_assets/hooks";
 import "./sales_billing/hooks";
 import "./purchase_billing/hooks";
 import "./stock_account/hooks";
+import "./pos_stock/hooks";
+import "./pos_accounting/hooks";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting]);
