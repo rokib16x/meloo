@@ -4,7 +4,7 @@ import { requireGroup } from "@/platform/auth/next";
 import { listRoles, listUsers } from "@/platform/identity/admin";
 import { listOutlets } from "@/platform/org/outlets";
 import { Form } from "../../../ui/form";
-import { resetPasswordAction, saveUserAction } from "../../actions";
+import { resetPasswordAction, resetTwoFactorAction, saveUserAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +85,14 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
             <input name="password" type="password" minLength={10} required autoComplete="new-password" />
           </label>
           <span className="muted">They are signed out everywhere and must choose their own password at next sign-in.</span>
+        </Form>
+      </div>
+
+      <h2>Two-factor sign-in</h2>
+      <div className="card">
+        <Form action={resetTwoFactorAction} submit="Remove two-factor">
+          <input type="hidden" name="id" value={user.id} />
+          <span className="muted">Use this if they lost their phone and their recovery codes. It is recorded in the activity log, and they are signed out.</span>
         </Form>
       </div>
     </main>

@@ -2,6 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { checkPasswordPolicy, hashPassword, verifyPassword } from "./password";
+import { sign, unsign } from "./secrets";
+import { hasTwoFactorTx, verifySecondFactorTx } from "./twofactor";
+import { rateKey, rateLimit } from "../security/ratelimit";
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_FAILED_LOGINS = 5;
@@ -57,11 +60,30 @@ export async function changeOwnPassword(user: SessionUser, current: string, next
   });
 }
 
-/**
- * Check credentials and open a session. Every failure looks the same to the caller (null):
- * unknown company, unknown user, wrong password, inactive user and locked account are not distinguishable.
- */
+export type LoginResult = { kind: "session"; login: Login } | { kind: "second_factor"; challenge: string };
+export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+/** Open a session for a user (after the password, and the second factor when they have one). */
+async function openSession(tx: Tx, tenantId: string, u: { id: string; name: string; email: string; must_change_password: boolean }): Promise<Login> {
+  const secret = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  await tx.query("INSERT INTO session (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, u.id, sha256(secret), expiresAt]);
+  await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'login.ok','user',$3)", [tenantId, u.id, u.id]);
+  return { token: `${tenantId}.${secret}`, expiresAt, user: { tenantId, userId: u.id, name: u.name, email: u.email, mustChangePassword: u.must_change_password } };
+}
+
+/** For callers that only handle password sign-in: people with two-factor can't get a session this way. */
 export async function login(slug: string, email: string, password: string): Promise<Login | null> {
+  const r = await beginLogin(slug, email, password);
+  return r?.kind === "session" ? r.login : null;
+}
+
+/**
+ * Check the password. A person without two-factor gets their session; a person with it gets a five-minute challenge to
+ * answer with a code. Every failure looks the same to the caller (null): unknown company, unknown user, wrong password,
+ * inactive user and locked account are not distinguishable.
+ */
+export async function beginLogin(slug: string, email: string, password: string): Promise<LoginResult | null> {
   const t = await appPool().query("SELECT tenant_id_by_slug($1) AS id", [slug.trim().toLowerCase()]);
   const tenantId = t.rows[0]?.id as string | null;
   if (!tenantId) {
@@ -98,11 +120,25 @@ export async function login(slug: string, email: string, password: string): Prom
     }
 
     await tx.query("UPDATE app_user SET failed_logins = 0, locked_until = NULL WHERE id = $1", [u.id]);
-    const secret = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-    await tx.query("INSERT INTO session (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, u.id, sha256(secret), expiresAt]);
-    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'login.ok','user',$3)", [tenantId, u.id, u.id]);
-    return { token: `${tenantId}.${secret}`, expiresAt, user: { tenantId, userId: u.id as string, name: u.name, email: u.email, mustChangePassword: u.must_change_password } };
+    if (await hasTwoFactorTx(tx, u.id)) return { kind: "second_factor" as const, challenge: sign(`${tenantId}.${u.id}`, CHALLENGE_TTL_MS) };
+    return { kind: "session" as const, login: await openSession(tx, tenantId, u) };
+  });
+}
+
+/** Answer the challenge with a code from the app or a recovery code. Wrong guesses are limited per account. */
+export async function completeSecondFactor(challenge: string, code: string): Promise<Login | null> {
+  const payload = unsign(challenge);
+  const [tenantId, userId] = payload?.split(".") ?? [];
+  if (!tenantId || !userId || !UUID.test(tenantId) || !UUID.test(userId)) return null;
+  const v = await rateLimit(rateKey("totp", userId), { limit: 6, windowSec: 10 * 60 });
+  if (!v.ok) return null;
+  return withTenant(tenantId, async (tx) => {
+    const u = (await tx.query("SELECT id, name, email, must_change_password FROM app_user WHERE id = $1 AND is_active", [userId])).rows[0];
+    if (!u || !(await verifySecondFactorTx(tx, userId, code))) {
+      if (u) await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'login.2fa_failed','user',$3)", [tenantId, userId, userId]);
+      return null;
+    }
+    return openSession(tx, tenantId, u);
   });
 }
 

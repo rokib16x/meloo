@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
+import { adminResetTwoFactor } from "@/platform/auth/twofactor";
 import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
@@ -118,4 +119,14 @@ export async function saveOutletAction(_p: Result, form: FormData): Promise<Resu
   }
   revalidatePath("/settings/outlets");
   return { ok: true, message: "Saved." };
+}
+
+export async function resetTwoFactorAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireGroup("base.security_admin");
+  try {
+    await adminResetTwoFactor(s, str(form, "id"));
+  } catch (err) {
+    return failure(err);
+  }
+  return { ok: true, message: "Two-factor removed. They were signed out and can set it up again." };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { loginAction, type LoginState } from "./actions";
+import { loginAction, secondFactorAction, type LoginState } from "./actions";
 
 export interface DemoHint {
   company: string;
@@ -11,8 +11,21 @@ export interface DemoHint {
 
 export function LoginForm({ demo }: { demo?: DemoHint }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, undefined);
+  const [code, codeAction, codePending] = useActionState<LoginState, FormData>(secondFactorAction, undefined);
   const [v, setV] = useState({ company: "", email: "", password: "" });
+  const challenge = code?.challenge ?? state?.challenge;
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
+  if (challenge) {
+    return (
+      <form action={codeAction} className="card form" noValidate>
+        <input type="hidden" name="challenge" value={challenge} />
+        <p>Open your authenticator app and enter the 6-digit code for Meloo. Lost your phone? Use one of your recovery codes instead.</p>
+        <label>Code<input name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required /></label>
+        {code?.error && <p role="alert" className="badge bad msg">{code.error}</p>}
+        <button className="btn" type="submit" disabled={codePending}>{codePending ? "Checking…" : "Sign in"}</button>
+      </form>
+    );
+  }
   return (
     <>
       <form action={action} className="card form" noValidate>
