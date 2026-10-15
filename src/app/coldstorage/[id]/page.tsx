@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Attachments } from "../../ui/attachments";
+import { RecordExtras } from "../../ui/record-extras";
 import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { getContract, listCharges, listRuns, listSnapshots, weightSeries } from "@modules/coldstorage/service";
@@ -91,7 +91,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <h2>Weight held, last 30 days</h2>
       <div className="scroll"><table className="data"><thead><tr><th>Day</th><th style={{ textAlign: "right" }}>kg at close</th><th>Saved</th></tr></thead>
         <tbody>{[...series].reverse().map((d) => <tr key={d.day}><td>{d.day}</td><td className="num" style={{ textAlign: "right" }}>{d.kg}</td><td>{savedDays.has(d.day) ? "✓" : ""}</td></tr>)}</tbody></table></div>
-          <Attachments session={s} entity="coldstorage.contract" recordId={id} />
+          <RecordExtras session={s} entity="coldstorage.contract" recordId={id} />
     </main>
   );
 }

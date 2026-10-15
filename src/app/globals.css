@@ -294,3 +294,7 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .files { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .files li { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 .upload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.kv { margin: 0; display: grid; gap: 8px; }
+.kv > div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
+.kv dt { color: var(--text-muted); font-weight: 700; font-size: .8125rem; }
+.kv dd { margin: 0; }

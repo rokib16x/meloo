@@ -52,7 +52,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/settings": {
     icon: "settings",
     color: "#5e5a75",
-    sections: [{ label: "General", href: "/settings" }, { label: "Users", href: "/settings/users" }, { label: "Roles", href: "/settings/roles" }, { label: "Outlets", href: "/settings/outlets" }, { label: "Audit", href: "/settings/audit" }, { label: "Outbox", href: "/settings/outbox" }, { label: "Jobs", href: "/settings/jobs" }],
+    sections: [{ label: "General", href: "/settings" }, { label: "Users", href: "/settings/users" }, { label: "Roles", href: "/settings/roles" }, { label: "Outlets", href: "/settings/outlets" }, { label: "Audit", href: "/settings/audit" }, { label: "Outbox", href: "/settings/outbox" }, { label: "Extra details", href: "/settings/fields" }, { label: "Jobs", href: "/settings/jobs" }],
   },
 };
 

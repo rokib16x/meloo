@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Attachments } from "../../ui/attachments";
+import { RecordExtras } from "../../ui/record-extras";
 import { notFound } from "next/navigation";
 import { getParty } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
@@ -38,7 +38,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           </div>
         </>
       )}
-          <Attachments session={s} entity="contacts.party" recordId={id} />
+          <RecordExtras session={s} entity="contacts.party" recordId={id} />
     </main>
   );
 }

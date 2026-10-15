@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Attachments } from "../../ui/attachments";
+import { RecordExtras } from "../../ui/record-extras";
 import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
@@ -127,7 +127,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           ))}
         </>
       )}
-          <Attachments session={s} entity="sales.order" recordId={id} />
+          <RecordExtras session={s} entity="sales.order" recordId={id} />
     </main>
   );
 }

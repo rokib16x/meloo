@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
 import { adminResetTwoFactor } from "@/platform/auth/twofactor";
 import { retryJob } from "@/platform/jobs";
+import { createField, FieldError, updateField } from "@/platform/customfields/service";
+import { catalogue } from "@modules/index";
 import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
@@ -137,4 +139,31 @@ export async function retryJobAction(_p: Result, form: FormData): Promise<Result
   const ok = await retryJob(s.tenantId, str(form, "id")).catch(() => false);
   revalidatePath("/settings/jobs");
   return ok ? { ok: true, message: "Queued to run again." } : { ok: false, message: "That job can't be retried." };
+}
+
+export async function createFieldAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireGroup("base.security_admin");
+  try {
+    await createField(s, catalogue, {
+      entity: str(form, "entity"), label: str(form, "label"), type: str(form, "type") as "text", help: str(form, "help") || undefined,
+      options: str(form, "options").split("\n").map((x) => x.trim()).filter(Boolean), required: form.get("required") === "on",
+    });
+  } catch (err) {
+    if (err instanceof FieldError) return { ok: false, message: err.message };
+    return failure(err);
+  }
+  revalidatePath("/settings/fields");
+  return { ok: true, message: "Field added." };
+}
+
+export async function toggleFieldAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireGroup("base.security_admin");
+  try {
+    await updateField(s, str(form, "id"), { isActive: str(form, "active") === "yes" });
+  } catch (err) {
+    if (err instanceof FieldError) return { ok: false, message: err.message };
+    return failure(err);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Saved." };
 }
