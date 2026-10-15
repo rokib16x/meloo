@@ -69,3 +69,28 @@ describe("bank reconciliation", () => {
     await expect(autoMatch(reader, bank.id)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
+
+describe("one bank line, several entries", () => {
+  it("matches a deposit that bundles several receipts, finds the combination, and undoes it all", async () => {
+    const { matchMany, suggestCombination, openBookLines } = await import("../modules/accounting/bank");
+    await book("2026-04-01", "300.25", "0.00");
+    await book("2026-04-02", "450.00", "0.00");
+    await book("2026-04-03", "250.25", "0.00");
+    await book("2026-04-03", "999.00", "0.00"); // not part of the deposit
+    await importStatement(boss, bank.id, "date,description,amount\n2026-04-04,Deposit slip,1000.50\n");
+    const line = (await listStatementLines(boss, bank.id, "open")).find((l) => l.amount === "1000.50")!;
+    expect(await candidatesFor(boss, line.id)).toEqual([]); // no single entry makes 1,000.50
+    const combo = (await suggestCombination(boss, line.id))!;
+    expect(combo.map((c) => c.amount).sort()).toEqual(["250.25", "300.25", "450.00"]);
+    const books = await openBookLines(boss, bank.id, "2026-04-04");
+    await expect(matchMany(boss, line.id, [combo[0]!.line_id, books.find((b) => b.amount === "999.00")!.line_id])).rejects.toThrow(/add up to/);
+    await matchMany(boss, line.id, combo.map((c) => c.line_id));
+    const matched = (await listStatementLines(boss, bank.id, "matched")).find((l) => l.id === line.id)!;
+    expect(matched.matched_count).toBe(3);
+    // each entry is used once
+    expect((await openBookLines(boss, bank.id, "2026-04-04")).map((b) => b.amount)).toEqual(["999.00", "1000.00"]); // 1,000.00 is the entry left open earlier
+    await unmatchLine(boss, line.id);
+    expect((await openBookLines(boss, bank.id, "2026-04-04")).length).toBe(5);
+    await expect(matchMany(reader, line.id, combo.map((c) => c.line_id))).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});

@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.11.0",
+  version: "0.12.0",
   label: "Accounting",
   category: "Finance",
   application: true,
@@ -20,7 +20,7 @@ export default defineModule({
     "accounting.recurring": { table: "recurring_entry", shared: true },
     "accounting.budget": { table: "budget_line", shared: true },
   },
-  ownedTables: ["currency_rate", "currency", "company_currency", "fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
+  ownedTables: ["bank_match_extra", "currency_rate", "currency", "company_currency", "fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
   // The ledger is history: once there are entries, uninstalling is refused (disable instead).
   appendOnlyTables: ["move_line_tag", "move_line", "move"],
   groups: [
