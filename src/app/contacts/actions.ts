@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createParty, deleteParty, updateParty, type PartyInput } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
+import { UserError } from "@/platform/errors";
 import { failure, type Result } from "../ui/result";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -54,4 +55,17 @@ export async function deleteContactAction(_p: Result, form: FormData): Promise<R
   }
   revalidatePath("/contacts");
   redirect("/contacts");
+}
+
+export async function invitePortalAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  const id = String(f.get("id") ?? "");
+  try {
+    const { inviteToPortal } = await import("@modules/billing/portal");
+    await inviteToPortal(s, { partyId: id });
+  } catch (e) {
+    if (e instanceof UserError) redirect(`/contacts/${id}?portalError=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  redirect(`/contacts/${id}?portal=1`);
 }

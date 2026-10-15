@@ -7,6 +7,7 @@ import { visibleMenus } from "@/platform/security/authorize";
 import { userHasGroup } from "@/platform/auth/next";
 import { APP_NAV, FALLBACK } from "./ui/nav";
 import { AppIcon } from "./ui/icons";
+import { overviewFor } from "@modules/base/overview";
 import { HeroSceneLazy } from "./ui/hero-scene-lazy";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function Home() {
   const menus = (await withTenant(session.tenantId, (tx) => visibleMenus(tx, session))).filter((m) => m.route && APP_NAV[m.route]);
   // A brand-new company has nothing switched on yet: offer to set it up for its kind of business.
   const onlyAdmin = menus.every((m) => m.route === "/apps" || m.route === "/settings");
+  const figures = onlyAdmin ? [] : await overviewFor(session).catch(() => []);
   const canSetUp = onlyAdmin && (await userHasGroup(session, "base.apps_admin"));
   return (
     <main>
@@ -38,6 +40,16 @@ export default async function Home() {
           <h3>{t("Welcome. What kind of business is this?")}</h3>
           <p className="lead">{t("Pick a restaurant, shop, pharmacy, chain, interior company and more, and Meloo switches on the right apps and roles, with sample data if you like.")}</p>
           <p><Link className="btn lg" href="/apps/bundles">{t("Set up my business")}</Link></p>
+        </section>
+      )}
+      {figures.length > 0 && (
+        <section className="figures" aria-label={t("Overview")}>
+          {figures.map((f) => (
+            <Link key={f.key} href={f.href} className={`figure ${f.tone ?? ""}`}>
+              <span className="muted">{t(f.label)}</span>
+              <strong className="num">{f.value}</strong>
+            </Link>
+          ))}
         </section>
       )}
       {menus.length === 0 ? (

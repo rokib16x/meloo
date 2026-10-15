@@ -321,3 +321,8 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .till-offline { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2, rgba(120, 120, 128, 0.12)); }
 .till-offline.bad { outline: 1px solid var(--bad, #c0392b); }
 .till-vouchers { display: grid; gap: 8px; border: 1px dashed var(--line, rgba(120, 120, 128, 0.4)); border-radius: 12px; padding: 10px 12px; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.figure { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; background: var(--surface-2, rgba(120, 120, 128, 0.12)); text-decoration: none; color: inherit; }
+.figure strong { font-size: 24px; font-weight: 700; }
+.figure.warn strong { color: var(--warn, #b7791f); }

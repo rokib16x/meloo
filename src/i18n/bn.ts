@@ -210,4 +210,9 @@ export const bn: Record<string, string> = {
   "Gift cards": "গিফট কার্ড",
   "What to buy": "কী কিনতে হবে",
   "Supplier prices": "সরবরাহকারীর দাম",
+  "Invoiced this month": "এই মাসে ইনভয়েস",
+  "Overdue from customers": "গ্রাহকের কাছে বকেয়া",
+  "Till sales this month": "এই মাসে বিক্রয় কেন্দ্রের বিক্রি",
+  "Products low on stock": "কম মজুদের পণ্য",
+  "Purchase orders in progress": "চলমান ক্রয় অর্ডার",
 };

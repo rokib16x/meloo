@@ -6,24 +6,38 @@ import { requireSession } from "@/platform/auth/next";
 import { NotFoundError } from "@/platform/data/crud";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
-import { deleteContactAction } from "../actions";
+import { withTenant } from "@/platform/db/tx";
+import { deleteContactAction, invitePortalAction } from "../actions";
 import { ContactForm } from "../contact-form";
 
 export const dynamic = "force-dynamic";
 
-export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ContactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ portal?: string; portalError?: string }> }) {
+  const sp = await searchParams;
   const { id } = await params;
   const s = await requireSession();
   const party = await getParty(s, id).catch((e) => {
     if (e instanceof NotFoundError || e?.name === "ForbiddenError" || /invalid input syntax/.test(String(e?.message))) notFound();
     throw e;
   });
+  const portalOn = party.is_customer && (await userCan(s, "billing.invoice", "write")) && !!(await withTenant(s.tenantId, (tx) => tx.query("SELECT 1 FROM module_state WHERE module = 'billing' AND state = 'installed'"))).rowCount;
   const [canEdit, canDelete] = await Promise.all([userCan(s, "contacts.party", "write"), userCan(s, "contacts.party", "delete")]);
   return (
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">← Contacts</Link></nav>
       <h1>{party.name}</h1>
       <div className="card"><ContactForm party={party} readOnly={!canEdit} access={await partyAccess(s)} /></div>
+      {portalOn && (
+        <>
+          <h2>Customer portal</h2>
+          <div className="card">
+            <p className="muted">Let this customer sign in to see their own invoices and what they owe. They get an email with a link to choose a password.</p>
+            {sp.portal && <p role="status" className="badge ok msg">Invitation queued.</p>}
+            {sp.portalError && <p role="alert" className="badge bad msg">{sp.portalError}</p>}
+            <form action={invitePortalAction}><input type="hidden" name="id" value={party.id} /><button className="btn" type="submit">Invite to the portal</button></form>
+          </div>
+        </>
+      )}
       {canDelete && (
         <>
           <h2>Delete contact</h2>

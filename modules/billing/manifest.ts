@@ -13,7 +13,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "billing",
-  version: "0.4.0",
+  version: "0.5.0",
   label: "Invoicing",
   category: "Finance",
   application: true,
@@ -23,11 +23,13 @@ export default defineModule({
     "billing.payment": { table: "payment", outletColumn: "outlet_id" },
     "billing.setup": { table: "tax", shared: true },
   },
-  ownedTables: ["tax", "payment_term", "followup_log", "party_fiscal_position", "fiscal_position_map", "fiscal_position"],
+  ownedTables: ["portal_link", "tax", "payment_term", "followup_log", "party_fiscal_position", "fiscal_position_map", "fiscal_position"],
   appendOnlyTables: ["invoice_allocation", "invoice_line", "payment", "invoice"],
   groups: [
     { key: "billing.reader", label: "Invoicing: Read only", implies: ["accounting.reader", "catalog.user", "contacts.reader"], scopable: true },
     { key: "billing.user", label: "Invoicing: Billing clerk (invoices, bills, payments)", implies: ["billing.reader"], scopable: true },
+    // A customer signed in to see their own invoices. Holds no permission on invoices themselves: the portal pages read through the customer link.
+    { key: "billing.portal", label: "Customer portal (their own invoices only)", implies: ["base.user"] },
     { key: "billing.manager", label: "Invoicing: Manager (cancel, un-apply payments)", implies: ["billing.user"], scopable: true },
   ],
   acl: [
@@ -42,11 +44,15 @@ export default defineModule({
     { group: "billing.manager", entity: "billing.invoice", read: true, write: true, create: true, delete: true, actions: ["post", "cancel"] },
     { group: "billing.manager", entity: "billing.payment", read: true, create: true, actions: ["pay", "cancel", "unapply"] },
   ],
-  menus: [{ key: "billing.root", label: "Invoicing", route: "/billing", groups: ["billing.reader"], sequence: 55 }],
+  menus: [
+    { key: "billing.root", label: "Invoicing", route: "/billing", groups: ["billing.reader"], sequence: 55 },
+    { key: "billing.portal", label: "My account", route: "/portal", groups: ["billing.portal"], sequence: 5 },
+  ],
   roles: [
     { name: "Invoicing Reader", groups: ["billing.reader"] },
     { name: "Billing Clerk", groups: ["billing.user"] },
     { name: "Billing Manager", groups: ["billing.manager"] },
+    { name: "Portal Customer", groups: ["billing.portal"] },
   ],
   async install({ tx, tenantId }) {
     await seedDefaults(tx, tenantId);

@@ -21,6 +21,13 @@ export const MAIL_TEMPLATES: Record<string, TemplateDef> = {
     subject: "You have been invited to Meloo",
     body: "Hello {name},\n\nYou have been given an account on Meloo. Open this link within three days to choose your password:\n\n{link}\n",
   },
+  portal_invite: {
+    label: "Customer portal invitation",
+    about: "Sent when you invite a customer to see their invoices online.",
+    vars: ["name", "company", "link"],
+    subject: "Your invoices from {company}",
+    body: "Hello {name},\n\n{company} has given you an online account where you can see your invoices and what is still owed. Open this link within three days to choose your password:\n\n{link}\n",
+  },
   followup: {
     label: "Overdue reminder",
     about: "Sent to a customer with overdue invoices.",
