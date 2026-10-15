@@ -182,3 +182,15 @@ export async function assignPositionAction(f: FormData): Promise<void> {
   await assignFiscalPosition(s, str(f, "partyId"), str(f, "positionId") || null);
   revalidatePath("/billing/settings");
 }
+
+export async function revalueAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const { revalueForeignBalances } = await import("@modules/billing/revaluation");
+    const r = await revalueForeignBalances(s, { asOf: str(f, "asOf") });
+    revalidatePath("/billing", "layout");
+    return { ok: true, message: `Done. ${r.lines} balance${r.lines === 1 ? "" : "s"} revalued; net ${Number(r.net) >= 0 ? "gain" : "loss"} ${r.net.replace("-", "")}. It reverses the next day.` };
+  } catch (e) {
+    return failure(e);
+  }
+}

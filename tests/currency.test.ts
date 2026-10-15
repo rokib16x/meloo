@@ -112,3 +112,34 @@ describe("vat in dollars", () => {
     expect(v.output_vat).toBe("1575.00"); // 15 dollars at 105
   });
 });
+
+describe("period-end revaluation", () => {
+  it("shows the unrealised gain or loss on open foreign balances and reverses it the next day", async () => {
+    const { revalueForeignBalances, listRevaluations } = await import("../modules/billing/revaluation");
+    // State by now: Alpha-style open USD items from the tests above exist; compare before and after on a clean customer.
+    const c2 = (await createParty(boss, { name: "Reval Co", isCustomer: true })).id;
+    const s2 = (await createParty(boss, { name: "Reval Supplier", isSupplier: true })).id;
+    await setRate(boss, { code: "USD", date: "2026-03-20", rate: "130" });
+    const open = await invoice("out_invoice", c2, "2026-03-10", "100", "USD"); // booked at 105 = 10,500
+    const bill = await invoice("in_bill", s2, "2026-03-10", "50", "USD"); // 5,250
+    expect(open.fx_rate).toBe("105.00000000");
+    const before = await trialBalance(boss, { to: "2026-03-25" });
+    const r = await revalueForeignBalances(boss, { asOf: "2026-03-25" });
+    // everything open in USD is worth more at 130, customers' dollars as a gain and suppliers' as a loss; the net is what we check against the ledger
+    const afterDay = await trialBalance(boss, { to: "2026-03-25" });
+    const gainAfter = Number(afterDay.rows.find((x) => x.code === "4950")?.balance ?? 0) - Number(before.rows.find((x) => x.code === "4950")?.balance ?? 0);
+    const lossAfter = Number(afterDay.rows.find((x) => x.code === "5970")?.balance ?? 0) - Number(before.rows.find((x) => x.code === "5970")?.balance ?? 0);
+    expect(-gainAfter + -lossAfter).toBe(Number(r.net)); // gains are credits (negative balance), losses debits
+    expect(afterDay.total_debit).toBe(afterDay.total_credit);
+    const reversed = await trialBalance(boss, { to: "2026-03-26" });
+    expect(Number(reversed.rows.find((x) => x.code === "4950")?.balance ?? 0)).toBe(Number(before.rows.find((x) => x.code === "4950")?.balance ?? 0));
+    expect(Number(reversed.rows.find((x) => x.code === "5970")?.balance ?? 0)).toBe(Number(before.rows.find((x) => x.code === "5970")?.balance ?? 0));
+    // the customer now owes what 100 dollars are worth at 130, and the supplier is owed what 50 dollars are worth
+    expect((await partyBalances(boss, "receivable", "2026-03-25")).find((x) => x.party_name === "Reval Co")?.balance).toBe("13000.00");
+    expect((await partyBalances(boss, "payable", "2026-03-25")).find((x) => x.party_name === "Reval Supplier")?.balance).toBe("6500.00");
+    expect((await partyBalances(boss, "receivable", "2026-03-26")).find((x) => x.party_name === "Reval Co")?.balance).toBe("10500.00");
+    await expect(revalueForeignBalances(boss, { asOf: "2026-03-25" })).rejects.toThrow(/already revalued/);
+    expect((await listRevaluations(boss))[0]).toMatchObject({ as_of: "2026-03-25" });
+    void bill;
+  });
+});

@@ -217,4 +217,5 @@ export const bn: Record<string, string> = {
   "Purchase orders in progress": "চলমান ক্রয় অর্ডার",
   "My invoices": "আমার ইনভয়েস",
   "My account": "আমার অ্যাকাউন্ট",
+  "FX revaluation": "বিনিময় পুনর্মূল্যায়ন",
 };
