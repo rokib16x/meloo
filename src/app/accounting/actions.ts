@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
 } from "@modules/accounting/service";
+import { addCurrency, setCurrencyActive, setRate } from "@modules/accounting/currency";
 import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, unmatchLine } from "@modules/accounting/bank";
 import { requireSession } from "@/platform/auth/next";
@@ -175,4 +176,30 @@ export async function closeYearAction(_p: Result, f: FormData): Promise<Result> 
   } catch (e) {
     return failure(e);
   }
+}
+
+export async function addCurrencyAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await addCurrency(s, { code: str(f, "code"), name: str(f, "name"), symbol: str(f, "symbol") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/currencies");
+  return { ok: true, message: "Currency added. Now give it a rate." };
+}
+export async function setRateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await setRate(s, { code: str(f, "code"), date: str(f, "date"), rate: str(f, "rate") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/currencies");
+  return { ok: true, message: "Rate saved." };
+}
+export async function toggleCurrencyAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setCurrencyActive(s, str(f, "code"), str(f, "active") === "yes");
+  revalidatePath("/accounting/currencies");
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
@@ -47,6 +47,8 @@ export async function saveInvoiceAction(_p: Result, f: FormData): Promise<Result
       partyId: str(f, "partyId"),
       invoiceDate: str(f, "invoiceDate"),
       termsDays: Number(str(f, "termsDays") || 0),
+      currency: str(f, "currency"),
+      fxRate: str(f, "fxRate"),
       ref: str(f, "ref"),
       note: str(f, "note"),
       originalInvoiceId: str(f, "originalInvoiceId"),
@@ -94,8 +96,12 @@ export async function registerPaymentAction(_p: Result, f: FormData): Promise<Re
   const s = await requireSession();
   const invoiceId = str(f, "invoiceId");
   return run(
-    () =>
-      registerPayment(s, {
+    async () => {
+      // Paying one invoice means paying in that invoice's currency.
+      const currency = str(f, "currency") || (invoiceId ? ((await getInvoice(s, invoiceId)).currency ?? "") : "");
+      await registerPayment(s, {
+        currency,
+        fxRate: str(f, "fxRate"),
         kind: str(f, "kind") === "out" ? "out" : "in",
         partyId: str(f, "partyId"),
         amount: str(f, "amount"),
@@ -105,7 +111,8 @@ export async function registerPaymentAction(_p: Result, f: FormData): Promise<Re
         ref: str(f, "ref"),
         allocations: invoiceId ? [{ invoiceId, amount: str(f, "amount") }] : [],
         autoApply: !invoiceId && f.get("autoApply") === "yes",
-      }),
+      });
+    },
     "Payment recorded.",
     str(f, "after") || undefined,
   );

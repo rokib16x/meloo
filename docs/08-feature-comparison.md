@@ -9,7 +9,7 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 | Chart of accounts, journals, double-entry ledger, posted entries immutable, period lock | Done |
 | Customer invoices, supplier bills, credit and debit notes, payments, allocation | Done |
 | Payment terms | Done (named terms with days until due; no instalment splits or early-payment discounts) |
-| Taxes master (named rates, sales or purchase) | Done (rates only; no price-included taxes, groups or withholding) |
+| Taxes master (named rates, sales or purchase) | Done (named rates; prices that already include tax are supported per document; no tax groups or withholding) |
 | Aged receivables and payables, VAT report | Done |
 | Trial balance, profit and loss, balance sheet, general ledger | Done |
 | Partner ledger | Done |
@@ -20,10 +20,10 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 | Budgets and budget against actual | Done (per account and month; no analytic budgets) |
 | Customer follow-ups (overdue reminders) | Done (three levels by lateness, once a week at most; sent by email) |
 | Fixed assets and depreciation | Done |
-| Multi-currency and exchange differences | Missing |
-| Fiscal positions (tax mapping by customer) | Missing |
-| Year-end closing entry, fiscal years | Missing (period lock exists) |
-| Batch payments, SEPA or bank file export | Missing |
+| Multi-currency and exchange differences | Done (invoices and payments in a foreign currency, converted at the day's rate; gain or loss booked when a payment settles at a different rate; a payment must be in the invoice's currency; no revaluation of open balances at period end) |
+| Fiscal positions (tax mapping by customer) | Done (rate swaps) |
+| Year-end closing entry | Done (closes calendar-style years in order; reports keep showing the closed year) |
+| Batch payments | Done (pay or collect many invoices at once; no bank file export) |
 | Cash rounding, cash discounts | Missing |
 | Electronic invoicing formats | Missing |
 

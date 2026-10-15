@@ -6,7 +6,7 @@ import { Form } from "../ui/form";
 import { LinesEditor } from "../ui/lines-editor";
 import { saveInvoiceAction } from "./actions";
 
-export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensions, taxes = [], terms = [] }: {
+export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensions, taxes = [], terms = [], currencies = [] }: {
   invoice?: InvoiceView;
   kind: string;
   parties: Party[];
@@ -15,6 +15,7 @@ export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensi
   dimensions: Dimension[];
   taxes?: Tax[];
   terms?: PaymentTerm[];
+  currencies?: { code: string; name: string; is_base: boolean }[];
 }) {
   const out = kind === "out_invoice" || kind === "out_refund";
   const today = new Date().toISOString().slice(0, 10);
@@ -29,6 +30,12 @@ export function InvoiceForm({ invoice, kind, parties, products, outlets, dimensi
         <label>Payment terms<select name="termsDays" defaultValue="0">{terms.map((t) => <option key={t.id} value={t.days}>{t.name}{t.days ? ` (${t.days} days)` : ""}</option>)}</select></label>
       ) : (
         <label>Payment terms (days until due)<input name="termsDays" type="number" min={0} max={365} defaultValue={0} /></label>
+      )}
+      {currencies.length > 1 && (
+        <>
+          <label>Currency<select name="currency" defaultValue={invoice?.currency ?? ""}>{currencies.map((c) => <option key={c.code} value={c.is_base ? "" : c.code}>{c.code} · {c.name}</option>)}</select></label>
+          <label>Exchange rate<input name="fxRate" inputMode="decimal" placeholder="Leave empty to use the rate of the day" defaultValue={invoice?.currency ? Number(invoice.fx_rate) : ""} /></label>
+        </>
       )}
       {!out && <label>Supplier&apos;s invoice number<input name="ref" defaultValue={invoice?.ref ?? ""} /></label>}
       {dimensions.map((d) => (

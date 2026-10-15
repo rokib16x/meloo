@@ -29,6 +29,7 @@ export const STARTER_ACCOUNTS: { code: string; name: string; type: AccountType; 
   { code: "4200", name: "Transport income", type: "income" },
   { code: "4300", name: "Interior project income", type: "income" },
   { code: "4900", name: "Other income", type: "income" },
+  { code: "4950", name: "Exchange rate gains", type: "income" },
   { code: "5000", name: "Cost of goods sold", type: "expense" },
   { code: "5100", name: "Duty and import charges", type: "expense" },
   { code: "5110", name: "Site materials", type: "expense" },
@@ -44,6 +45,7 @@ export const STARTER_ACCOUNTS: { code: string; name: string; type: AccountType; 
   { code: "5700", name: "Bank charges", type: "expense" },
   { code: "5900", name: "Other expenses", type: "expense" },
   { code: "5960", name: "Cash over and short", type: "expense" },
+  { code: "5970", name: "Exchange rate losses", type: "expense" },
   { code: "5950", name: "Stock adjustments and wastage", type: "expense" },
 ];
 
@@ -87,6 +89,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   asset_equipment: "1510",
   other_income: "4900",
   cash_difference: "5960",
+  fx_gain: "4950",
+  fx_loss: "5970",
   project_income: "4300",
   project_materials: "5110",
   project_labour: "5120",

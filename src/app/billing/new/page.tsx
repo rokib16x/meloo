@@ -4,6 +4,7 @@ import { catalogue } from "@modules/index";
 import { listDimensions } from "@modules/accounting/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
+import { activeCurrencies } from "@modules/accounting/currency";
 import { listTaxes, listTerms } from "@modules/billing/service";
 import { requireSession } from "@/platform/auth/next";
 import { outletChoices } from "@/platform/org/outlets";
@@ -23,12 +24,12 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
     outletChoices(s, catalogue, "billing.invoice", "create"),
     listDimensions(s).catch(() => []),
   ]);
-  const [taxes, terms] = await Promise.all([listTaxes(s, { forKind: kind === "in_bill" ? "purchase" : "sales" }).catch(() => []), listTerms(s).catch(() => [])]);
+  const [taxes, terms, currencies] = await Promise.all([listTaxes(s, { forKind: kind === "in_bill" ? "purchase" : "sales" }).catch(() => []), listTerms(s).catch(() => []), activeCurrencies(s).catch(() => [])]);
   return (
     <main style={{ maxWidth: 900 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href={`/billing?type=${kind === "in_bill" ? "supplier" : "customer"}`}>← Back</Link></nav>
       <h1>{kind === "in_bill" ? "New supplier bill" : "New customer invoice"}</h1>
-      <div className="card"><InvoiceForm kind={kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} taxes={taxes} terms={terms} /></div>
+      <div className="card"><InvoiceForm kind={kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} taxes={taxes} terms={terms} currencies={currencies} /></div>
     </main>
   );
 }

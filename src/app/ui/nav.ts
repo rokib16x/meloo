@@ -39,7 +39,7 @@ export const APP_NAV: Record<string, AppNav> = {
     sections: [
       { label: "Overview", href: "/accounting" }, { label: "Journal entries", href: "/accounting/entries" }, { label: "Accounts", href: "/accounting/accounts" },
       { label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" },
-      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }, { label: "Partner ledger", href: "/accounting/reports/partner" }, { label: "Budget", href: "/accounting/budget" }, { label: "Recurring", href: "/accounting/recurring" }, { label: "Year end", href: "/accounting/year-end" }, { label: "Settings", href: "/accounting/settings" },
+      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }, { label: "Partner ledger", href: "/accounting/reports/partner" }, { label: "Budget", href: "/accounting/budget" }, { label: "Recurring", href: "/accounting/recurring" }, { label: "Year end", href: "/accounting/year-end" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Settings", href: "/accounting/settings" },
     ],
   },
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },

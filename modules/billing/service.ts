@@ -11,6 +11,7 @@ import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/sec
 import { catalogue } from "../index";
 import { mapLedgerError, postSystemEntryTx, reverseSystemEntryTx, settingsTx } from "../accounting/service";
 import type { Party } from "../contacts/service";
+import { baseCurrencyTx, rateOnTx } from "../accounting/currency";
 import type { Product } from "../catalog/service";
 
 const INVOICE = "billing.invoice";
@@ -40,6 +41,10 @@ export interface Invoice {
   subtotal: string;
   tax_total: string;
   total: string;
+  /** Currency code of the amounts, or null for the company's base currency. */
+  currency: string | null;
+  /** Base currency per one unit of the document's currency (1 for base). */
+  fx_rate: string;
   move_id: string | null;
   created_by: string;
   posted_at: string | null;
@@ -85,6 +90,8 @@ export interface Payment {
   journal_id: string;
   payment_date: string;
   amount: string;
+  currency: string | null;
+  fx_rate: string;
   ref: string | null;
   memo: string | null;
   move_id: string;
@@ -114,6 +121,10 @@ const invoiceInput = z.object({
   invoiceDate: isoDate,
   dueDate: isoDate.optional().or(z.literal("").transform(() => undefined)),
   termsDays: z.coerce.number().int().min(0).max(365).default(0),
+  /** Three-letter code of a foreign currency; leave out for the base currency. */
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal("").transform(() => undefined)),
+  /** Base currency per one unit of the currency; left out, the latest rate on the invoice date is used. */
+  fxRate: z.string().trim().regex(/^\d{1,12}(\.\d{1,8})?$/, "Enter the exchange rate as a number like 110.25.").optional().or(z.literal("").transform(() => undefined)),
   ref: z.string().trim().max(100).optional(),
   note: z.string().trim().max(2000).optional(),
   originalInvoiceId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -192,7 +203,23 @@ export async function saveInvoiceTx(tx: Tx, ctx: Ctx, raw: InvoiceInput): Promis
   const due = d.dueDate ?? (await tx.query("SELECT ($1::date + $2::int)::text AS d", [d.invoiceDate, d.termsDays])).rows[0].d;
   if (due < d.invoiceDate) throw new UserError("The due date can't be before the invoice date.");
 
+  // Currency: a credit note always follows the invoice it corrects; anything else uses what was asked, converted at the day's rate.
+  const base = await baseCurrencyTx(tx);
+  let currency: string | null = null;
+  let fxRate = "1";
+  if (original) {
+    currency = original.currency;
+    fxRate = original.fx_rate;
+  } else if (d.currency && d.currency !== base) {
+    const known = await tx.query("SELECT 1 FROM currency WHERE code = $1 AND is_active", [d.currency]);
+    if (!known.rowCount) throw new UserError(`${d.currency} isn't set up. Add it under Accounting → Currencies.`);
+    currency = d.currency;
+    fxRate = d.fxRate ?? (await rateOnTx(tx, d.currency, d.invoiceDate));
+    if (Number(fxRate) <= 0) throw new UserError("The exchange rate must be more than zero.");
+  }
   const header = {
+    currency,
+    fx_rate: fxRate,
     outlet_id: d.outletId,
     party_id: d.partyId,
     invoice_date: d.invoiceDate,
@@ -269,10 +296,17 @@ export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
     // Debit-normal documents (customer invoices, supplier credit notes) debit the control account and credit income/VAT.
     const dn = DEBIT_NORMAL[inv.kind];
     const side = (amount: string, debit: boolean) => (debit ? { debit: amount } : { credit: amount });
+    // In a foreign currency each ledger amount is the document amount converted at the document's rate, and the control line is
+    // the sum of those, so the entry always balances.
+    const conv = async (amount: string) => (await tx.query("SELECT round($1::numeric * $2::numeric, 2)::text AS v", [amount, inv.fx_rate])).rows[0].v as string;
+    const baseLines = [] as { accountId: string; description: string; tags: Record<string, string>; amount: string }[];
+    for (const l of lines) baseLines.push({ accountId: l.account_id as string, description: l.description as string, tags: { ...inv.tags, ...(l.tags as Record<string, string>) }, amount: await conv(l.subtotal) });
+    const baseVat = await conv(inv.tax_total);
+    const baseTotal = (await tx.query("SELECT (COALESCE(sum(x::numeric), 0) + $2::numeric)::text AS t FROM unnest($1::text[]) x", [baseLines.map((l) => l.amount), baseVat])).rows[0].t as string;
     const entryLines = [
-      { accountId: control, partyId: inv.party_id, dueDate: inv.due_date, description: `${number} ${p.name}`, tags: inv.tags, ...side(inv.total, dn) },
-      ...lines.map((l) => ({ accountId: l.account_id as string, description: l.description as string, tags: { ...inv.tags, ...(l.tags as Record<string, string>) }, ...side(l.subtotal, !dn) })),
-      { accountId: vat, description: `VAT ${number}`, tags: inv.tags, ...side(inv.tax_total, !dn) },
+      { accountId: control, partyId: inv.party_id, dueDate: inv.due_date, description: `${number} ${p.name}`, tags: inv.tags, ...side(baseTotal, dn) },
+      ...baseLines.map((l) => ({ accountId: l.accountId, description: l.description, tags: l.tags, ...side(l.amount, !dn) })),
+      { accountId: vat, description: `VAT ${number}`, tags: inv.tags, ...side(baseVat, !dn) },
     ];
     const entry = await postSystemEntryTx(tx, ctx, {
       journalCode: isOut(inv.kind) ? "SAL" : "PUR",
@@ -291,7 +325,7 @@ export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
       if (Number((await tx.query("SELECT ($1::numeric > $2::numeric)::int AS over", [inv.total, left])).rows[0].over)) {
         throw new UserError("The credit note is larger than what is still owed on the invoice it corrects.");
       }
-      await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, refund_id, amount, allocated_on, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, inv.original_invoice_id, id, inv.total, inv.invoice_date, ctx.userId]);
+      await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, refund_id, amount, allocated_on, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, inv.original_invoice_id, id, inv.total, inv.invoice_date, ctx.userId]); // same currency and rate as the invoice: no exchange difference
     }
     await emit(tx, ctx, "invoice.posted", {
       invoiceId: id,
@@ -345,6 +379,9 @@ const paymentInput = z.object({
   allocations: z.array(z.object({ invoiceId: uuid(), amount: decimal({ int: 16, frac: 2, min: "positive", message: "Enter an amount greater than zero." }) })).default([]),
   /** Apply the payment to the party's oldest unpaid invoices first (only when no allocations are given). */
   autoApply: z.boolean().default(false),
+  /** The currency the money was paid in (a payment settles invoices in the same currency); the base currency when left out. */
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal("").transform(() => undefined)),
+  fxRate: z.string().trim().regex(/^\d{1,12}(\.\d{1,8})?$/, "Enter the exchange rate as a number like 110.25.").optional().or(z.literal("").transform(() => undefined)),
 });
 export type PaymentInput = z.input<typeof paymentInput>;
 
@@ -365,6 +402,16 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
     const money = journal.kind === "bank" ? settings.bank : settings.cash;
     const control = d.kind === "in" ? settings.receivable : settings.payable;
     if (!money || !control) throw new UserError("The bank, cash, receivable or payable accounts aren't set. Check Accounting settings.");
+    const base = await baseCurrencyTx(tx);
+    const currency = d.currency && d.currency !== base ? d.currency : null;
+    let fxRate = "1";
+    if (currency) {
+      const known = await tx.query("SELECT 1 FROM currency WHERE code = $1 AND is_active", [currency]);
+      if (!known.rowCount) throw new UserError(`${currency} isn't set up. Add it under Accounting → Currencies.`);
+      fxRate = d.fxRate ?? (await rateOnTx(tx, currency, d.date));
+      if (Number(fxRate) <= 0) throw new UserError("The exchange rate must be more than zero.");
+    }
+    const baseAmount = (await tx.query("SELECT round($1::numeric * $2::numeric, 2)::text AS v", [d.amount, fxRate])).rows[0].v as string;
 
     let allocations = d.allocations;
     if (d.autoApply && !allocations.length) {
@@ -372,10 +419,10 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
       const plan = await tx.query(
         `WITH open AS (
            SELECT i.id, i.due_date, i.created_at, i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) AS residual
-             FROM (SELECT * FROM invoice WHERE ${scope.sql}) i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind = $2
+             FROM (SELECT * FROM invoice WHERE ${scope.sql}) i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind = $2 AND i.currency IS NOT DISTINCT FROM $${4 + scope.params.length}::text
          ), run AS (SELECT id, residual, sum(residual) OVER (ORDER BY due_date, created_at, id) AS cum FROM open WHERE residual > 0)
          SELECT id, LEAST(residual, $3::numeric - (cum - residual))::text AS amount FROM run WHERE $3::numeric - (cum - residual) > 0 ORDER BY cum`,
-        [d.partyId, kindForParty, d.amount, ...scope.params],
+        [d.partyId, kindForParty, d.amount, ...scope.params, currency],
       );
       allocations = plan.rows.map((r) => ({ invoiceId: r.id as string, amount: r.amount as string }));
     }
@@ -392,8 +439,8 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
       sourceType: "payment",
       lines:
         d.kind === "in"
-          ? [{ accountId: money, debit: d.amount, description: number }, { accountId: control, partyId: d.partyId, credit: d.amount, description: number }]
-          : [{ accountId: control, partyId: d.partyId, debit: d.amount, description: number }, { accountId: money, credit: d.amount, description: number }],
+          ? [{ accountId: money, debit: baseAmount, description: number }, { accountId: control, partyId: d.partyId, credit: baseAmount, description: number }]
+          : [{ accountId: control, partyId: d.partyId, debit: baseAmount, description: number }, { accountId: money, credit: baseAmount, description: number }],
     });
     const pay = await insertRow<Payment>(tx, ctx, catalogue, PAYMENT, {
       outlet_id: d.outletId,
@@ -403,12 +450,14 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
       journal_id: d.journalId,
       payment_date: d.date,
       amount: d.amount,
+      currency,
+      fx_rate: fxRate,
       ref: d.ref || null,
       memo: d.memo || null,
       move_id: entry.id,
       created_by: ctx.userId,
     });
-    for (const a of allocations) await allocateTx(tx, ctx, pay, a.invoiceId, a.amount);
+    for (const a of allocations) await allocateTx(tx, ctx, pay, a.invoiceId, a.amount, d.date);
     return pay;
   }
 }
@@ -424,34 +473,76 @@ export async function registerBatchPayments(ctx: Ctx, raw: { kind: "in" | "out";
     const scope = await scopedWhere(tx, ctx, catalogue, INVOICE, "read", 3);
     const rows = (
       await tx.query(
-        `SELECT i.id, i.party_id, (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0))::text AS residual
+        `SELECT i.id, i.party_id, i.currency, (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0))::text AS residual
            FROM (SELECT * FROM invoice WHERE ${scope.sql}) i WHERE i.id = ANY($1::uuid[]) AND i.status = 'posted' AND i.kind = $2 ORDER BY i.party_id, i.due_date`,
         [[...new Set(d.invoiceIds)], want, ...scope.params],
       )
     ).rows;
     if (rows.length !== new Set(d.invoiceIds).size) throw new UserError("Some of the chosen invoices are not posted, are the wrong type, or can't be seen.");
-    const byParty = new Map<string, { id: string; residual: string }[]>();
+    const byParty = new Map<string, { id: string; residual: string; partyId: string; currency: string | null }[]>();
     for (const r of rows) {
       if (Number(r.residual) <= 0) throw new UserError("One of the chosen invoices is already fully paid.");
-      byParty.set(r.party_id, [...(byParty.get(r.party_id) ?? []), { id: r.id, residual: r.residual }]);
+      const key = `${r.party_id}|${r.currency ?? ''}`;
+      byParty.set(key, [...(byParty.get(key) ?? []), { id: r.id, residual: r.residual, partyId: r.party_id, currency: r.currency }]);
     }
     let cents = 0;
-    for (const [partyId, list] of byParty) {
+    for (const list of byParty.values()) {
+      const partyId = list[0]!.partyId;
       const amount = (await tx.query("SELECT sum(x::numeric)::numeric(20,2)::text AS t FROM unnest($1::text[]) x", [list.map((l) => l.residual)])).rows[0].t as string;
-      cents += Math.round(Number(amount) * 100);
-      await registerPaymentTx(tx, ctx, paymentInput.parse({ kind: d.kind, partyId, amount, date: d.date, journalId: d.journalId, outletId: d.outletId, ref: "Batch", allocations: list.map((l) => ({ invoiceId: l.id, amount: l.residual })) }));
+      if (!list[0]!.currency) cents += Math.round(Number(amount) * 100);
+      await registerPaymentTx(tx, ctx, paymentInput.parse({ kind: d.kind, partyId, amount, currency: list[0]!.currency ?? undefined, date: d.date, journalId: d.journalId, outletId: d.outletId, ref: "Batch", allocations: list.map((l) => ({ invoiceId: l.id, amount: l.residual })) }));
     }
     return { payments: byParty.size, total: (cents / 100).toFixed(2) };
+    // (the total counts base-currency payments only)
   }).catch(friendly);
 }
 
-async function allocateTx(tx: Tx, ctx: Ctx, pay: Payment, invoiceId: string, amount: string): Promise<void> {
+/**
+ * Record that a payment settles part of an invoice. When both are in a foreign currency at different rates, the base-currency
+ * difference is booked as an exchange gain or loss in the same transaction, so the customer's or supplier's ledger balance clears exactly.
+ */
+async function insertAllocationTx(tx: Tx, ctx: Ctx, a: { invoice: Invoice; pay: Payment; amount: string; date: string }): Promise<void> {
+  if ((a.invoice.currency ?? null) !== (a.pay.currency ?? null)) {
+    throw new UserError(`This ${a.invoice.currency ?? "base currency"} invoice can't be settled by a payment in ${a.pay.currency ?? "the base currency"}. Record the payment in the invoice's currency.`);
+  }
+  let fxMove: string | null = null;
+  if (a.invoice.currency) {
+    const d = (await tx.query("SELECT (round($1::numeric * $3::numeric, 2) - round($1::numeric * $2::numeric, 2))::text AS diff", [a.amount, a.invoice.fx_rate, a.pay.fx_rate])).rows[0].diff as string;
+    if (Number(d) !== 0) {
+      const settings = await settingsTx(tx);
+      const control = a.pay.kind === "in" ? settings.receivable : settings.payable;
+      if (!settings.fx_gain || !settings.fx_loss || !control) throw new UserError("The exchange gain and loss accounts aren't set. Check Accounting settings.");
+      const abs = (await tx.query("SELECT abs($1::numeric)::text AS v", [d])).rows[0].v as string;
+      // Customer: received more base money than was booked = gain. Supplier: paid more base money than was booked = loss.
+      const gain = a.pay.kind === "in" ? Number(d) > 0 : Number(d) < 0;
+      // The control account must be moved back toward zero: the receivable was debited less (gain) so debit it; and so on.
+      const controlDebit = a.pay.kind === "in" ? Number(d) > 0 : Number(d) < 0;
+      const entry = await postSystemEntryTx(tx, ctx, {
+        journalCode: "GEN",
+        outletId: a.invoice.outlet_id,
+        date: a.date,
+        ref: `FX ${a.invoice.number ?? ""}`.trim(),
+        narration: `Exchange ${gain ? "gain" : "loss"} settling ${a.invoice.number ?? "invoice"} with ${a.pay.number}`,
+        sourceType: "fx",
+        sourceId: a.invoice.id,
+        lines: [
+          { accountId: control, partyId: a.invoice.party_id, ...(controlDebit ? { debit: abs } : { credit: abs }), description: `Exchange difference ${a.pay.number}` },
+          { accountId: gain ? settings.fx_gain : settings.fx_loss, ...(controlDebit ? { credit: abs } : { debit: abs }), description: `Exchange difference ${a.pay.number}` },
+        ],
+      });
+      fxMove = entry.id;
+    }
+  }
+  await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, payment_id, amount, allocated_on, created_by, fx_move_id) VALUES ($1,$2,$3,$4,$5,$6,$7)", [ctx.tenantId, a.invoice.id, a.pay.id, a.amount, a.date, ctx.userId, fxMove]);
+}
+
+async function allocateTx(tx: Tx, ctx: Ctx, pay: Payment, invoiceId: string, amount: string, date: string = pay.payment_date): Promise<void> {
   const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, invoiceId).catch(() => {
     throw new UserError("That invoice doesn't exist or you can't see it.");
   });
   const want: InvoiceKind = pay.kind === "in" ? "out_invoice" : "in_bill";
   if (inv.kind !== want || inv.party_id !== pay.party_id) throw new UserError("A payment can only be applied to that customer's invoices (or that supplier's bills).");
-  await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, payment_id, amount, allocated_on, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, invoiceId, pay.id, amount, pay.payment_date, ctx.userId]);
+  await insertAllocationTx(tx, ctx, { invoice: inv, pay, amount, date });
 }
 
 /** Apply (more of) an existing payment to an invoice. */
@@ -467,12 +558,13 @@ export async function allocatePayment(ctx: Ctx, input: { paymentId: string; invo
 
 export async function unallocate(ctx: Ctx, allocationId: string): Promise<void> {
   await withTenant(ctx.tenantId, async (tx) => {
-    const a = (await tx.query("SELECT a.id, a.invoice_id, a.payment_id, a.refund_id, a.amount::text AS amount, i.outlet_id FROM invoice_allocation a JOIN invoice i ON i.id = a.invoice_id WHERE a.id = $1", [allocationId])).rows[0];
+    const a = (await tx.query("SELECT a.id, a.invoice_id, a.payment_id, a.refund_id, a.fx_move_id, a.amount::text AS amount, i.outlet_id FROM invoice_allocation a JOIN invoice i ON i.id = a.invoice_id WHERE a.id = $1", [allocationId])).rows[0];
     if (!a) throw new UserError("That allocation doesn't exist.");
     await assertCan(tx, ctx, catalogue, PAYMENT, "read");
     await assertCanActAt(tx, ctx, catalogue, PAYMENT, "unapply", a.outlet_id);
     if (a.refund_id) throw new UserError("A credit note stays applied to the invoice it corrects. Cancel the credit note instead.");
     await tx.query("DELETE FROM invoice_allocation WHERE id = $1", [allocationId]);
+    if (a.fx_move_id) await reverseSystemEntryTx(tx, ctx, a.fx_move_id, new Date().toISOString().slice(0, 10));
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'payment.unapply','invoice',$3,$4)", [ctx.tenantId, ctx.userId, a.invoice_id, JSON.stringify({ amount: a.amount, paymentId: a.payment_id })]);
   }).catch(friendly);
 }
@@ -606,10 +698,10 @@ export async function agedBalances(ctx: Ctx, kind: "receivable" | "payable", asO
     const payKindP = `$${params.length}`;
     const r = await tx.query(
       `WITH open AS (
-         SELECT i.party_id, i.due_date, i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) AS residual
+         SELECT i.party_id, i.due_date, round((i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0)) * i.fx_rate, 2) AS residual
            FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.status = 'posted' AND i.kind = ANY(${kindsP}::text[])
        ), unapplied AS (
-         SELECT p.party_id, p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE payment_id = p.id), 0) AS credit
+         SELECT p.party_id, round((p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE payment_id = p.id), 0)) * p.fx_rate, 2) AS credit
            FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.status = 'posted' AND p.kind = ${payKindP}
        ), buckets AS (
          SELECT party_id,
@@ -652,8 +744,8 @@ export async function vatReport(ctx: Ctx, f: { from: string; to: string }): Prom
     const params = [...scope.params, f.from, f.to];
     const rows = await tx.query(
       `SELECT CASE WHEN i.kind IN ('out_invoice', 'out_refund') THEN 'sales' ELSE 'purchases' END AS side, l.tax_rate::text AS rate,
-              sum(CASE WHEN i.kind IN ('out_refund', 'in_refund') THEN -l.line_subtotal ELSE l.line_subtotal END)::text AS base,
-              sum(CASE WHEN i.kind IN ('out_refund', 'in_refund') THEN -l.tax_amount ELSE l.tax_amount END)::text AS vat
+              sum(CASE WHEN i.kind IN ('out_refund', 'in_refund') THEN -round(l.line_subtotal * i.fx_rate, 2) ELSE round(l.line_subtotal * i.fx_rate, 2) END)::text AS base,
+              sum(CASE WHEN i.kind IN ('out_refund', 'in_refund') THEN -round(l.tax_amount * i.fx_rate, 2) ELSE round(l.tax_amount * i.fx_rate, 2) END)::text AS vat
          FROM (SELECT * FROM invoice WHERE ${scope.sql}) i JOIN invoice_line l ON l.invoice_id = i.id
         WHERE i.status = 'posted' AND i.invoice_date >= $${params.length - 1} AND i.invoice_date <= $${params.length}
         GROUP BY side, l.tax_rate ORDER BY side, l.tax_rate`,
@@ -683,14 +775,16 @@ export async function applyCredits(ctx: Ctx, invoiceId: string): Promise<string>
     const plan = await tx.query(
       `WITH want AS (SELECT (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0)) AS residual FROM invoice i WHERE i.id = $1),
             cr AS (SELECT p.id, p.payment_date, p.created_at, p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE payment_id = p.id), 0) AS credit
-                     FROM payment p WHERE p.party_id = $2 AND p.kind = $3 AND p.status = 'posted'),
+                     FROM payment p WHERE p.party_id = $2 AND p.kind = $3 AND p.status = 'posted' AND p.currency IS NOT DISTINCT FROM $4::text),
             run AS (SELECT id, credit, sum(credit) OVER (ORDER BY payment_date, created_at, id) AS cum FROM cr WHERE credit > 0)
        SELECT run.id, LEAST(run.credit, (SELECT residual FROM want) - (run.cum - run.credit))::text AS amount
          FROM run WHERE (SELECT residual FROM want) - (run.cum - run.credit) > 0 ORDER BY run.cum`,
-      [invoiceId, inv.party_id, kind],
+      [invoiceId, inv.party_id, kind, inv.currency],
     );
+    const today = new Date().toISOString().slice(0, 10);
     for (const r of plan.rows) {
-      await tx.query("INSERT INTO invoice_allocation (tenant_id, invoice_id, payment_id, amount, allocated_on, created_by) VALUES ($1,$2,$3,$4,current_date,$5)", [ctx.tenantId, invoiceId, r.id, r.amount, ctx.userId]);
+      const pay = await getRow<Payment>(tx, ctx, catalogue, PAYMENT, r.id as string);
+      await insertAllocationTx(tx, ctx, { invoice: inv, pay, amount: r.amount as string, date: today });
     }
     const total = await tx.query("SELECT COALESCE(sum(a::numeric), 0)::numeric(20, 2)::text AS t FROM unnest($1::text[]) a", [plan.rows.map((r) => r.amount)]);
     return total.rows[0].t as string;

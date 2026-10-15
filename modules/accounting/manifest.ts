@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.9.0",
+  version: "0.10.0",
   label: "Accounting",
   category: "Finance",
   application: true,
@@ -16,10 +16,11 @@ export default defineModule({
     "accounting.move": { table: "move", outletColumn: "outlet_id" },
     "accounting.line": { table: "move_line", outletColumn: "outlet_id" },
     "accounting.bank": { table: "bank_statement_line", shared: true },
+    "accounting.currency": { table: "currency", shared: true },
     "accounting.recurring": { table: "recurring_entry", shared: true },
     "accounting.budget": { table: "budget_line", shared: true },
   },
-  ownedTables: ["fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
+  ownedTables: ["currency_rate", "currency", "company_currency", "fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
   // The ledger is history: once there are entries, uninstalling is refused (disable instead).
   appendOnlyTables: ["move_line_tag", "move_line", "move"],
   groups: [
@@ -37,6 +38,8 @@ export default defineModule({
     { group: "accounting.reader", entity: "accounting.line", read: true },
     { group: "accounting.reader", entity: "accounting.bank", read: true },
     { group: "accounting.reader", entity: "accounting.recurring", read: true },
+    { group: "accounting.reader", entity: "accounting.currency", read: true },
+    { group: "accounting.manager", entity: "accounting.currency", read: true, write: true, create: true, delete: true },
     { group: "accounting.reader", entity: "accounting.budget", read: true },
     { group: "accounting.manager", entity: "accounting.recurring", read: true, write: true, create: true, delete: true },
     { group: "accounting.manager", entity: "accounting.budget", read: true, write: true, create: true, delete: true },
@@ -65,9 +68,13 @@ export default defineModule({
       await tx.query("INSERT INTO account_setting (tenant_id, key, account_id) SELECT $1, $2, id FROM account WHERE code = $3", [tenantId, key, code]);
     }
     await tx.query("INSERT INTO analytic_dimension (tenant_id, key, name) VALUES ($1, 'business_line', 'Business line')", [tenantId]);
+    await tx.query("INSERT INTO company_currency (tenant_id, base_code) VALUES ($1, 'BDT') ON CONFLICT DO NOTHING", [tenantId]);
+    await tx.query("INSERT INTO currency (tenant_id, code, name, symbol) VALUES ($1, 'BDT', 'Bangladeshi taka', '৳') ON CONFLICT DO NOTHING", [tenantId]);
   },
   /** Companies installed before a default existed get it now, without touching anything they changed. */
   async upgrade({ tx, tenantId }) {
+    await tx.query("INSERT INTO company_currency (tenant_id, base_code) VALUES ($1, 'BDT') ON CONFLICT DO NOTHING", [tenantId]);
+    await tx.query("INSERT INTO currency (tenant_id, code, name, symbol) VALUES ($1, 'BDT', 'Bangladeshi taka', '৳') ON CONFLICT DO NOTHING", [tenantId]);
     for (const a of STARTER_ACCOUNTS) {
       await tx.query("INSERT INTO account (tenant_id, code, name, type, subtype) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id, code) DO NOTHING", [tenantId, a.code, a.name, a.type, a.subtype ?? null]);
     }
