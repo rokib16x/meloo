@@ -16,6 +16,7 @@ export const APP_NAV: Record<string, AppNav> = {
       { label: "History", href: "/inventory/history" }, { label: "Expiry", href: "/inventory/expiry" }, { label: "Value", href: "/inventory/valuation" }, { label: "Locations", href: "/inventory/locations" },
     ],
   },
+  "/pos": { icon: "pos", color: "#2f9e44", sections: [{ label: "Registers", href: "/pos" }] },
   "/purchase": { icon: "purchase", color: "#1f5bb8", sections: [{ label: "Purchase orders", href: "/purchase" }] },
   "/sales": { icon: "sales", color: "#d6455d", sections: [{ label: "Sales orders", href: "/sales" }] },
   "/billing": {

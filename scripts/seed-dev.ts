@@ -7,6 +7,7 @@ import { setPassword } from "../src/platform/auth/session";
 import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
+import { createRegister } from "../modules/pos/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
 import { createParty } from "../modules/contacts/service";
 import { createCategory, createProduct, listUnits } from "../modules/catalog/service";
@@ -31,7 +32,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -63,11 +64,13 @@ async function main() {
   await assignRole(tenantId, owner, "Chief Accountant");
   await assignRole(tenantId, owner, "Billing Manager");
   await assignRole(tenantId, owner, "Cold Chain Manager");
+  await assignRole(tenantId, owner, "POS Manager (stock)");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
     { name: "Frost Imports Ltd", isSupplier: true, email: "sales@frost.example", city: "Dhaka", taxId: "2001" },
   ]) await createParty(actor, p);
+  await createRegister(actor, { outletId: root, name: "Counter 1", defaultTaxRate: "15" });
   const units = Object.fromEntries((await listUnits(actor)).units.map((u) => [u.name, u.id]));
   const frozen = await createCategory(actor, "Frozen");
   await createProduct(actor, { sku: "FRY-25", name: "Crinkle Fries 2.5kg", uomId: units.kg!, categoryId: frozen.id, salePrice: "1250", cost: "980", tracking: "lot_expiry" });
