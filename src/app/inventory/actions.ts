@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { adjustStock, createLocation, issueStock, receiveStock, renameLocation, reverseMove, transferStock } from "@modules/inventory/service";
+import { adjustStock, createLocation, issueStock, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -79,4 +79,20 @@ export async function toggleLocationAction(_p: Result, f: FormData): Promise<Res
     return failure(e);
   }
   return done("Saved.");
+}
+
+export async function setReorderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await setReorderPoint(s, { productId: str(f, "productId"), minQty: str(f, "minQty"), reorderQty: str(f, "reorderQty") || "0" });
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Saved.");
+}
+
+export async function removeReorderAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await removeReorderPoint(s, str(f, "productId"));
+  revalidatePath("/inventory", "layout");
 }

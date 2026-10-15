@@ -2,6 +2,9 @@ import type { Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { checkPasswordPolicy } from "../auth/password";
 import { setPasswordTx } from "../auth/session";
+import { INVITE_TTL_MS, issueLinkTx } from "../auth/reset";
+import { queueMail } from "../mail/outbox";
+import { randomBytes } from "node:crypto";
 import { assertGroup, type Ctx } from "../security/authorize";
 
 /** A problem the person can fix (bad input, last admin, name taken). Message is safe to show. */
@@ -176,6 +179,40 @@ export async function createUser(actor: Ctx, input: NewUser): Promise<string> {
         await tx.query("INSERT INTO user_role (tenant_id, user_id, role_id) VALUES ($1,$2,$3)", [actor.tenantId, id, roleId]);
       }
       await audit(tx, actor, "user.create", "user", id, { email, roles: input.roleIds });
+      return id;
+    },
+    { mutates: true },
+  );
+}
+
+/**
+ * Add a person without choosing a password for them: they get an email with a link, valid three days, to set their own.
+ * Nobody (not even the admin) ever knows a password. If mail is not set up the message waits in the outbox (Settings → Outbox).
+ */
+export async function inviteUser(actor: Ctx, input: { email: string; name: string; roleIds: string[] }): Promise<string> {
+  const email = input.email.trim().toLowerCase();
+  const name = input.name.trim();
+  if (!EMAIL.test(email)) throw new IdentityError("Enter a valid email address.");
+  if (!name) throw new IdentityError("Enter a name.");
+  return asAdmin(
+    actor,
+    async (tx) => {
+      await existingIds(tx, "role", input.roleIds);
+      const dup = await tx.query("SELECT 1 FROM app_user WHERE email = $1", [email]);
+      if (dup.rowCount) throw new IdentityError("Someone with this email already exists.");
+      const r = await tx.query("INSERT INTO app_user (tenant_id, email, name) VALUES ($1,$2,$3) RETURNING id", [actor.tenantId, email, name]);
+      const id = r.rows[0].id as string;
+      await setPasswordTx(tx, actor.tenantId, id, randomBytes(24).toString("base64url"), true);
+      for (const roleId of new Set(input.roleIds)) {
+        await tx.query("INSERT INTO user_role (tenant_id, user_id, role_id) VALUES ($1,$2,$3)", [actor.tenantId, id, roleId]);
+      }
+      const link = await issueLinkTx(tx, actor.tenantId, id, INVITE_TTL_MS);
+      await queueMail(tx, actor.tenantId, {
+        to: email,
+        subject: "You have been invited to Meloo",
+        text: `Hello ${name},\n\nYou have been given an account on Meloo. Open this link within three days to choose your password:\n\n${link}\n`,
+      });
+      await audit(tx, actor, "user.invite", "user", id, { email, roles: input.roleIds });
       return id;
     },
     { mutates: true },

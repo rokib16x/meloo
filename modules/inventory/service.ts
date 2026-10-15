@@ -599,3 +599,69 @@ export async function onHandOwnedTx(tx: Tx, productId: string, lotId: string | n
 export async function revalueStockTx(tx: Tx, ctx: Ctx, r: { productId: string; lotId: string | null; amount: string; refType: string; refId: string; note?: string }): Promise<void> {
   await tx.query("SELECT stock_revalue($1,$2,$3,$4::numeric,$5,$6,$7,$8)", [ctx.tenantId, r.productId, r.lotId, r.amount, r.refType, r.refId, r.note ?? null, ctx.userId]);
 }
+
+// ---------------------------------------------------------------- reorder points
+
+export interface ReorderRow {
+  product_id: string;
+  sku: string;
+  name: string;
+  uom: string;
+  min_qty: string;
+  reorder_qty: string;
+  on_hand: string;
+  /** Short by this much to reach the minimum (0 when fine). */
+  short_by: string;
+}
+
+const reorderInput = z.object({
+  productId: z.string().uuid("Choose a product."),
+  minQty: z.string().trim().regex(/^\d{1,16}(\.\d{1,4})?$/, "Enter the minimum as a number, like 10 or 2.5."),
+  reorderQty: z.string().trim().regex(/^\d{1,16}(\.\d{1,4})?$/, "Enter the order quantity as a number.").default("0"),
+});
+
+/** Set (or change) when to reorder a product. Leave the minimum at 0 and it never shows as low. */
+export async function setReorderPoint(ctx: Ctx, input: z.input<typeof reorderInput>): Promise<void> {
+  const r = reorderInput.safeParse(input);
+  if (!r.success) throw new UserError(r.error.issues[0]?.message ?? "Check the details and try again.");
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "inventory.reorder", "write");
+    const p = await tx.query("SELECT 1 FROM product WHERE id = $1 AND kind = 'goods'", [r.data.productId]);
+    if (!p.rowCount) throw new UserError("Only products that are stocked (not services) can have a reorder point.");
+    await tx.query(
+      `INSERT INTO reorder_point (tenant_id, product_id, min_qty, reorder_qty) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (tenant_id, product_id) DO UPDATE SET min_qty = EXCLUDED.min_qty, reorder_qty = EXCLUDED.reorder_qty, updated_at = now()`,
+      [ctx.tenantId, r.data.productId, r.data.minQty, r.data.reorderQty],
+    );
+  });
+}
+
+export async function removeReorderPoint(ctx: Ctx, productId: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "inventory.reorder", "delete");
+    await tx.query("DELETE FROM reorder_point WHERE product_id = $1", [productId]);
+  });
+}
+
+/** Every product with a reorder point, how much is on hand in the places you may see, and what is short. Low ones first. */
+export async function reorderReport(ctx: Ctx): Promise<ReorderRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "inventory.reorder", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "inventory.balance", "read");
+    const { rows } = await tx.query(
+      `SELECT rp.product_id, p.sku, p.name, u.name AS uom, rp.min_qty::text, rp.reorder_qty::text,
+              COALESCE(s.qty, 0)::text AS on_hand, greatest(rp.min_qty - COALESCE(s.qty, 0), 0)::text AS short_by
+         FROM reorder_point rp
+         JOIN product p ON p.id = rp.product_id
+         JOIN uom u ON u.id = p.uom_id
+         LEFT JOIN (
+           SELECT b.product_id, sum(b.qty) AS qty
+             FROM (SELECT * FROM stock_balance WHERE ${scope.sql}) b JOIN location l ON l.id = b.location_id AND l.kind = 'internal'
+            GROUP BY b.product_id
+         ) s ON s.product_id = rp.product_id
+        ORDER BY (COALESCE(s.qty, 0) < rp.min_qty) DESC, p.name`,
+      scope.params,
+    );
+    return rows as ReorderRow[];
+  });
+}

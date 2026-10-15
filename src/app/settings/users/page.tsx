@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireGroup } from "@/platform/auth/next";
 import { listRoles, listUsers } from "@/platform/identity/admin";
 import { Form } from "../../ui/form";
-import { createUserAction } from "../actions";
+import { createUserAction, inviteUserAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,32 @@ export default async function UsersPage() {
         </table>
       </div>
 
-      <h2>Add a user</h2>
+      <h2>Invite by email</h2>
+      <div className="card" style={{ maxWidth: 520 }}>
+        <Form action={inviteUserAction} submit="Send invitation">
+          <label>
+            Name
+            <input name="name" required autoComplete="off" />
+          </label>
+          <label>
+            Email
+            <input name="email" type="email" required autoComplete="off" />
+            <span className="muted">They get a link to choose their own password. Nobody else ever sees it.</span>
+          </label>
+          <fieldset>
+            <legend>Roles</legend>
+            <div className="checks">
+              {roles.map((r) => (
+                <label key={r.id}>
+                  <input type="checkbox" name="roleIds" value={r.id} /> {r.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </Form>
+      </div>
+
+      <h2>Add a user with a temporary password</h2>
       <div className="card" style={{ maxWidth: 520 }}>
         <Form action={createUserAction} submit="Add user">
           <label>

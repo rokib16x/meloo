@@ -32,6 +32,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         </label>
         <button className="btn ghost" type="submit">Search</button>
         {canAdd && <Link className="btn" href="/contacts/new">New contact</Link>}
+        {canAdd && <Link href="/contacts/import">Import CSV</Link>}
+        <a href="/api/export/contacts">Export CSV</a>
       </form>
       <div className="scroll">
         <table className="data">

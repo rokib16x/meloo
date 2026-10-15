@@ -8,7 +8,7 @@ import { retryJob } from "@/platform/jobs";
 import { setFieldRule } from "@/platform/security/fields";
 import { createField, FieldError, updateField } from "@/platform/customfields/service";
 import { catalogue } from "@modules/index";
-import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
+import { createRole, createUser, inviteUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
 import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
 import { failure, type Result } from "../ui/result";
@@ -41,6 +41,17 @@ export async function createUserAction(_p: Result, form: FormData): Promise<Resu
   }
   revalidatePath("/settings/users");
   redirect(`/settings/users/${id}`);
+}
+
+export async function inviteUserAction(_p: Result, form: FormData): Promise<Result> {
+  const a = await actor();
+  try {
+    await inviteUser(a, { email: str(form, "email"), name: str(form, "name"), roleIds: ids(form, "roleIds") });
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/settings/users");
+  return { ok: true, message: "Invitation queued. They will get an email with a link to set their password (see Settings → Outbox)." };
 }
 
 export async function saveUserAction(_p: Result, form: FormData): Promise<Result> {

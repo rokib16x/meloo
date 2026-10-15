@@ -37,6 +37,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <button className="btn ghost" type="submit">Search</button>
         {canAdd && <Link className="btn" href="/catalog/products/new">New product</Link>}
         <Link href="/catalog/units">Units and categories</Link>
+        {canAdd && <Link href="/catalog/products/import">Import CSV</Link>}
+        <a href="/api/export/products">Export CSV</a>
       </form>
       <div className="scroll">
         <table className="data">

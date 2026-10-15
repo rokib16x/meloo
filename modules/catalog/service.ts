@@ -6,6 +6,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import type { Ctx } from "@/platform/security/authorize";
 import { fieldAccessTx, redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
+import { IMPORT_MAX_ROWS, parseCsvObjects, yes, type ImportResult } from "@/platform/csv";
 
 const PRODUCT = "catalog.product";
 const CATEGORY = "catalog.category";
@@ -177,4 +178,42 @@ export async function convertQty(tx: Tx, qty: string, fromUom: string, toUom: st
     if ((e as Error).message?.includes("different kinds of unit")) throw new UserError("Those units measure different things and can't be converted.");
     throw e;
   }
+}
+
+// ------------------------------------------------------------------ CSV import
+
+/**
+ * Create products from CSV text (columns: sku, name, unit, and optionally barcode, kind, category, sale_price, cost, tracking, active).
+ * Each row goes through the same checks and permissions as the product form; rows that fail are reported with their line number.
+ */
+export async function importProducts(ctx: Ctx, text: string): Promise<ImportResult> {
+  const rows = parseCsvObjects(text);
+  if (rows.length > IMPORT_MAX_ROWS) throw new UserError(`Import at most ${IMPORT_MAX_ROWS} rows at a time.`);
+  const [{ units }, cats] = await Promise.all([listUnits(ctx), listCategories(ctx)]);
+  const unit = new Map(units.map((u) => [u.name.toLowerCase(), u.id]));
+  const cat = new Map(cats.map((c) => [c.name.toLowerCase(), c.id]));
+  const result: ImportResult = { created: 0, errors: [] };
+  for (const [i, r] of rows.entries()) {
+    const line = i + 2;
+    try {
+      const uomId = unit.get((r.unit ?? "").toLowerCase());
+      if (!uomId) throw new UserError(`Unknown unit "${r.unit ?? ""}".`);
+      let categoryId: string | null = null;
+      if (r.category) {
+        categoryId = cat.get(r.category.toLowerCase()) ?? null;
+        if (!categoryId) categoryId = (await createCategory(ctx, r.category)).id, cat.set(r.category.toLowerCase(), categoryId);
+      }
+      await createProduct(ctx, {
+        sku: r.sku ?? "", barcode: r.barcode ?? "", name: r.name ?? "", kind: r.kind === "service" ? "service" : "goods", categoryId, uomId,
+        salePrice: r.sale_price || "0", cost: r.cost || "0",
+        tracking: (["lot", "lot_expiry"].includes(r.tracking ?? "") ? r.tracking : "none") as "none" | "lot" | "lot_expiry",
+        isActive: yes(r.active, true),
+      });
+      result.created++;
+    } catch (e) {
+      if (!(e instanceof UserError) && !(e instanceof Error && e.name === "ForbiddenError")) throw e;
+      result.errors.push(`Line ${line}: ${e.message}`);
+    }
+  }
+  return result;
 }

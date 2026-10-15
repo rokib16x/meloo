@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { appPool } from "../db/pool";
+import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { queueMail } from "../mail/outbox";
 import { checkPasswordPolicy } from "./password";
 import { setPasswordTx } from "./session";
 
 export const RESET_TTL_MS = 60 * 60 * 1000;
+export const INVITE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,6 +42,14 @@ export async function requestPasswordReset(slug: string, email: string): Promise
     });
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'password.reset_requested','user',$3)", [tenantId, u.id, u.id]);
   });
+}
+
+/** Create a one-time password link for a person and return the address. Older unused links stop working. */
+export async function issueLinkTx(tx: Tx, tenantId: string, userId: string, ttlMs: number): Promise<string> {
+  await tx.query("UPDATE password_reset SET used_at = now() WHERE user_id = $1 AND used_at IS NULL", [userId]);
+  const secret = randomBytes(32).toString("base64url");
+  await tx.query("INSERT INTO password_reset (tenant_id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)", [tenantId, userId, sha256(secret), new Date(Date.now() + ttlMs)]);
+  return `${appBaseUrl()}/login/reset?token=${tenantId}.${secret}`;
 }
 
 async function findToken(tx: Parameters<Parameters<typeof withTenant>[1]>[0], secret: string) {

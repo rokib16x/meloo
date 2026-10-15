@@ -16,6 +16,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
       <form className="toolbar" action="/inventory">
         <input name="q" defaultValue={q ?? ""} placeholder="Search product, code, barcode or batch" aria-label="Search" style={{ minWidth: 280 }} />
         <button className="btn ghost" type="submit">Search</button>
+        <a href="/api/export/stock">Export CSV</a>
       </form>
       <div className="scroll">
         <table className="data">

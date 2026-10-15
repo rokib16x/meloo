@@ -6,6 +6,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import type { Ctx } from "@/platform/security/authorize";
 import { fieldAccessTx, redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
+import { IMPORT_MAX_ROWS, parseCsvObjects, yes, type ImportResult } from "@/platform/csv";
 
 const ENTITY = "contacts.party";
 
@@ -136,4 +137,28 @@ export function partyOptions(tx: Tx, ctx: Ctx, role: "customer" | "supplier"): P
   return listRows<Party>(tx, ctx, catalogue, ENTITY, { where: { [role === "customer" ? "is_customer" : "is_supplier"]: true, is_active: true }, orderBy: "name", limit: 500 }).then((r) =>
     r.rows.map((p) => ({ id: p.id, name: p.name })),
   );
+}
+
+/**
+ * Create contacts from CSV text (columns: name, and optionally kind, legal_name, email, phone, tax_id, address, city, country,
+ * customer, supplier, active). Each row goes through the same checks as the contact form; failures are reported by line.
+ */
+export async function importParties(ctx: Ctx, text: string): Promise<ImportResult> {
+  const rows = parseCsvObjects(text);
+  if (rows.length > IMPORT_MAX_ROWS) throw new UserError(`Import at most ${IMPORT_MAX_ROWS} rows at a time.`);
+  const result: ImportResult = { created: 0, errors: [] };
+  for (const [i, r] of rows.entries()) {
+    try {
+      await createParty(ctx, {
+        kind: r.kind === "person" ? "person" : "company", name: r.name ?? "", legalName: r.legal_name ?? "", email: r.email ?? "", phone: r.phone ?? "",
+        taxId: r.tax_id ?? "", addressLine: r.address ?? "", city: r.city ?? "", country: r.country || "BD",
+        isCustomer: yes(r.customer, false), isSupplier: yes(r.supplier, false), isActive: yes(r.active, true),
+      });
+      result.created++;
+    } catch (e) {
+      if (!(e instanceof UserError) && !(e instanceof Error && e.name === "ForbiddenError")) throw e;
+      result.errors.push(`Line ${i + 2}: ${e.message}`);
+    }
+  }
+  return result;
 }
