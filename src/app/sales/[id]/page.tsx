@@ -15,7 +15,8 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { invoiceOrderAction } from "../../billing/actions";
-import { cancelOrderAction, chooseOptionalAction, saveTemplateAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
+import { acceptanceFor } from "@modules/sales/share";
+import { cancelOrderAction, chooseOptionalAction, saveTemplateAction, shareQuoteAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
 import { OrderForm } from "../order-form";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const dimensions = await listDimensions(s).catch(() => []); // only when Accounting is installed and readable
   const order = await getSalesOrder(s, id).catch(() => notFound());
   const glue = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_stock' AND state = 'installed'")).rowCount)) === 1;
+  const accepted = await acceptanceFor(s, id).catch(() => null);
   const canTemplate = await userCan(s, "sales.template", "create");
   const [canConfirm, canCancel, canDiscount] = await Promise.all([userCan(s, "sales.order", "confirm"), userCan(s, "sales.order", "cancel"), userCan(s, "sales.order", "discount")]);
   const isDraft = order.status === "draft";
@@ -67,6 +69,16 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
+      {accepted && <p role="status" className="badge ok msg">Accepted online by {accepted.name} on {accepted.at.slice(0, 10)}. Confirm it as an order when you are ready.</p>}
+      {isDraft && (
+        <details style={{ marginTop: 12 }}>
+          <summary>Share with the customer</summary>
+          <div className="card" style={{ maxWidth: 560 }}>
+            <p className="muted">Make a private link they can open without signing in, to read the quote and accept it by typing their name.</p>
+            <Form action={shareQuoteAction} submit="Make a link"><input type="hidden" name="orderId" value={order.id} /></Form>
+          </div>
+        </details>
+      )}
       {isDraft && order.lines.some((l) => l.is_optional) && (
         <div className="card" style={{ marginTop: 12 }}>
           <h3>Optional extras on this quote</h3>

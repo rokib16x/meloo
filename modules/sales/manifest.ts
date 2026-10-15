@@ -2,13 +2,13 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "sales",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "Sales",
   category: "Sales",
   application: true,
   depends: ["contacts", "catalog"],
   entities: { "sales.order": { table: "sales_order", outletColumn: "outlet_id" }, "sales.template": { table: "sales_template", shared: true } },
-  ownedTables: ["sales_template"],
+  ownedTables: ["quote_share", "sales_template"],
   appendOnlyTables: ["sales_line", "sales_order"],
   groups: [
     { key: "sales.reader", label: "Sales: Read only", implies: ["catalog.user", "contacts.reader", "base.user"], scopable: true },

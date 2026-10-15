@@ -108,3 +108,14 @@ export async function deleteTemplateAction(f: FormData): Promise<void> {
   await deleteSalesTemplate(s, str(f, "id"));
   revalidatePath("/sales/templates");
 }
+
+export async function shareQuoteAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const { shareQuote } = await import("@modules/sales/share");
+    const r = await shareQuote(s, str(f, "orderId"));
+    return { ok: true, message: `Link (valid ${r.expiresInDays} days, shown once): ${(process.env.MELOO_BASE_URL ?? "http://localhost:3001").replace(/\/+$/, "")}${r.path}` };
+  } catch (e) {
+    return failure(e);
+  }
+}
