@@ -2,7 +2,7 @@
  * Bangla. Keys are the English texts used in the app (gettext-style), values are the translation.
  * {name} placeholders must be kept exactly. A text with no entry here shows in English.
  */
-export const bn: Record<string, string> = {
+const base: Record<string, string> = {
   // ---- shell
   "Meloo": "মেলু",
   "Apps": "অ্যাপস",
@@ -219,3 +219,12 @@ export const bn: Record<string, string> = {
   "My account": "আমার অ্যাকাউন্ট",
   "FX revaluation": "বিনিময় পুনর্মূল্যায়ন",
 };
+
+import { accounting } from "./bn/accounting";
+import { billing } from "./bn/billing";
+import { inventory } from "./bn/inventory";
+import { pos } from "./bn/pos";
+import { packs } from "./bn/packs";
+import { platform } from "./bn/platform";
+
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform };
