@@ -7,7 +7,8 @@ import { setPassword } from "../src/platform/auth/session";
 import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
-import { createRegister } from "../modules/pos/service";
+import { checkout, createRegister, openSession } from "../modules/pos/service";
+import { applyPricePush, createGroup, createPricePush, setGroupMembers, setOutletTerms } from "../modules/chain/service";
 import { addBarcode, createPriceList, setPrice } from "../modules/retail/service";
 import { createPrescription, setSchedule } from "../modules/pharmacy/service";
 import { addModifier, attachGroup, createModifierGroup, createTable, saveRecipe, setStation } from "../modules/restaurant/service";
@@ -35,7 +36,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -45,10 +46,10 @@ async function main() {
   await assignRole(tenantId, owner, "Owner");
   actor.userId = owner;
   const dhaka = await createOutlet(actor, { parentId: root, kind: "region", name: "Dhaka" });
-  await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Gulshan", code: "GUL" });
-  await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Dhanmondi", code: "DHA" });
+  const gulshan = await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Gulshan", code: "GUL" });
+  const dhanmondi = await createOutlet(actor, { parentId: dhaka, kind: "outlet", name: "Dhanmondi", code: "DHA" });
   const ctg = await createOutlet(actor, { parentId: root, kind: "region", name: "Chattogram" });
-  await createOutlet(actor, { parentId: ctg, kind: "outlet", name: "Agrabad", code: "AGR" });
+  const agrabad = await createOutlet(actor, { parentId: ctg, kind: "outlet", name: "Agrabad", code: "AGR" });
 
   for (const u of USERS) {
     const id = await createUser(tenantId, { email: u.email, name: u.name });
@@ -71,6 +72,7 @@ async function main() {
   await assignRole(tenantId, owner, "Restaurant Manager (stock)");
   await assignRole(tenantId, owner, "Retail Manager");
   await assignRole(tenantId, owner, "Pharmacist (counter)");
+  await assignRole(tenantId, owner, "Chain Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -100,6 +102,24 @@ async function main() {
   const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
   await receiveStock(actor, { productId: sku("FRY-25"), toLocationId: main.id, qty: "200", lotCode: "FR-2610", expiryDate: day(120), unitCost: "980" });
   await receiveStock(actor, { productId: sku("FRY-25"), toLocationId: main.id, qty: "80", lotCode: "FR-2608", expiryDate: day(20), unitCost: "940" });
+
+  // A chain: two franchised outlets, one franchisee outlet in Chattogram, a draft price change, and some sales to report on.
+  const franchiseeA = await createParty(actor, { name: "Rahman Foods", isCustomer: true });
+  const franchiseeB = await createParty(actor, { name: "Ctg Eats", isCustomer: true });
+  const boss = { tenantId, userId: owner };
+  await setOutletTerms(boss, { outletId: gulshan, ownership: "franchise", franchiseeId: franchiseeA.id, royaltyPct: "5", marketingPct: "2" });
+  await setOutletTerms(boss, { outletId: dhanmondi, ownership: "franchise", franchiseeId: franchiseeA.id, royaltyPct: "5", marketingPct: "2" });
+  await setOutletTerms(boss, { outletId: agrabad, ownership: "franchise", franchiseeId: franchiseeB.id, royaltyPct: "4", marketingPct: "1" });
+  const partners = await createGroup(boss, { name: "Franchise partners" });
+  await setGroupMembers(boss, partners.id, [gulshan, dhanmondi, agrabad]);
+  const basketItem = sku("BSK-1");
+  await applyPricePush(boss, (await createPricePush(boss, { name: "Wings basket in Dhaka", effectiveFrom: new Date().toISOString().slice(0, 10), outletIds: [gulshan, dhanmondi], lines: [{ productId: basketItem, price: "480" }] })).id);
+  await createPricePush(boss, { name: "Winter prices (draft)", effectiveFrom: day(7), groupIds: [partners.id], lines: [{ productId: basketItem, price: "500" }] });
+  for (const [outlet, name, orders] of [[gulshan, "Gulshan till", 6], [dhanmondi, "Dhanmondi till", 4], [agrabad, "Agrabad till", 5]] as const) {
+    const reg = await createRegister(boss, { outletId: outlet, name, defaultTaxRate: "15" });
+    const shift = await openSession(boss, { registerId: reg.id, openingCash: "0" });
+    for (let i = 0; i < orders; i++) await checkout(boss, { sessionId: shift.id, lines: [{ productId: basketItem, qty: String(1 + (i % 3)) }], payments: [{ method: "cash", amount: "5000" }] });
+  }
 
   // Retail and pharmacy: a price list with a quantity break, a carton barcode, medicines in batches, and one prescription.
   const everyday = await createPriceList(actor, { name: "Everyday", isDefault: true });

@@ -13,8 +13,8 @@ const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith
 
 function lines(f: FormData) {
   try {
-    const rows = JSON.parse(str(f, "lines")) as { productId: string; qty: string; price: string; taxRate: string; discount?: string }[];
-    return rows.map((r) => ({ productId: r.productId, qty: r.qty, unitPrice: r.price, taxRate: r.taxRate, discountPct: r.discount ?? "0" }));
+    const rows = JSON.parse(str(f, "lines")) as { productId: string; description?: string; qty: string; price: string; taxRate: string; discount?: string }[];
+    return rows.map((r) => ({ productId: r.productId, description: r.productId ? undefined : r.description, qty: r.qty, unitPrice: r.price, taxRate: r.taxRate, discountPct: r.discount ?? "0" }));
   } catch {
     return [];
   }

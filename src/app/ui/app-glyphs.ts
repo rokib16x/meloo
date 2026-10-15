@@ -18,5 +18,6 @@ export const APP_GLYPHS: Record<string, { label: string; color: string; svg: str
   "restaurant": { label: "Restaurant", color: "#e8590c", svg: "<circle cx=\"128\" cy=\"128\" r=\"44\" /><circle cx=\"128\" cy=\"128\" r=\"22\" /><path d=\"M70 70V110M82 70V110M94 70V110M70 110Q82 124 94 110M82 110V190M178 70Q166 90 166 118H178V190\"/>" },
   "retail": { label: "Retail", color: "#d9480f", svg: "<path d=\"M72 96H184L176 188H80Z\"/><path d=\"M98 96V88A30 30 0 0 1 158 88V96\"/><path d=\"M104 130V156M120 130V156M136 130V156M152 130V156\" stroke-width=\"10\"/>" },
   "pharmacy": { label: "Pharmacy", color: "#0ca678", svg: "<rect x=\"72\" y=\"104\" width=\"112\" height=\"60\" rx=\"30\" transform=\"rotate(-35 128 134)\"/><path d=\"M108 96L148 172\" transform=\"rotate(0 128 134)\"/><path d=\"M178 78V114M160 96H196\" stroke-width=\"12\"/>" },
+  "chain": { label: "Chain", color: "#364fc7", svg: "<circle cx=\"128\" cy=\"84\" r=\"20\" /><circle cx=\"80\" cy=\"170\" r=\"20\" /><circle cx=\"176\" cy=\"170\" r=\"20\" /><path d=\"M118 102L92 152M138 102L164 152M102 170H154\"/>" },
   "notes": { label: "Notes", color: "#e0a100", svg: "<path d=\"M82 64H148L178 94V192H82Z\"/><path d=\"M148 64V94H178M104 132H156M104 158H146\"/>" },
 };

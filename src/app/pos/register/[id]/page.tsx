@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listProducts } from "@modules/catalog/service";
+import { menuProductIds } from "@modules/chain/service";
+import { withTenant } from "@/platform/db/tx";
 import { listParties } from "@modules/contacts/service";
 import { listMedicines } from "@modules/pharmacy/service";
 import { listRegisters, openSessionFor } from "@modules/pos/service";
@@ -18,6 +20,8 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
   const shift = await orNotFound(openSessionFor(s, id));
   if (!shift) redirect("/pos");
   const products = (await orNotFound(listProducts(s, { pageSize: 500 }))).rows;
+  // An outlet on a central menu sells only what is on it (the till refuses the rest anyway).
+  const menuIds = await withTenant(s.tenantId, (tx) => menuProductIds(tx, shift.outlet_id));
   const canDiscount = await userCan(s, "pos.order", "discount");
   // Optional packs: customers for price lists and prescriptions, medicine schedules. Missing permission or pack just means none.
   const customers = (await listParties(s, { pageSize: 200 }).catch(() => ({ rows: [] as { id: string; name: string; is_customer: boolean }[] }))).rows.filter((c) => c.is_customer);
@@ -26,7 +30,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
     <main>
       <nav className="crumbs"><Link href="/pos">← Registers</Link></nav>
       <h1>{reg.name} <span className="badge ok">{shift.number}</span> <Link className="btn ghost small" href={`/pos/shifts/${shift.id}`}>Shift and closing</Link></h1>
-      <Terminal sessionId={shift.id} outletId={shift.outlet_id} customers={customers.map((c) => ({ id: c.id, name: c.name }))} taxRate={reg.default_tax_rate.replace(/\.?0+$/, "") || "0"} canDiscount={canDiscount} products={products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, price: p.sale_price, kind: p.kind, tracking: p.tracking, schedule: schedule.get(p.id) ?? "otc" }))} />
+      <Terminal sessionId={shift.id} outletId={shift.outlet_id} customers={customers.map((c) => ({ id: c.id, name: c.name }))} taxRate={reg.default_tax_rate.replace(/\.?0+$/, "") || "0"} canDiscount={canDiscount} products={products.filter((p) => !menuIds || menuIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, price: p.sale_price, kind: p.kind, tracking: p.tracking, schedule: schedule.get(p.id) ?? "otc" }))} />
     </main>
   );
 }

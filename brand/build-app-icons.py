@@ -49,6 +49,7 @@ ICONS = {
     "restaurant": ("Restaurant", "#e8590c", lambda k: c(128, 128, 44) + c(128, 128, 22) + '<path d="M70 70V110M82 70V110M94 70V110M70 110Q82 124 94 110M82 110V190M178 70Q166 90 166 118H178V190"/>'),
     "retail": ("Retail", "#d9480f", lambda k: '<path d="M72 96H184L176 188H80Z"/><path d="M98 96V88A30 30 0 0 1 158 88V96"/><path d="M104 130V156M120 130V156M136 130V156M152 130V156" stroke-width="10"/>'),
     "pharmacy": ("Pharmacy", "#0ca678", lambda k: '<rect x="72" y="104" width="112" height="60" rx="30" transform="rotate(-35 128 134)"/><path d="M108 96L148 172" transform="rotate(0 128 134)"/><path d="M178 78V114M160 96H196" stroke-width="12"/>'),
+    "chain": ("Chain", "#364fc7", lambda k: c(128, 84, 20) + c(80, 170, 20) + c(176, 170, 20) + '<path d="M118 102L92 152M138 102L164 152M102 170H154"/>'),
     "notes": ("Notes", "#e0a100", lambda k: '<path d="M82 64H148L178 94V192H82Z"/><path d="M148 64V94H178M104 132H156M104 158H146"/>'),
 }
 

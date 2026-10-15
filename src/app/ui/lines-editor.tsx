@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 export interface LineRow {
+  /** Empty for a line with only a description (royalty, rent, a fee). */
   productId: string;
+  description?: string;
   qty: string;
   price: string;
   discount?: string;
@@ -26,6 +28,7 @@ export function LinesEditor({
   withDiscount = false,
   readOnly = false,
   defaultTax = "0",
+  allowFree = false,
 }: {
   products: ProductChoice[];
   initial: LineRow[];
@@ -33,6 +36,8 @@ export function LinesEditor({
   withDiscount?: boolean;
   readOnly?: boolean;
   defaultTax?: string;
+  /** Offer "Description only" lines (invoices can carry fees that are not products). */
+  allowFree?: boolean;
 }) {
   const blank = (): LineRow => ({ productId: products[0]?.id ?? "", qty: "1", price: products[0]?.price ?? "0", discount: "0", taxRate: defaultTax });
   const [rows, setRows] = useState<LineRow[]>(initial.length ? initial : [blank()]);
@@ -58,13 +63,15 @@ export function LinesEditor({
             {rows.map((r, i) => (
               <tr key={i}>
                 <td>
-                  <select value={r.productId} disabled={readOnly} aria-label="Product" onChange={(e) => set(i, { productId: e.target.value, price: priceFor(e.target.value) })}>
+                  <select value={r.productId} disabled={readOnly} aria-label="Product" onChange={(e) => set(i, { productId: e.target.value, price: e.target.value ? priceFor(e.target.value) : r.price })}>
+                    {(allowFree || r.productId === "") && <option value="">Description only</option>}
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.sku})
                       </option>
                     ))}
                   </select>
+                  {r.productId === "" && <input value={r.description ?? ""} readOnly={readOnly} aria-label="Description" placeholder="What is this charge for?" onChange={(e) => set(i, { description: e.target.value })} style={{ width: "100%", marginTop: 6 }} />}
                 </td>
                 <td><input value={r.qty} readOnly={readOnly} inputMode="decimal" aria-label="Quantity" onChange={(e) => set(i, { qty: e.target.value })} style={{ width: "100%" }} /></td>
                 <td><input value={r.price} readOnly={readOnly} inputMode="decimal" aria-label={priceLabel} onChange={(e) => set(i, { price: e.target.value })} style={{ width: "100%" }} /></td>
