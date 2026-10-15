@@ -8,41 +8,36 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 |---|---|
 | Chart of accounts, journals, double-entry ledger, posted entries immutable, period lock | Done |
 | Customer invoices, supplier bills, credit and debit notes, payments, allocation | Done |
-| Payment terms | Done (named terms with days until due; no instalment splits or early-payment discounts) |
-| Taxes master (named rates, sales or purchase) | Done (named rates; prices that already include tax are supported per document; no tax groups or withholding) |
-| Aged receivables and payables, VAT report | Done |
-| Trial balance, profit and loss, balance sheet, general ledger | Done |
-| Partner ledger | Done |
-| Cash flow statement | Done (direct method, by the account on the other side) |
+| Named payment terms | Done (days until due) |
+| Instalment terms (50% now, 50% in 30 days) and early-payment cash discounts | Missing |
+| Taxes master, price-included prices, fiscal positions (rate swaps per customer) | Done (no tax groups or withholding) |
+| Multi-currency: documents and payments in a foreign currency, daily rates, exchange gain or loss when paid, period-end revaluation | Done |
+| Aged receivables and payables, VAT report, partner ledger, cash flow, trial balance, P&L, balance sheet, general ledger | Done |
 | Analytic accounting (tags per business line, vehicle, project) | Done |
-| Bank statement import and reconciliation | Done (CSV import, exact-amount matching; no bank feeds, no matching one statement line to several entries) |
-| Recurring entries | Done |
-| Budgets and budget against actual | Done (per account and month; no analytic budgets) |
-| Customer follow-ups (overdue reminders) | Done (three levels by lateness, once a week at most; sent by email) |
+| Bank statement import (CSV) and reconciliation: exact matches, automatic matching, one bank line to several entries | Done (no bank feeds, no one entry to several bank lines) |
+| Recurring entries, budgets against actual, year-end closing, period lock | Done |
+| Customer follow-ups (overdue reminders) with editable wording | Done |
+| Batch payments (pay or collect many invoices at once) | Done (no bank payment file export) |
 | Fixed assets and depreciation | Done |
-| Multi-currency and exchange differences | Done (invoices and payments in a foreign currency, converted at the day's rate; gain or loss booked when a payment settles at a different rate; a payment must be in the invoice's currency; no revaluation of open balances at period end) |
-| Fiscal positions (tax mapping by customer) | Done (rate swaps) |
-| Year-end closing entry | Done (closes calendar-style years in order; reports keep showing the closed year) |
-| Batch payments | Done (pay or collect many invoices at once; no bank file export) |
-| Cash rounding, cash discounts | Missing |
-| Electronic invoicing formats | Missing |
+| Customer portal (invoices and what is owed) | Done (no online payment) |
+| Electronic invoice formats, cash rounding | Missing |
 
 ## Inventory
 
-Done: locations, lots and expiry, FEFO, moves, adjustments, reversals, valuation (average cost), landed cost, reorder points (low-stock list).
-Missing: automatic purchase suggestions from reorder points, putaway and removal rules, packages, serial numbers, barcode scanning screens for warehouse work, inventory counts by session, multi-step routes (pick, pack, ship).
+Done: locations, lots and expiry (FEFO), serial numbers (receive, issue and count by serial), moves, adjustments, reversals, stock counts with a sheet and an apply step, valuation (average cost), landed cost, reorder points, suggested purchase orders from them (cheapest supplier for the quantity).
+Missing: putaway and removal rules, packages and pallets, barcode scanning screens for warehouse work, multi-step routes (pick, pack, ship).
 
 ## Sales and purchase
 
-Done: quotes and orders, receipts and deliveries glue, invoicing glue, approvals by amount.
-Missing: quotation templates and e-signature, optional lines and upsells, price lists on sales orders (they exist on the till), blanket orders, vendor price lists, request for quotation comparison, drop shipping.
+Done: quotes and orders, quotation templates, optional lines, price lists and promotions on quotes (shared with the till), a private link the customer opens to read and accept a quote by typing their name, supplier prices and requests for quotation compared side by side, receipts and deliveries, invoicing glue, approvals by amount.
+Missing: signed (drawn) signatures, blanket orders, drop shipping.
 
 ## Point of sale, restaurant, retail, pharmacy
 
-Done: registers and shifts, cash control, refunds with exact pro-rata amounts, tables and tabs, kitchen tickets, recipes, price lists, promotions, loyalty points, barcodes and packs, batch and expiry sales, prescription items.
-Missing: offline selling, customer display, split payments by item, coupons and gift cards, loyalty points redeemed at the till, receipt printer drivers (browser print only).
+Done: registers and shifts, cash control, refunds with exact amounts, tables and tabs, kitchen tickets, recipes, price lists, promotions, loyalty points earned and spent at the till, gift cards (sold, spent, held as a liability), barcodes and packs, batch and expiry sales, prescription items, offline selling with safe resending, roll-printer receipts, a customer-facing second screen.
+Missing: coupons by code, splitting a bill by item, refunds back onto a gift card or points.
 
 ## Platform
 
-Done: roles and permissions, record rules, field rules, audit log, two-factor, password reset and invitations, API tokens and webhooks, custom fields, files, approvals, background jobs, translations (English, Bangla), CSV import and export, printing.
-Missing: write access in the API, a customer portal, e-signature, a spreadsheet-style pivot and dashboard builder, scheduled report emails, mail templates editable in the app.
+Done: roles and permissions, record rules, field rules (products, contacts, sales, purchase and invoice reads; every write), audit log, two-factor, password reset and invitations, API tokens (read and write) and signed webhooks, custom fields, files with an optional virus scan, approvals, background jobs, translations (English and Bangla), CSV import and export, printing, a home overview, emailed reports, editable email wording, product variants.
+Missing: a drawn signature, a pivot or dashboard builder, bank feeds, more of the service error messages in Bangla.

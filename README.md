@@ -76,17 +76,23 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Bank reconciliation: upload a statement (CSV, duplicates ignored), exact-amount matching to posted entries, automatic matching of the unambiguous ones, summary of what differs | `modules/accounting/bank.ts` | |
 | Safety: optional virus scan of uploads through any command (`MELOO_SCAN_COMMAND`, fails closed); background worker starts with the dev server | `src/platform/files/scan.ts`, `instrumentation.ts` | |
 | Accounting and invoicing, the ERP way: named taxes and payment terms on invoices, customer follow-ups for overdue invoices, partner ledger, cash flow, budgets against actual, recurring entries | `modules/billing`, `modules/accounting/extras.ts` | the full feature-by-feature comparison and what is missing is in [08-feature-comparison](docs/08-feature-comparison.md) |
+| Finance, the ERP way: foreign currencies with daily rates, exchange gains and losses and period-end revaluation; year-end closing; fiscal positions; batch payments; bank reconciliation including one bank line to several entries; instalments excepted | `modules/accounting`, `modules/billing` | |
+| Customer portal and shareable quotes: a customer signs in to see only their own invoices, or opens a private link to read a quote and accept it by name | `modules/billing/portal.ts`, `modules/sales/share.ts` | |
+| Sales and purchasing extras: quotation templates, optional lines, price lists and promotions on quotes, supplier prices, suggested orders from reorder points, requests for quotation | `modules/sales`, `modules/purchase`, `modules/purchase_stock/suggest.ts` | |
+| Inventory extras: stock counts, serial numbers, product variants | `modules/inventory/counts.ts`, `modules/catalog` | |
+| Till extras: gift cards, points as payment, offline selling that resends safely, roll-printer receipts, customer display | `modules/retail`, `src/app/pos/register/` | the offline page copy needs a browser that allows service workers |
+| Platform extras: emailed reports, editable email wording, home overview, API write access | `modules/base/reports.ts`, `src/platform/mail/templates.ts` | |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet
-Known gaps:
+The full list, app by app, is in [08-feature-comparison](docs/08-feature-comparison.md). The main gaps:
 
-- Selling while offline (the app installs and shows an offline page, but a sale needs the server).
-- Product variants (size, colour), multi-currency, and a tax master (rates, withholding).
-- Customer portal.
-- Loyalty points are earned automatically but spent by hand (the cashier gives the discount, then records it).
-- Bangla coverage of the pack pages and service error messages; field rules apply only to products and contacts.
-- API tokens are read-only and cover products, contacts and stock.
+- Instalment payment terms and early-payment cash discounts; tax groups and withholding; bank feeds.
+- Putaway rules, packages, multi-step warehouse routes.
+- Coupons by code, splitting a bill by item at the till.
+- Blanket orders, drop shipping, drawn signatures.
+- A pivot or dashboard builder.
+- Some service error messages are still English.
 
 | Doc | What it covers |
 |---|---|
