@@ -1,5 +1,6 @@
 import type { Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
+import { assertGroup } from "../security/authorize";
 import type { Catalogue } from "./catalogue";
 import { resolveInstall, resolveUninstall, type InstallPlan } from "./resolver";
 import type { ModuleCtx, ModuleManifest } from "./types";
@@ -29,9 +30,17 @@ async function lock(tx: Tx, tenantId: string): Promise<void> {
   await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`modules:${tenantId}`]);
 }
 
-async function audit(tx: Tx, tenantId: string, action: string, module: string, detail: object = {}): Promise<void> {
-  await tx.query("INSERT INTO audit_log (tenant_id, action, entity, entity_id, detail) VALUES ($1,$2,'module',$3,$4)", [
+const APPS_ADMIN = "base.apps_admin";
+
+/** When a person triggers a change, they must hold base.apps_admin, checked inside the same transaction. */
+async function authorizeActor(tx: Tx, actorId: string | undefined): Promise<void> {
+  if (actorId) await assertGroup(tx, actorId, APPS_ADMIN);
+}
+
+async function audit(tx: Tx, tenantId: string, actorId: string | undefined, action: string, module: string, detail: object = {}): Promise<void> {
+  await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,$3,'module',$4,$5)", [
     tenantId,
+    actorId ?? null,
     action,
     module,
     JSON.stringify(detail),
@@ -139,8 +148,9 @@ async function installOne(tx: Tx, tenantId: string, m: ModuleManifest): Promise<
 }
 
 /** Install (or re-enable) modules together with their dependencies and glue modules, all-or-nothing. */
-export async function installModules(tenantId: string, cat: Catalogue, requested: string[]): Promise<InstallPlan> {
+export async function installModules(tenantId: string, cat: Catalogue, requested: string[], actorId?: string): Promise<InstallPlan> {
   return withTenant(tenantId, async (tx) => {
+    await authorizeActor(tx, actorId);
     await lock(tx, tenantId);
     const plan = await planInstall(tx, cat, requested);
     if (plan.conflicts.length) throw new ModuleError("Cannot install", plan.conflicts);
@@ -148,30 +158,32 @@ export async function installModules(tenantId: string, cat: Catalogue, requested
       const m = cat.get(step.name)!;
       if (step.action === "install") await installOne(tx, tenantId, m);
       else await tx.query("UPDATE module_state SET state='installed', updated_at=now() WHERE module=$1", [step.name]);
-      await audit(tx, tenantId, step.action === "install" ? "module.install" : "module.enable", step.name, { reason: step.reason });
+      await audit(tx, tenantId, actorId, step.action === "install" ? "module.install" : "module.enable", step.name, { reason: step.reason });
     }
     return plan;
   });
 }
 
 /** Hide a module and everything that depends on it. All data and ledger history stay. Reversible. */
-export async function disableModule(tenantId: string, cat: Catalogue, name: string): Promise<string[]> {
+export async function disableModule(tenantId: string, cat: Catalogue, name: string, actorId?: string): Promise<string[]> {
   return withTenant(tenantId, async (tx) => {
+    await authorizeActor(tx, actorId);
     await lock(tx, tenantId);
     const { active } = setsOf(await getStates(tx));
     const plan = resolveUninstall(cat, active, name);
     if (plan.blockers.length) throw new ModuleError("Cannot disable", plan.blockers);
     for (const n of plan.remove) {
       await tx.query("UPDATE module_state SET state='disabled', updated_at=now() WHERE module=$1", [n]);
-      await audit(tx, tenantId, "module.disable", n);
+      await audit(tx, tenantId, actorId, "module.disable", n);
     }
     return plan.remove;
   });
 }
 
 /** Remove a module, everything that depends on it, and (when allowed) the tenant's data in them. */
-export async function uninstallModule(tenantId: string, cat: Catalogue, name: string): Promise<string[]> {
+export async function uninstallModule(tenantId: string, cat: Catalogue, name: string, actorId?: string): Promise<string[]> {
   return withTenant(tenantId, async (tx) => {
+    await authorizeActor(tx, actorId);
     await lock(tx, tenantId);
     const { present } = setsOf(await getStates(tx));
     const plan = resolveUninstall(cat, present, name);
@@ -194,7 +206,7 @@ export async function uninstallModule(tenantId: string, cat: Catalogue, name: st
       for (const t of ["menu", "record_rule", "acl", "role"]) await tx.query(`DELETE FROM ${t} WHERE module = $1`, [n]);
       await tx.query("DELETE FROM perm_group WHERE module = $1", [n]); // implies and role links cascade
       await tx.query("DELETE FROM module_state WHERE module = $1", [n]);
-      await audit(tx, tenantId, "module.uninstall", n);
+      await audit(tx, tenantId, actorId, "module.uninstall", n);
     }
     return plan.remove;
   });

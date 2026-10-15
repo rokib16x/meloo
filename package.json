@@ -17,6 +17,7 @@
     "db:reset": "docker compose down -v && docker compose up -d --wait postgres",
     "db:migrate": "tsx --env-file=.env scripts/migrate.ts",
     "meloo": "tsx --env-file=.env scripts/meloo.ts",
+    "seed:dev": "tsx --env-file=.env scripts/seed-dev.ts",
     "test": "vitest run"
   },
   "dependencies": {

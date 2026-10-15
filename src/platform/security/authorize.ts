@@ -33,6 +33,15 @@ export async function effectiveGroups(tx: Tx, userId: string): Promise<{ id: str
   return rows;
 }
 
+/** Does the user hold this group (directly or through a higher group that implies it)? */
+export async function hasGroup(tx: Tx, userId: string, groupKey: string): Promise<boolean> {
+  return (await effectiveGroups(tx, userId)).some((g) => g.key === groupKey);
+}
+
+export async function assertGroup(tx: Tx, userId: string, groupKey: string): Promise<void> {
+  if (!(await hasGroup(tx, userId, groupKey))) throw new ForbiddenError(groupKey, "use");
+}
+
 async function moduleActive(tx: Tx, module: string): Promise<boolean> {
   const r = await tx.query("SELECT 1 FROM module_state WHERE module = $1 AND state = 'installed'", [module]);
   return r.rowCount === 1;

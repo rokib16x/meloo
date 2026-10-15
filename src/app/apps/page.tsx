@@ -1,51 +1,85 @@
+import Link from "next/link";
 import { catalogue } from "@modules/index";
+import { requireSession, userHasGroup } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
-import { getStates } from "@/platform/modules/installer";
-import { findTenantId } from "@/platform/tenants";
+import { getStates, planInstall } from "@/platform/modules/installer";
+import { ActionForm } from "./action-form";
+import { disableAction, installAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const LABEL = { installed: "Installed", disabled: "Disabled", available: "Available" } as const;
 const TONE = { installed: "ok", disabled: "warn", available: "info" } as const;
 
-/** Read-only for now: installing from the browser needs sign-in and the base.apps_admin check (next step). */
 export default async function AppsPage() {
-  const slug = process.env.MELOO_DEV_TENANT ?? "demo";
-  const tenantId = await findTenantId(slug);
-  const states = tenantId ? await withTenant(tenantId, getStates) : new Map();
+  const session = await requireSession();
+  if (!(await userHasGroup(session, "base.apps_admin"))) {
+    return (
+      <main>
+        <h1>Apps</h1>
+        <p className="badge bad" style={{ display: "block", borderRadius: 8, padding: "10px 14px" }}>
+          You don&apos;t have permission to manage apps. Ask an administrator for the &ldquo;Manage apps&rdquo; permission.
+        </p>
+      </main>
+    );
+  }
 
-  const cards = catalogue.order.map((name) => {
-    const m = catalogue.get(name)!;
-    const state = (states.get(name) ?? "available") as keyof typeof LABEL;
-    return { m, state };
+  // What would each "Install" do? Shown on the card before anyone clicks.
+  const { states, extras, conflicts } = await withTenant(session.tenantId, async (tx) => {
+    const states = await getStates(tx);
+    const extras = new Map<string, string[]>();
+    const conflicts = new Map<string, string[]>();
+    for (const name of catalogue.order) {
+      if (states.get(name) === "installed") continue;
+      const plan = await planInstall(tx, catalogue, [name]);
+      extras.set(name, plan.steps.filter((s) => s.name !== name).map((s) => catalogue.get(s.name)?.label ?? s.name));
+      conflicts.set(name, plan.conflicts);
+    }
+    return { states, extras, conflicts };
   });
 
   return (
     <main>
       <h1>Apps</h1>
-      <p className="lead">
-        Everything in this build. Tenant: <strong>{tenantId ? slug : `${slug} (not created)`}</strong>.
-      </p>
-      {!tenantId && (
-        <p className="note">
-          Create the demo tenant first: <code>npm run meloo -- tenant create &quot;Demo Co&quot; demo</code>
-        </p>
-      )}
+      <p className="lead">Switch features on or off for your company. Disabling keeps your data; uninstalling deletes it.</p>
       <div className="grid" style={{ marginTop: 24 }}>
-        {cards.map(({ m, state }) => (
-          <section className="card" key={m.name}>
-            <h3>{m.label}</h3>
-            <p className="muted">
-              {m.category}
-              {m.application ? " · App" : ""} · v{m.version}
-            </p>
-            <p>
-              <span className={`badge ${TONE[state]}`}>{m.protected ? "Core" : LABEL[state]}</span>
-            </p>
-            {(m.depends?.length ?? 0) > 0 && <p className="muted">Needs: {m.depends!.join(", ")}</p>}
-            {(m.autoInstallWith?.length ?? 0) > 0 && <p className="muted">Auto-installs with: {m.autoInstallWith!.join(" + ")}</p>}
-          </section>
-        ))}
+        {catalogue.order.map((name) => {
+          const m = catalogue.get(name)!;
+          const state = (states.get(name) ?? "available") as keyof typeof LABEL;
+          const also = extras.get(name) ?? [];
+          const blocked = conflicts.get(name) ?? [];
+          return (
+            <section className="card" key={name}>
+              <h3>{m.label}</h3>
+              <p className="muted">
+                {m.category}
+                {m.application ? " · App" : ""} · v{m.version}
+              </p>
+              <p>
+                <span className={`badge ${TONE[state]}`}>{m.protected ? "Core" : LABEL[state]}</span>
+              </p>
+              {state !== "installed" && also.length > 0 && <p className="muted">Also switches on: {also.join(", ")}</p>}
+              {(m.autoInstallWith?.length ?? 0) > 0 && <p className="muted">Turns on by itself with: {m.autoInstallWith!.join(" + ")}</p>}
+              {blocked.map((b) => (
+                <p className="muted" key={b}>
+                  {b}
+                </p>
+              ))}
+              {!m.protected && (
+                <div>
+                  {state === "available" && !blocked.length && <ActionForm action={installAction} module={name} label="Install" />}
+                  {state === "disabled" && <ActionForm action={installAction} module={name} label="Enable" />}
+                  {state === "installed" && <ActionForm action={disableAction} module={name} label="Disable" tone="ghost" />}
+                  {state !== "available" && (
+                    <Link className="btn ghost" href={`/apps/uninstall/${name}`}>
+                      Uninstall…
+                    </Link>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })}
       </div>
     </main>
   );
