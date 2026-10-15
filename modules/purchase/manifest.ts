@@ -2,12 +2,13 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "purchase",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Purchasing",
   category: "Operations",
   application: true,
   depends: ["contacts", "catalog"], // a buyer must be able to see suppliers and products
-  entities: { "purchase.order": { table: "purchase_order", outletColumn: "outlet_id" } },
+  entities: { "purchase.order": { table: "purchase_order", outletColumn: "outlet_id" }, "purchase.vendorprice": { table: "vendor_price", shared: true } },
+  ownedTables: ["vendor_price"],
   // Orders are business records: once any exist, uninstalling is refused (disable instead).
   appendOnlyTables: ["purchase_line", "purchase_order"],
   groups: [
@@ -18,6 +19,8 @@ export default defineModule({
   ],
   acl: [
     { group: "purchase.reader", entity: "purchase.order", read: true },
+    { group: "purchase.reader", entity: "purchase.vendorprice", read: true },
+    { group: "purchase.manager", entity: "purchase.vendorprice", read: true, write: true, create: true, delete: true },
     { group: "purchase.user", entity: "purchase.order", read: true, write: true, create: true, delete: true },
     // confirm = commit the company to the order; cancel = withdraw a confirmed one.
     { group: "purchase.manager", entity: "purchase.order", read: true, write: true, create: true, delete: true, actions: ["confirm", "cancel"] },

@@ -43,5 +43,5 @@ export async function secondFactorAction(_prev: LoginState, form: FormData): Pro
 export async function logoutAction(): Promise<void> {
   await logout(await sessionToken());
   await clearSessionCookie();
-  redirect("/login");
+  redirect("/login?signedout=1");
 }

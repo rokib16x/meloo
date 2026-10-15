@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelPurchaseOrder, confirmPurchaseOrder, deletePurchaseOrder, savePurchaseOrder } from "@modules/purchase/service";
+import { cancelPurchaseOrder, confirmPurchaseOrder, deletePurchaseOrder, removeVendorPrice, savePurchaseOrder, setVendorPrice } from "@modules/purchase/service";
+import { draftSuggestedOrders } from "@modules/purchase_stock/suggest";
 import { createReceipt, deleteDraftReceipt, validateReceipt } from "@modules/purchase_stock/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
@@ -72,4 +73,32 @@ export async function validateReceiptAction(_p: Result, f: FormData) {
 export async function deleteReceiptAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => deleteDraftReceipt(s, str(f, "id")), "Draft receipt deleted.");
+}
+
+export async function setVendorPriceAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await setVendorPrice(s, { supplierId: str(f, "supplierId"), productId: str(f, "productId"), minQty: str(f, "minQty") || "1", price: str(f, "price"), leadDays: Number(str(f, "leadDays") || 0) });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/purchase", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function removeVendorPriceAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await removeVendorPrice(s, str(f, "id"));
+  revalidatePath("/purchase", "layout");
+}
+
+export async function draftSuggestionsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const r = await draftSuggestedOrders(s, { outletId: str(f, "outletId"), supplierIds: f.getAll("supplierIds").map(String) });
+    revalidatePath("/purchase", "layout");
+    return { ok: true, message: `${r.orders} draft order${r.orders === 1 ? "" : "s"} created. Review and confirm them under Purchase orders.` };
+  } catch (e) {
+    return failure(e);
+  }
 }

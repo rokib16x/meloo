@@ -207,4 +207,7 @@ export const bn: Record<string, string> = {
   "Templates": "টেমপ্লেট",
   "Counts": "গণনা",
   "Reports by email": "ইমেইলে রিপোর্ট",
+  "Gift cards": "গিফট কার্ড",
+  "What to buy": "কী কিনতে হবে",
+  "Supplier prices": "সরবরাহকারীর দাম",
 };

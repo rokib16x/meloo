@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addBarcode, adjustLoyalty, assignCustomerList, createPriceList, createPromo, deletePromo, saveLoyaltySetting, setPromoActive, removeBarcode, removePrice, setListActive, setPrice } from "@modules/retail/service";
+import { addBarcode, issueGiftCard, setGiftCardActive, adjustLoyalty, assignCustomerList, createPriceList, createPromo, deletePromo, saveLoyaltySetting, setPromoActive, removeBarcode, removePrice, setListActive, setPrice } from "@modules/retail/service";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -67,4 +67,20 @@ export async function saveLoyaltyAction(_p: Result, f: FormData) {
 export async function adjustLoyaltyAction(_p: Result, f: FormData) {
   const s = await requireSession();
   return run(() => adjustLoyalty(s, { partyId: str(f, "partyId"), points: Number(str(f, "points")), reason: str(f, "reason") === "redeem" ? "redeem" : "adjust", note: str(f, "note") }), "Done.");
+}
+
+export async function issueGiftCardAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const c = await issueGiftCard(s, { amount: str(f, "amount"), method: str(f, "method"), outletId: str(f, "outletId"), partyId: str(f, "partyId") });
+    revalidatePath("/retail", "layout");
+    return { ok: true, message: `Gift card ${c.code} issued. Write it down now to hand over.` };
+  } catch (e) {
+    return failure(e);
+  }
+}
+export async function toggleGiftCardAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setGiftCardActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/retail", "layout");
 }

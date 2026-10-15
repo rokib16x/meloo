@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { batchesAction, checkoutAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
+import { enqueue, flag, loadQueue, remove, type QueuedSale } from "./offline";
+import { batchesAction, checkoutAction, giftBalanceAction, loyaltyAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
 
 export interface TillProduct {
   id: string;
@@ -24,16 +25,26 @@ interface Line { key: string; p: TillProduct; qty: number; disc: number; extra: 
 type Batch = Awaited<ReturnType<typeof batchesAction>>[number];
 type RxLine = Awaited<ReturnType<typeof rxLinesAction>>[number];
 
-export function Terminal({ sessionId, outletId, taxRate, products, customers, canDiscount }: {
+export function Terminal({ sessionId, outletId, taxRate, products, customers, canDiscount, vouchers = false }: {
   sessionId: string; outletId: string; taxRate: string; products: TillProduct[]; customers: { id: string; name: string }[]; canDiscount: boolean;
+  /** Gift cards and loyalty points can be taken as payment (the retail pack is on). */
+  vouchers?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [cart, setCart] = useState<Line[]>([]);
   const [customer, setCustomer] = useState("");
   const [method, setMethod] = useState<Method>("cash");
   const [tendered, setTendered] = useState("");
+  const [giftCode, setGiftCode] = useState("");
+  const [giftAmount, setGiftAmount] = useState("");
+  const [giftLeft, setGiftLeft] = useState<string | null | undefined>(undefined);
+  const [pointsAmount, setPointsAmount] = useState("");
+  const [loyalty, setLoyalty] = useState<{ enabled: boolean; points: number; pointValue: string } | null>(null);
   const [error, setError] = useState("");
-  const [receipt, setReceipt] = useState<{ number: string; total: string; change: string; orderId: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ number: string; total: string; change: string; orderId: string; offline?: boolean } | null>(null);
+  const [queue, setQueue] = useState<QueuedSale[]>([]);
+  const [online, setOnline] = useState(true);
+  const [keepMsg, setKeepMsg] = useState("");
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [pick, setPick] = useState<{ p: TillProduct; qty: number; batches: Batch[]; rx: RxLine[] } | null>(null);
   const [chosenLot, setChosenLot] = useState("");
@@ -52,7 +63,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     if (cart.length === 0) { setPrices({}); return; }
     let live = true;
     const t = setTimeout(async () => {
-      const res = await quoteAction({ outletId, customerId: customer || undefined, lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty) })) });
+      const res = await quoteAction({ outletId, customerId: customer || undefined, lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty) })) }).catch(() => null);
       if (live && res) setPrices(Object.fromEntries(cart.map((l, i) => [l.key, res[i]!])));
     }, 150);
     return () => { live = false; clearTimeout(t); };
@@ -65,8 +76,17 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   const sub = cart.reduce((n, l) => n + lineCents(l), 0);
   const tax = cart.reduce((n, l) => n + Math.round((lineCents(l) * rate) / 100), 0);
   const total = sub + tax;
-  const paid = method === "cash" ? (tendered === "" ? total : cents(tendered)) : total;
-  const change = Math.max(0, paid - total);
+  // Gift card and points pay part of the bill first; the chosen method pays what is left.
+  const voucher = Math.min(total, cents(giftAmount || "0") + cents(pointsAmount || "0"));
+  const due = Math.max(0, total - voucher);
+  const paid = method === "cash" ? (tendered === "" ? due : cents(tendered)) : due;
+  const change = Math.max(0, paid - due);
+  useEffect(() => {
+    if (!vouchers || !customer) { setLoyalty(null); setPointsAmount(""); return; }
+    let live = true;
+    loyaltyAction(customer).then((r) => { if (live) setLoyalty(r); });
+    return () => { live = false; };
+  }, [customer, vouchers]);
 
   const push = (p: TillProduct, qty: number, extra: Record<string, string> = {}, note = "") => {
     setReceipt(null);
@@ -108,7 +128,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     const code = q.trim();
     if (!code) return;
     start(async () => {
-      const hit = await lookupAction(code);
+      const hit = await lookupAction(code).catch(() => null);
       const p = hit ? products.find((x) => x.id === hit.productId) : shown.length === 1 ? shown[0] : undefined;
       if (!p) { setError(`No product for “${code}”.`); return; }
       setError("");
@@ -118,17 +138,67 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     });
   };
 
+  const sync = async () => {
+    for (const sale of loadQueue()) {
+      if (sale.error) continue;
+      let res: Awaited<ReturnType<typeof checkoutAction>>;
+      try {
+        res = await checkoutAction(sale.input);
+      } catch {
+        break; // still no connection: try again later
+      }
+      setQueue(res.ok ? remove(sale.clientId) : flag(sale.clientId, res.message));
+    }
+  };
+  useEffect(() => {
+    setQueue(loadQueue());
+    setOnline(navigator.onLine);
+    const up = () => { setOnline(true); void sync(); };
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    const timer = setInterval(() => { if (loadQueue().some((x) => !x.error)) void sync(); }, 30000);
+    void sync();
+    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const charge = () => {
     setError("");
+    const input = {
+      clientId: crypto.randomUUID(),
+      sessionId,
+      customerId: customer || undefined,
+      lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty), discountPct: String(l.disc), extra: l.extra })),
+      payments: [
+        ...(cents(giftAmount || "0") > 0 ? [{ method: "gift_card" as const, amount: giftAmount, reference: giftCode }] : []),
+        ...(cents(pointsAmount || "0") > 0 ? [{ method: "loyalty" as const, amount: pointsAmount }] : []),
+        ...(due > 0 ? [{ method, amount: fmt(method === "cash" ? Math.max(paid, due) : due) }] : []),
+      ],
+    };
+    const done = () => { setCart([]); setTendered(""); setMethod("cash"); setGiftCode(""); setGiftAmount(""); setGiftLeft(undefined); setPointsAmount(""); };
     start(async () => {
-      const res = await checkoutAction({
-        sessionId,
-        customerId: customer || undefined,
-        lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty), discountPct: String(l.disc), extra: l.extra })),
-        payments: [{ method, amount: fmt(method === "cash" ? Math.max(paid, total) : total) }],
-      });
-      if (res.ok) { setReceipt(res); setCart([]); setTendered(""); setMethod("cash"); } else setError(res.message);
+      let res: Awaited<ReturnType<typeof checkoutAction>>;
+      try {
+        res = await checkoutAction(input);
+      } catch {
+        // No connection (or the reply was lost): keep the sale on this device and send it when we can. Sending it twice is harmless.
+        if (giftCode || cents(pointsAmount || "0") > 0) { setError("Gift cards and points need a connection. Take another payment, or wait until it is back."); return; }
+        const n = loadQueue().length + 1;
+        setQueue(enqueue({ clientId: input.clientId, at: new Date().toISOString(), label: `Offline sale ${n}`, total: fmt(total), input }));
+        setReceipt({ number: `Offline sale ${n}`, total: fmt(total), change: fmt(change), orderId: "", offline: true });
+        done();
+        return;
+      }
+      if (res.ok) { setReceipt(res); done(); } else setError(res.message);
     });
+  };
+
+  const keepOffline = async () => {
+    const reg = await navigator.serviceWorker?.ready;
+    if (!reg?.active) { setKeepMsg("Offline use isn't available in this browser."); return; }
+    reg.active.postMessage({ type: "keep-till", url: location.pathname });
+    setKeepMsg("Done. This till will open without a connection on this device. Sign out on shared devices: that clears it.");
   };
 
   return (
@@ -147,11 +217,21 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
       </section>
 
       <aside className="till-cart" aria-label="Sale">
+        {(!online || queue.length > 0) && (
+          <div className={`till-offline ${queue.some((x) => x.error) ? "bad" : ""}`} role="status">
+            <strong>{online ? "Sending saved sales" : "No connection"}</strong>
+            <span>{queue.filter((x) => !x.error).length} sale{queue.filter((x) => !x.error).length === 1 ? "" : "s"} waiting to be sent{online ? "" : ". You can keep selling."}</span>
+            {online && queue.some((x) => !x.error) && <button type="button" className="btn ghost small" onClick={() => void sync()}>Send now</button>}
+            {queue.filter((x) => x.error).map((x) => (
+              <div key={x.clientId} className="badge bad msg">{x.label} ({x.total}) could not be recorded: {x.error} <button type="button" className="btn ghost small" onClick={() => setQueue(remove(x.clientId))}>Dismiss</button></div>
+            ))}
+          </div>
+        )}
         {receipt && (
           <div className="till-receipt" role="status">
-            <strong>{receipt.number} paid</strong>
+            <strong>{receipt.offline ? `${receipt.number} saved on this device` : `${receipt.number} paid`}</strong>
             <span className="num">Total {receipt.total}{Number(receipt.change) > 0 ? ` · change ${receipt.change}` : ""}</span>
-            <a href={`/pos/orders/${receipt.orderId}`}>View receipt</a>
+            {receipt.offline ? <span className="muted">It will be sent when the connection is back.</span> : <a href={`/pos/orders/${receipt.orderId}`}>View receipt</a>}
           </div>
         )}
         {customers.length > 0 && (
@@ -182,12 +262,32 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
         <div className="till-methods" role="radiogroup" aria-label="Payment method">
           {(["cash", "card", "mobile"] as Method[]).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
         </div>
-        {method === "cash" && cart.length > 0 && (
-          <label className="till-tender">Cash received<input inputMode="decimal" placeholder={fmt(total)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
+        {vouchers && cart.length > 0 && (
+          <fieldset className="till-vouchers">
+            <legend>Gift card or points</legend>
+            <label className="till-tender">Gift card code
+              <input value={giftCode} onChange={(e) => { setGiftCode(e.target.value.toUpperCase()); setGiftLeft(undefined); }} onBlur={() => giftCode.trim() && giftBalanceAction(giftCode).then((b) => { setGiftLeft(b); if (b && !giftAmount) setGiftAmount(fmt(Math.min(cents(b), total))); })} placeholder="ABCD-EFGH-JKLM" />
+            </label>
+            {giftLeft === null && <p className="badge bad msg">Card not found.</p>}
+            {typeof giftLeft === "string" && <p className="muted num">Left on the card: {giftLeft}</p>}
+            <label className="till-tender">Pay from the card<input inputMode="decimal" value={giftAmount} onChange={(e) => setGiftAmount(e.target.value)} placeholder="0.00" /></label>
+            {loyalty?.enabled && (
+              <label className="till-tender">Pay with points ({loyalty.points} points, each worth {clean(loyalty.pointValue)})
+                <input inputMode="decimal" value={pointsAmount} onChange={(e) => setPointsAmount(e.target.value)} placeholder="0.00" />
+              </label>
+            )}
+            {voucher > 0 && <p className="muted num">Still to pay: {fmt(due)}</p>}
+          </fieldset>
+        )}
+        {method === "cash" && cart.length > 0 && due > 0 && (
+          <label className="till-tender">Cash received<input inputMode="decimal" placeholder={fmt(due)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
         )}
         {method === "cash" && change > 0 && <p className="till-change num">Change {fmt(change)}</p>}
         {error && <p role="alert" className="badge bad msg">{error}</p>}
-        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < total} onClick={charge}>{pending ? "Working…" : `Charge ${fmt(total)}`}</button>
+        {typeof window !== "undefined" && "serviceWorker" in navigator && process.env.NODE_ENV === "production" && (
+          <p className="muted"><button type="button" className="btn ghost small" onClick={() => void keepOffline()}>Keep this till available offline</button> {keepMsg}</p>
+        )}
+        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < due} onClick={charge}>{pending ? "Working…" : `Charge ${fmt(total)}`}</button>
       </aside>
 
       {pick && (

@@ -143,3 +143,26 @@ describe("closing a shift", () => {
     expect(tb.total_debit).toBe(tb.total_credit);
   });
 });
+
+describe("the same sale sent twice", () => {
+  it("rings up once and gives back the same receipt", async () => {
+    const t2 = await newTenant("idem");
+    await installModules(t2, catalogue, ["pos"]);
+    const u = await newUser(t2, "own", "Owner");
+    const roles = await listRoles(u);
+    await setUserRoles(u, u.userId, ["Owner", "Products Manager", "POS Manager"].map((n) => roles.find((r) => r.name === n)!.id));
+    const hq2 = await withTenant(t2, rootOutletId);
+    const unit = (await listUnits(u)).units[0]!.id;
+    const item = (await createProduct(u, { sku: "X", name: "X", uomId: unit, kind: "service", salePrice: "10" })).id;
+    const sess = (await openSession(u, { registerId: (await createRegister(u, { outletId: hq2, name: "R", defaultTaxRate: "0" })).id, openingCash: "0" })).id;
+    const clientId = "7d0c3c1e-2b0e-4c3a-9a43-0a1b2c3d4e5f";
+    const sale = { clientId, sessionId: sess, lines: [{ productId: item, qty: "1" }], payments: [{ method: "cash" as const, amount: "10" }] };
+    const a = await checkout(u, sale);
+    const b = await checkout(u, sale);
+    expect(b.id).toBe(a.id);
+    expect((await withTenant(t2, (tx) => tx.query("SELECT count(*)::int AS n FROM pos_order"))).rows[0].n).toBe(1);
+    const other = await newUser(t2, "oth");
+    await setUserRoles(u, other.userId, [roles.find((r) => r.name === "Cashier")!.id]);
+    await expect(checkout(other, sale)).rejects.toThrow(/already recorded/);
+  });
+});

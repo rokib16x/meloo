@@ -317,3 +317,7 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
   a { color: inherit !important; text-decoration: none !important; }
   @page { margin: 14mm; }
 }
+
+.till-offline { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2, rgba(120, 120, 128, 0.12)); }
+.till-offline.bad { outline: 1px solid var(--bad, #c0392b); }
+.till-vouchers { display: grid; gap: 8px; border: 1px dashed var(--line, rgba(120, 120, 128, 0.4)); border-radius: 12px; padding: 10px 12px; }

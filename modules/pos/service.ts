@@ -14,7 +14,9 @@ const REGISTER = "pos.register";
 const SESSION = "pos.session";
 const ORDER = "pos.order";
 
-export type Method = "cash" | "card" | "mobile" | "other";
+export type Method = "cash" | "card" | "mobile" | "other" | "gift_card" | "loyalty";
+/** Tenders that are spent from a balance the shop keeps (a pack must handle them) and never give change. */
+export const VOUCHER_METHODS: Method[] = ["gift_card", "loyalty"];
 
 export interface Register {
   id: string;
@@ -84,6 +86,9 @@ export interface PosOrderView extends PosOrder {
 }
 
 /** What other modules receive when a sale or refund is complete. */
+/** Offered to packs when a sale carries a gift card or loyalty payment: each handler adds the methods it spent to `handled`, or throws. */
+export interface TenderPayload { order: PosOrder; payments: PosPayment[]; handled: Set<string> }
+
 export interface PaidPayload {
   order: PosOrder;
   lines: (PosLine & { kind: "goods" | "service"; restock: boolean })[];
@@ -225,8 +230,10 @@ const saleLine = z.object({
   discountPct: percent.default("0"),
   taxRate: percent.optional(),
 });
-const payment = z.object({ method: z.enum(["cash", "card", "mobile", "other"]), amount: money, reference: z.string().trim().max(80).optional() });
+const payment = z.object({ method: z.enum(["cash", "card", "mobile", "other", "gift_card", "loyalty"]), amount: money, reference: z.string().trim().max(80).optional() });
 const checkoutInput = z.object({
+  /** Made by the till for this sale, so sending it twice rings it up once. */
+  clientId: z.string().uuid().optional(),
   sessionId: uuid("Open a shift first."),
   customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
   note: z.string().trim().max(500).optional(),
@@ -247,6 +254,13 @@ export async function checkout(ctx: Ctx, raw: CheckoutInput): Promise<PosOrderVi
 export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { trustedPrices?: boolean } = {}): Promise<PosOrderView> {
   const d = check(checkoutInput, raw, UserError);
   {
+    if (d.clientId) {
+      // The same sale again: hand back the receipt that already exists. (Someone else's sale is never revealed.)
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`pos.client:${d.clientId}`]);
+      const again = (await tx.query("SELECT id FROM pos_order WHERE client_id = $1 AND created_by = $2", [d.clientId, ctx.userId])).rows[0];
+      if (again) return viewOfTx(tx, again.id as string);
+      if ((await tx.query("SELECT 1 FROM pos_order WHERE client_id = $1", [d.clientId])).rowCount) throw new UserError("That sale was already recorded.");
+    }
     const session = await ownSessionTx(tx, ctx, d.sessionId);
     const reg = await getRow<Register>(tx, ctx, catalogue, REGISTER, session.register_id);
     const products = await tx.query("SELECT id, name, sale_price::text AS sale_price, is_active, kind FROM product WHERE id = ANY($1::uuid[])", [d.lines.map((l) => l.productId)]);
@@ -276,6 +290,9 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
 
     // Payments must cover the total; any excess is change and must come out of cash.
     const sum = (await tx.query("SELECT COALESCE(sum(a::numeric), 0)::text AS s, COALESCE(sum(a::numeric) FILTER (WHERE m = 'cash'), 0)::text AS c FROM unnest($1::text[], $2::text[]) AS p(m, a)", [d.payments.map((p) => p.method), d.payments.map((p) => p.amount)])).rows[0];
+    // A gift card or points can't be "overpaid": the rest of the bill is paid another way, and there is no change from them.
+    const voucherSum = (await tx.query("SELECT COALESCE(sum(a::numeric) FILTER (WHERE m = ANY($3::text[])), 0)::text AS s FROM unnest($1::text[], $2::text[]) AS p(m, a)", [d.payments.map((p) => p.method), d.payments.map((p) => p.amount), VOUCHER_METHODS])).rows[0].s as string;
+    if (Number(await sql(tx, "$1::numeric - $2::numeric", [voucherSum, total])) > 0) throw new UserError("A gift card or points can't pay more than the bill. Lower the amount.");
     const short = await sql(tx, "$1::numeric - $2::numeric", [total, sum.s]);
     if (Number(short) > 0) throw new UserError(`The payments are short by ${short}.`);
     const change = await sql(tx, "$1::numeric - $2::numeric", [sum.s, total]);
@@ -284,9 +301,9 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     const number = await nextNumber(tx, ctx.tenantId, "pos.order", "R");
     const order = (
       await tx.query(
-        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by)
-         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId],
+        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by, client_id)
+         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId, d.clientId ?? null],
       )
     ).rows[0] as PosOrder;
     let seq = 1;
@@ -305,8 +322,23 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
       }
       if (Number(amount) > 0) await tx.query("INSERT INTO pos_payment (tenant_id, order_id, method, amount, reference) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, order.id, p.method, amount, p.reference ?? null]);
     }
+    const stored = (await tx.query("SELECT id, method, amount::text AS amount, reference FROM pos_payment WHERE order_id = $1 ORDER BY method", [order.id])).rows as PosPayment[];
+    const vouchers = stored.filter((p) => VOUCHER_METHODS.includes(p.method));
+    if (vouchers.length) {
+      const tender: TenderPayload = { order, payments: stored, handled: new Set() };
+      await emit<TenderPayload>(tx, ctx, "pos.tender", tender);
+      for (const v of vouchers) if (!tender.handled.has(v.method)) throw new UserError(v.method === "gift_card" ? "Gift cards aren't set up in this shop." : "Loyalty points aren't set up in this shop.");
+    }
     return finish(tx, ctx, order, new Set());
   }
+}
+
+/** An order as the receipt shows it, with no events fired. */
+async function viewOfTx(tx: Tx, orderId: string): Promise<PosOrderView> {
+  const lines = (await tx.query("SELECT l.*, l.qty::text AS qty, l.unit_price::text AS unit_price, l.discount_pct::text AS discount_pct, l.tax_rate::text AS tax_rate, l.line_subtotal::text AS line_subtotal, l.tax_amount::text AS tax_amount, l.refunded_qty::text AS refunded_qty, p.sku, p.name AS product_name, p.kind FROM pos_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = $1 ORDER BY l.seq", [orderId])).rows;
+  const payments = (await tx.query("SELECT id, method, amount::text AS amount, reference FROM pos_payment WHERE order_id = $1 ORDER BY method", [orderId])).rows as PosPayment[];
+  const full = (await tx.query("SELECT *, subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total, change_given::text AS change_given, created_at::text AS created_at FROM pos_order WHERE id = $1", [orderId])).rows[0] as PosOrder;
+  return { ...full, lines, payments };
 }
 
 async function finish(tx: Tx, ctx: Ctx, order: PosOrder, restock: Set<string>): Promise<PosOrderView> {

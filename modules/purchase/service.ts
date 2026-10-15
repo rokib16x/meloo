@@ -243,3 +243,43 @@ export async function refreshPurchaseStatus(tx: Tx, orderId: string): Promise<vo
     [orderId],
   );
 }
+
+// ---------------------------------------------------------------- vendor prices
+
+const VENDOR = "purchase.vendorprice";
+export interface VendorPrice { id: string; supplier_id: string; supplier_name: string; product_id: string; product_name: string; sku: string; min_qty: string; price: string; lead_days: number }
+
+/** Say what a supplier charges for a product (from a minimum quantity). Saying it again for the same supplier, product and quantity replaces it. */
+export async function setVendorPrice(ctx: Ctx, input: { supplierId: string; productId: string; minQty?: string; price: string; leadDays?: number }): Promise<void> {
+  const d = check(z.object({ supplierId: uuid("Choose a supplier."), productId: uuid("Choose a product."), minQty: quantity.default("1"), price: unitPrice, leadDays: z.number().int().min(0).max(365).default(0) }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, VENDOR, "create");
+    const sup = await tx.query("SELECT 1 FROM party WHERE id = $1 AND is_supplier AND is_active", [d.supplierId]);
+    if (!sup.rowCount) throw new UserError("That isn't an active supplier.");
+    await tx.query(
+      "INSERT INTO vendor_price (tenant_id, supplier_id, product_id, min_qty, price, lead_days) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, supplier_id, product_id, min_qty) DO UPDATE SET price = EXCLUDED.price, lead_days = EXCLUDED.lead_days",
+      [ctx.tenantId, d.supplierId, d.productId, d.minQty, d.price, d.leadDays],
+    );
+  });
+}
+
+export async function removeVendorPrice(ctx: Ctx, id: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, VENDOR, "delete");
+    await tx.query("DELETE FROM vendor_price WHERE id = $1", [id]);
+  });
+}
+
+export async function listVendorPrices(ctx: Ctx, productId?: string): Promise<VendorPrice[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, VENDOR, "read");
+    return (
+      await tx.query(
+        `SELECT v.id, v.supplier_id, s.name AS supplier_name, v.product_id, p.name AS product_name, p.sku, v.min_qty::text, v.price::text, v.lead_days
+           FROM vendor_price v JOIN party s ON s.id = v.supplier_id JOIN product p ON p.id = v.product_id
+          WHERE ($1::uuid IS NULL OR v.product_id = $1) ORDER BY p.name, s.name, v.min_qty`,
+        [productId ?? null],
+      )
+    ).rows;
+  });
+}

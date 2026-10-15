@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.10.0",
+  version: "0.11.0",
   label: "Accounting",
   category: "Finance",
   application: true,

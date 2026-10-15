@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { withTenant } from "@/platform/db/tx";
 import { check, quantity, unitPrice, uuid } from "@/platform/data/validate";
 import { UserError, uniqueViolation } from "@/platform/errors";
-import { assertCan, type Ctx } from "@/platform/security/authorize";
+import { emit } from "@/platform/events";
+import { assertCan, can, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 
 const BARCODE = "retail.barcode";
@@ -201,5 +203,72 @@ export async function adjustLoyalty(ctx: Ctx, input: { partyId: string; points: 
     const points = d.reason === "redeem" ? -Math.abs(d.points) : d.points;
     if (bal + points < 0) throw new UserError(`They only have ${bal} points.`);
     await tx.query("INSERT INTO retail_loyalty_entry (tenant_id, party_id, points, reason, note, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, d.partyId, points, d.reason, d.note ?? null, ctx.userId]);
+  });
+}
+
+// ---------------------------------------------------------------- gift cards
+
+const GIFT = "retail.giftcard";
+export interface GiftCard { id: string; code: string; party_name: string | null; is_active: boolean; balance: string; created_at: string }
+/** Told to accounting (when it is installed) so the money taken for a card is held as what the shop owes, not as income. */
+export interface GiftIssued { cardId: string; code: string; amount: string; method: "cash" | "card" | "mobile"; outletId: string }
+
+const newCode = () => {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(12);
+  const part = (o: number) => Array.from({ length: 4 }, (_, i) => alphabet[bytes[o + i]! % alphabet.length]).join("");
+  return `${part(0)}-${part(4)}-${part(8)}`;
+};
+
+/** Sell a gift card: a new code loaded with an amount paid by cash, card or mobile at an outlet. The code is shown once to hand over. */
+export async function issueGiftCard(ctx: Ctx, input: { amount: string; method: string; outletId: string; partyId?: string }): Promise<{ id: string; code: string }> {
+  const d = check(z.object({ amount: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter an amount like 500 or 500.50.").refine((v) => Number(v) > 0, "Enter an amount above zero."), method: z.enum(["cash", "card", "mobile"]), outletId: uuid("Choose the outlet."), partyId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)) }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, GIFT, "create");
+    const code = newCode();
+    const card = (await tx.query("INSERT INTO retail_gift_card (tenant_id, code, party_id, created_by) VALUES ($1,$2,$3,$4) RETURNING id", [ctx.tenantId, code, d.partyId ?? null, ctx.userId])).rows[0];
+    await tx.query("INSERT INTO retail_gift_entry (tenant_id, card_id, amount, reason, created_by) VALUES ($1,$2,$3,'issue',$4)", [ctx.tenantId, card.id, d.amount, ctx.userId]);
+    await emit<GiftIssued>(tx, ctx, "giftcard.issued", { cardId: card.id, code, amount: d.amount, method: d.method, outletId: d.outletId });
+    return { id: card.id as string, code };
+  });
+}
+
+export async function listGiftCards(ctx: Ctx): Promise<GiftCard[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, GIFT, "read");
+    return (
+      await tx.query(
+        `SELECT c.id, c.code, p.name AS party_name, c.is_active, c.created_at::text, COALESCE((SELECT sum(amount) FROM retail_gift_entry e WHERE e.card_id = c.id), 0)::numeric(20,2)::text AS balance
+           FROM retail_gift_card c LEFT JOIN party p ON p.id = c.party_id ORDER BY c.created_at DESC LIMIT 300`,
+      )
+    ).rows;
+  });
+}
+
+/** What is left on a card, for the till and the counter. Null for a code that doesn't exist or is switched off. */
+export async function giftBalance(ctx: Ctx, code: string): Promise<string | null> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    // The person at the till needs to check a card even without the manager's rights.
+    if (!(await can(tx, ctx, catalogue, GIFT, "read"))) await assertCan(tx, ctx, catalogue, "pos.order", "create");
+    const r = await tx.query("SELECT COALESCE((SELECT sum(amount) FROM retail_gift_entry e WHERE e.card_id = c.id), 0)::numeric(20,2)::text AS b FROM retail_gift_card c WHERE c.code = $1 AND c.is_active", [code.trim().toUpperCase()]);
+    return (r.rows[0]?.b as string | undefined) ?? null;
+  });
+}
+
+export async function setGiftCardActive(ctx: Ctx, id: string, active: boolean): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, GIFT, "write");
+    await tx.query("UPDATE retail_gift_card SET is_active = $2 WHERE id = $1", [id, active]);
+  });
+}
+
+/** Loyalty: what a customer's points are worth and how many they have, for the till. */
+export async function loyaltyFor(ctx: Ctx, partyId: string): Promise<{ enabled: boolean; points: number; pointValue: string } | null> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    if (!(await can(tx, ctx, catalogue, LOYALTY, "read")) && !(await can(tx, ctx, catalogue, "pos.order", "create"))) return null;
+    const set = (await tx.query("SELECT enabled, point_value::text FROM retail_loyalty_setting")).rows[0];
+    if (!set?.enabled) return { enabled: false, points: 0, pointValue: "0" };
+    const pts = (await tx.query("SELECT COALESCE(sum(points), 0)::int AS n FROM retail_loyalty_entry WHERE party_id = $1", [partyId])).rows[0].n as number;
+    return { enabled: true, points: pts, pointValue: set.point_value as string };
   });
 }

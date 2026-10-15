@@ -60,6 +60,18 @@ export async function checkoutAction(input: CheckoutInput): Promise<{ ok: true; 
   }
 }
 
+// ---- till helpers: gift cards and loyalty points
+export async function giftBalanceAction(code: string): Promise<string | null> {
+  const s = await requireSession();
+  const { giftBalance } = await import("@modules/retail/service");
+  return giftBalance(s, code).catch(() => null);
+}
+export async function loyaltyAction(customerId: string): Promise<{ enabled: boolean; points: number; pointValue: string } | null> {
+  const s = await requireSession();
+  const { loyaltyFor } = await import("@modules/retail/service");
+  return loyaltyFor(s, customerId).catch(() => null);
+}
+
 // ---- till helpers: scanning, list prices, batches and prescriptions
 export async function lookupAction(code: string): Promise<{ productId: string; name: string; qty: string } | null> {
   const s = await requireSession();
