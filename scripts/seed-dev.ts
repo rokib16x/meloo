@@ -28,9 +28,10 @@ const USERS = [
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("seed-dev must not run in production");
   let tenantId = await findTenantId(SLUG);
-  if (tenantId) await withAdmin((tx) => tx.query("DELETE FROM tenant WHERE id = $1", [tenantId]));
+  // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
+  if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -94,8 +95,7 @@ async function main() {
   const ac = Object.fromEntries((await acc.listAccounts(actor)).map((a) => [a.code, a.id]));
   const gen = (await acc.listJournals(actor)).find((j) => j.code === "GEN")!.id;
   const dimId = (await acc.listDimensions(actor)).find((d) => d.key === "business_line")!.id;
-  const bl: Record<string, string> = {};
-  for (const [code, name] of [["TRD", "Trading"], ["CLD", "Cold storage"], ["TRN", "Transport"]] as const) bl[code] = (await acc.addDimensionValue(actor, { dimensionKey: "business_line", code, name })).id;
+  const bl: Record<string, string> = Object.fromEntries((await acc.listDimensions(actor)).find((d) => d.key === "business_line")!.values.map((v) => [v.code, v.id]));
   const tag = (code: string) => ({ [dimId]: bl[code]! });
   const post = (date: string, lines: { a: string; d?: string; c?: string; t?: string }[]) =>
     acc.saveDraftMove(actor, { journalId: gen, outletId: root, date, lines: lines.map((l) => ({ accountId: ac[l.a]!, debit: l.d ?? "0", credit: l.c ?? "0", tags: l.t ? tag(l.t) : undefined })) }).then((m) => acc.postMove(actor, m.id));
