@@ -1,0 +1,445 @@
+import { z } from "zod";
+import type { Tx } from "@/platform/db/pool";
+import { withTenant } from "@/platform/db/tx";
+import { getRow, insertRow } from "@/platform/data/crud";
+import { nextNumber } from "@/platform/data/numbering";
+import { check, decimal, quantity, uuid } from "@/platform/data/validate";
+import { emit } from "@/platform/events";
+import { UserError, uniqueViolation } from "@/platform/errors";
+import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
+import { catalogue } from "../index";
+import { checkoutTx, type PosOrderView } from "../pos/service";
+
+const TABLE = "restaurant.table";
+const TAB = "restaurant.tab";
+const TICKET = "restaurant.ticket";
+const MENU = "restaurant.menu";
+const RECIPE = "restaurant.recipe";
+
+export type Station = "kitchen" | "bar";
+export interface ChosenOption { id: string; name: string; extra: string }
+
+export interface Table { id: string; outlet_id: string; name: string; seats: number; is_active: boolean }
+export interface Tab {
+  id: string; outlet_id: string; table_id: string | null; number: string; status: "open" | "paid" | "void"; guests: number; note: string | null;
+  opened_by: string; opened_at: string; closed_at: string | null; pos_order_id: string | null;
+}
+export interface TabLine {
+  id: string; tab_id: string; seq: number; product_id: string; product_name: string; qty: string; unit_price: string; line_total: string;
+  modifiers: ChosenOption[]; note: string | null; station: Station; status: "new" | "sent" | "void"; ticket_id: string | null;
+}
+export interface TabView extends Tab { table_name: string | null; lines: TabLine[]; subtotal: string }
+export interface TicketView {
+  id: string; outlet_id: string; tab_id: string; tab_number: string; table_name: string | null; number: string; station: Station;
+  status: "new" | "preparing" | "ready" | "served"; created_at: string;
+  lines: { id: string; qty: string; item_name: string; options: string | null; note: string | null; voided: boolean }[];
+}
+
+/** What other modules receive when a tab has been paid. */
+export interface TabPaidPayload { tab: Tab; order: PosOrderView; lines: { product_id: string; qty: string; modifiers: ChosenOption[] }[] }
+
+function friendly(err: unknown): never {
+  const u = uniqueViolation(err) ?? "";
+  if (u.includes("one_open_per_table")) throw new UserError("That table already has an open tab.");
+  if (u.includes("outlet_id_name")) throw new UserError("A table with that name already exists in this outlet.");
+  if (u.includes("modifier_group") && u.includes("name")) throw new UserError("A choice group with that name already exists.");
+  if (u.includes("group_id_name")) throw new UserError("That group already has an option with that name.");
+  throw err;
+}
+
+const sql = async (tx: Tx, expr: string, params: unknown[]): Promise<string> => (await tx.query(`SELECT (${expr})::text AS v`, params)).rows[0].v as string;
+
+// ---------------------------------------------------------------- tables
+
+export async function createTable(ctx: Ctx, input: { outletId: string; name: string; seats?: number | string }): Promise<Table> {
+  const d = check(z.object({ outletId: uuid("Choose the outlet."), name: z.string().trim().min(1, "Enter a name.").max(40), seats: z.coerce.number().int().min(1, "Seats must be at least 1.").max(100).default(2) }), input, UserError);
+  return withTenant(ctx.tenantId, (tx) => insertRow<Table>(tx, ctx, catalogue, TABLE, { outlet_id: d.outletId, name: d.name, seats: d.seats })).catch(friendly);
+}
+
+export interface TableRow extends Table { tab_id: string | null; tab_number: string | null; opened_at: string | null; guests: number | null }
+
+/** The floor: every table with the tab open on it, if any. */
+export async function listTables(ctx: Ctx): Promise<TableRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TABLE, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TABLE, "read");
+    const r = await tx.query(
+      `SELECT t.*, b.id AS tab_id, b.number AS tab_number, b.opened_at::text AS opened_at, b.guests
+         FROM (SELECT * FROM rest_table WHERE ${scope.sql}) t LEFT JOIN rest_tab b ON b.table_id = t.id AND b.status = 'open'
+        WHERE t.is_active ORDER BY t.name`,
+      scope.params,
+    );
+    return r.rows;
+  });
+}
+
+// ---------------------------------------------------------------- menu setup: stations, modifiers, recipes
+
+export async function setStation(ctx: Ctx, productId: string, station: Station): Promise<void> {
+  const d = check(z.object({ productId: uuid(), station: z.enum(["kitchen", "bar"]) }), { productId, station }, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "write");
+    await tx.query("INSERT INTO rest_item (tenant_id, product_id, station) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, product_id) DO UPDATE SET station = EXCLUDED.station", [ctx.tenantId, d.productId, d.station]);
+  });
+}
+
+export async function createModifierGroup(ctx: Ctx, input: { name: string; minSelect?: number | string; maxSelect?: number | string }): Promise<{ id: string }> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), minSelect: z.coerce.number().int().min(0).default(0), maxSelect: z.coerce.number().int().min(1, "Allow at least one choice.").default(1) }), input, UserError);
+  if (d.minSelect > d.maxSelect) throw new UserError("The minimum can't be more than the maximum.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "create");
+    const r = await tx.query("INSERT INTO rest_modifier_group (tenant_id, name, min_select, max_select) VALUES ($1,$2,$3,$4) RETURNING id", [ctx.tenantId, d.name, d.minSelect, d.maxSelect]);
+    return { id: r.rows[0].id as string };
+  }).catch(friendly);
+}
+
+export async function addModifier(ctx: Ctx, input: { groupId: string; name: string; extraPrice?: string; ingredients?: { productId: string; qty: string }[] }): Promise<{ id: string }> {
+  const d = check(z.object({
+    groupId: uuid(), name: z.string().trim().min(1, "Enter a name.").max(60),
+    extraPrice: decimal({ int: 16, frac: 2, message: "Enter an extra price like 0.50." }).default("0"),
+    ingredients: z.array(z.object({ productId: uuid(), qty: quantity })).max(20).default([]),
+  }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "create");
+    const m = await tx.query("INSERT INTO rest_modifier (tenant_id, group_id, name, extra_price) VALUES ($1,$2,$3,$4) RETURNING id", [ctx.tenantId, d.groupId, d.name, d.extraPrice]);
+    for (const i of d.ingredients) await tx.query("INSERT INTO rest_modifier_ingredient (tenant_id, modifier_id, product_id, qty) VALUES ($1,$2,$3,$4)", [ctx.tenantId, m.rows[0].id, i.productId, i.qty]);
+    return { id: m.rows[0].id as string };
+  }).catch(friendly);
+}
+
+export async function attachGroup(ctx: Ctx, productId: string, groupId: string, on = true): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "write");
+    if (on) await tx.query("INSERT INTO rest_product_group (tenant_id, product_id, group_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [ctx.tenantId, productId, groupId]);
+    else await tx.query("DELETE FROM rest_product_group WHERE product_id = $1 AND group_id = $2", [productId, groupId]);
+  });
+}
+
+export interface GroupView { id: string; name: string; min_select: number; max_select: number; options: { id: string; name: string; extra_price: string; is_active: boolean }[]; products: number }
+
+export async function listModifierGroups(ctx: Ctx): Promise<GroupView[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "read");
+    const r = await tx.query(
+      `SELECT g.id, g.name, g.min_select, g.max_select,
+              COALESCE((SELECT json_agg(json_build_object('id', m.id, 'name', m.name, 'extra_price', m.extra_price::text, 'is_active', m.is_active) ORDER BY m.name) FROM rest_modifier m WHERE m.group_id = g.id), '[]') AS options,
+              (SELECT count(*)::int FROM rest_product_group pg WHERE pg.group_id = g.id) AS products
+         FROM rest_modifier_group g ORDER BY g.name`,
+    );
+    return r.rows;
+  });
+}
+
+const recipeInput = z.object({
+  productId: uuid("Choose the menu item."),
+  yieldQty: quantity.default("1"),
+  lines: z.array(z.object({ productId: uuid("Choose an ingredient."), qty: quantity })).min(1, "Add at least one ingredient.").max(60),
+});
+
+/** Set what one serving of a menu item uses. Menu items are service products (they are made, not stocked); ingredients are stocked goods. */
+export async function saveRecipe(ctx: Ctx, raw: z.input<typeof recipeInput>): Promise<{ id: string }> {
+  const d = check(recipeInput, raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, RECIPE, "write");
+    const ids = [d.productId, ...d.lines.map((l) => l.productId)];
+    const kinds = new Map((await tx.query("SELECT id, kind, name FROM product WHERE id = ANY($1::uuid[])", [ids])).rows.map((r) => [r.id as string, r as { kind: string; name: string }]));
+    const item = kinds.get(d.productId);
+    if (!item) throw new UserError("That menu item doesn't exist.");
+    if (item.kind !== "service") throw new UserError(`${item.name} must be a Service product: menu items are made to order, and stock is used through the recipe.`);
+    for (const l of d.lines) {
+      const k = kinds.get(l.productId);
+      if (!k) throw new UserError("One of the ingredients doesn't exist.");
+      if (k.kind !== "goods") throw new UserError(`${k.name} is a service, not a stocked ingredient.`);
+    }
+    if (new Set(d.lines.map((l) => l.productId)).size !== d.lines.length) throw new UserError("An ingredient is listed twice. Combine its quantities.");
+    const r = await tx.query("INSERT INTO rest_recipe (tenant_id, product_id, yield_qty) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, product_id) DO UPDATE SET yield_qty = EXCLUDED.yield_qty RETURNING id", [ctx.tenantId, d.productId, d.yieldQty]);
+    await tx.query("DELETE FROM rest_recipe_line WHERE recipe_id = $1", [r.rows[0].id]);
+    for (const l of d.lines) await tx.query("INSERT INTO rest_recipe_line (tenant_id, recipe_id, product_id, qty) VALUES ($1,$2,$3,$4)", [ctx.tenantId, r.rows[0].id, l.productId, l.qty]);
+    return { id: r.rows[0].id as string };
+  });
+}
+
+export interface RecipeRow { id: string; product_id: string; product_name: string; sale_price: string; yield_qty: string; cost_per_serving: string; margin: string; lines: { product_id: string; name: string; qty: string; uom: string }[] }
+
+/** Recipes with what a serving costs (ingredient costs) and what is left of the price. */
+export async function listRecipes(ctx: Ctx): Promise<RecipeRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, RECIPE, "read");
+    const r = await tx.query(
+      `SELECT r.id, r.product_id, p.name AS product_name, p.sale_price::text AS sale_price, r.yield_qty::text AS yield_qty,
+              round(COALESCE((SELECT sum(l.qty * i.cost) FROM rest_recipe_line l JOIN product i ON i.id = l.product_id WHERE l.recipe_id = r.id), 0) / r.yield_qty, 2)::text AS cost_per_serving,
+              (p.sale_price - round(COALESCE((SELECT sum(l.qty * i.cost) FROM rest_recipe_line l JOIN product i ON i.id = l.product_id WHERE l.recipe_id = r.id), 0) / r.yield_qty, 2))::numeric(20, 2)::text AS margin,
+              COALESCE((SELECT json_agg(json_build_object('product_id', i.id, 'name', i.name, 'qty', l.qty::text, 'uom', u.name) ORDER BY i.name) FROM rest_recipe_line l JOIN product i ON i.id = l.product_id JOIN uom u ON u.id = i.uom_id WHERE l.recipe_id = r.id), '[]') AS lines
+         FROM rest_recipe r JOIN product p ON p.id = r.product_id ORDER BY p.name`,
+    );
+    return r.rows;
+  });
+}
+
+export interface MenuItem { id: string; name: string; sku: string; price: string; station: Station; groups: { id: string; name: string; min: number; max: number; options: { id: string; name: string; extra: string }[] }[] }
+
+/** Everything a waiter can order, with the choices each item offers. */
+export async function menu(ctx: Ctx): Promise<MenuItem[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MENU, "read");
+    const r = await tx.query(
+      `SELECT p.id, p.name, p.sku, p.sale_price::text AS price, COALESCE(i.station, 'kitchen') AS station,
+              COALESCE((SELECT json_agg(json_build_object('id', g.id, 'name', g.name, 'min', g.min_select, 'max', g.max_select,
+                         'options', (SELECT COALESCE(json_agg(json_build_object('id', m.id, 'name', m.name, 'extra', m.extra_price::text) ORDER BY m.name), '[]') FROM rest_modifier m WHERE m.group_id = g.id AND m.is_active)) ORDER BY g.name)
+                          FROM rest_product_group pg JOIN rest_modifier_group g ON g.id = pg.group_id WHERE pg.product_id = p.id), '[]') AS groups
+         FROM product p LEFT JOIN rest_item i ON i.product_id = p.id WHERE p.is_active ORDER BY p.name LIMIT 500`,
+    );
+    return r.rows;
+  });
+}
+
+// ---------------------------------------------------------------- tabs
+
+async function tabFor(tx: Tx, ctx: Ctx, id: string, write = true): Promise<Tab> {
+  const t = await getRow<Tab>(tx, ctx, catalogue, TAB, id);
+  if (write) await assertCanActAt(tx, ctx, catalogue, TAB, "write", t.outlet_id);
+  return t;
+}
+const openTabFor = async (tx: Tx, ctx: Ctx, id: string): Promise<Tab> => {
+  const t = await tabFor(tx, ctx, id);
+  if (t.status !== "open") throw new UserError(t.status === "paid" ? "That tab is already paid." : "That tab was voided.");
+  return t;
+};
+
+/** Start a tab for a table, or for a takeaway customer when no table is given. */
+export async function openTab(ctx: Ctx, input: { outletId: string; tableId?: string; guests?: number | string; note?: string }): Promise<Tab> {
+  const d = check(z.object({ outletId: uuid("Choose the outlet."), tableId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)), guests: z.coerce.number().int().min(0).max(500).default(1), note: z.string().trim().max(300).optional() }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    if (d.tableId) {
+      const t = await getRow<Table>(tx, ctx, catalogue, TABLE, d.tableId);
+      if (t.outlet_id !== d.outletId) throw new UserError("That table is in another outlet.");
+      if (!t.is_active) throw new UserError("That table isn't in use.");
+    }
+    const number = await nextNumber(tx, ctx.tenantId, "rest.tab", "T");
+    return insertRow<Tab>(tx, ctx, catalogue, TAB, { outlet_id: d.outletId, table_id: d.tableId ?? null, number, guests: d.guests, note: d.note ?? null, opened_by: ctx.userId });
+  }).catch(friendly);
+}
+
+export async function getTab(ctx: Ctx, id: string): Promise<TabView> {
+  return withTenant(ctx.tenantId, (tx) => tabViewTx(tx, ctx, id));
+}
+
+async function tabViewTx(tx: Tx, ctx: Ctx, id: string): Promise<TabView> {
+  const t = await tabFor(tx, ctx, id, false);
+  const table = t.table_id ? (await tx.query("SELECT name FROM rest_table WHERE id = $1", [t.table_id])).rows[0]?.name ?? null : null;
+  const lines = (
+    await tx.query(
+      `SELECT l.id, l.tab_id, l.seq, l.product_id, p.name AS product_name, l.qty::text AS qty, l.unit_price::text AS unit_price, round(l.qty * l.unit_price, 2)::text AS line_total,
+              l.modifiers, l.note, l.station, l.status, l.ticket_id
+         FROM rest_tab_line l JOIN product p ON p.id = l.product_id WHERE l.tab_id = $1 ORDER BY l.seq`,
+      [id],
+    )
+  ).rows as TabLine[];
+  const sub = (await tx.query("SELECT COALESCE(sum(round(qty * unit_price, 2)), 0)::numeric(20, 2)::text AS s FROM rest_tab_line WHERE tab_id = $1 AND status <> 'void'", [id])).rows[0].s as string;
+  return { ...t, table_name: table, lines, subtotal: sub };
+}
+
+/** Tabs open right now (one per table, plus takeaways). */
+export async function listOpenTabs(ctx: Ctx): Promise<(Tab & { table_name: string | null; lines: number; subtotal: string })[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TAB, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TAB, "read");
+    const r = await tx.query(
+      `SELECT b.*, b.opened_at::text AS opened_at, t.name AS table_name,
+              (SELECT count(*)::int FROM rest_tab_line l WHERE l.tab_id = b.id AND l.status <> 'void') AS lines,
+              (SELECT COALESCE(sum(round(l.qty * l.unit_price, 2)), 0)::numeric(20, 2)::text FROM rest_tab_line l WHERE l.tab_id = b.id AND l.status <> 'void') AS subtotal
+         FROM (SELECT * FROM rest_tab WHERE ${scope.sql}) b LEFT JOIN rest_table t ON t.id = b.table_id WHERE b.status = 'open' ORDER BY b.opened_at`,
+      scope.params,
+    );
+    return r.rows;
+  });
+}
+
+const addLineInput = z.object({
+  tabId: uuid("Open a tab first."),
+  productId: uuid("Choose an item."),
+  qty: quantity.default("1"),
+  modifierIds: z.array(z.string().uuid()).max(30).default([]),
+  note: z.string().trim().max(200).optional(),
+});
+
+/** Add an item to a tab with its chosen options; the price is the item's price plus the options' extras. */
+export async function addLine(ctx: Ctx, raw: z.input<typeof addLineInput>): Promise<TabLine> {
+  const d = check(addLineInput, raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await openTabFor(tx, ctx, d.tabId);
+    const p = (await tx.query("SELECT p.id, p.name, p.sale_price::text AS price, p.is_active, COALESCE(i.station, 'kitchen') AS station FROM product p LEFT JOIN rest_item i ON i.product_id = p.id WHERE p.id = $1", [d.productId])).rows[0];
+    if (!p || !p.is_active) throw new UserError("That item isn't on the menu.");
+    const groups = (await tx.query("SELECT g.id, g.name, g.min_select, g.max_select FROM rest_product_group pg JOIN rest_modifier_group g ON g.id = pg.group_id WHERE pg.product_id = $1", [d.productId])).rows;
+    const chosen = d.modifierIds.length
+      ? (await tx.query("SELECT m.id, m.name, m.group_id, m.extra_price::text AS extra FROM rest_modifier m WHERE m.id = ANY($1::uuid[]) AND m.is_active", [d.modifierIds])).rows
+      : [];
+    if (chosen.length !== new Set(d.modifierIds).size) throw new UserError("One of the choices isn't available.");
+    for (const m of chosen) if (!groups.some((g) => g.id === m.group_id)) throw new UserError(`${m.name} isn't offered with ${p.name}.`);
+    for (const g of groups) {
+      const n = chosen.filter((m) => m.group_id === g.id).length;
+      if (n < g.min_select) throw new UserError(`Choose ${g.min_select === 1 ? "one" : g.min_select} for ${g.name}.`);
+      if (n > g.max_select) throw new UserError(`${g.name} allows at most ${g.max_select}.`);
+    }
+    const extras = (await tx.query("SELECT COALESCE(sum(e::numeric), 0)::text AS v FROM unnest($1::text[]) e", [chosen.map((m) => m.extra)])).rows[0].v as string;
+    const price = await sql(tx, "$1::numeric + $2::numeric", [p.price, extras]);
+    const seq = (await tx.query("SELECT COALESCE(max(seq), 0) + 1 AS n FROM rest_tab_line WHERE tab_id = $1", [d.tabId])).rows[0].n as number;
+    const options: ChosenOption[] = chosen.map((m) => ({ id: m.id, name: m.name, extra: m.extra }));
+    const r = await tx.query(
+      "INSERT INTO rest_tab_line (tenant_id, tab_id, seq, product_id, qty, unit_price, modifiers, note, station) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
+      [ctx.tenantId, d.tabId, seq, d.productId, d.qty, price, JSON.stringify(options), d.note ?? null, p.station],
+    );
+    return (await tabViewTx(tx, ctx, d.tabId)).lines.find((l) => l.id === r.rows[0].id)!;
+  }).catch(friendly);
+}
+
+/** Change the quantity of a line that hasn't gone to the kitchen yet. */
+export async function setLineQty(ctx: Ctx, lineId: string, qty: string): Promise<void> {
+  const q = check(z.string().refine((v) => Number(v) >= 0 && /^\d{1,17}(\.\d{1,6})?$/.test(v), "Enter a quantity."), qty, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    const l = (await tx.query("SELECT id, tab_id, status FROM rest_tab_line WHERE id = $1", [lineId])).rows[0];
+    if (!l) throw new UserError("That line doesn't exist.");
+    await openTabFor(tx, ctx, l.tab_id);
+    if (l.status !== "new") throw new UserError("That item is already with the kitchen. Void it instead.");
+    if (Number(q) === 0) await tx.query("DELETE FROM rest_tab_line WHERE id = $1", [lineId]);
+    else await tx.query("UPDATE rest_tab_line SET qty = $2 WHERE id = $1", [lineId, q]);
+  });
+}
+
+/** Void an item. Before it is sent that is free; after, a manager must do it and the kitchen's ticket is marked. */
+export async function voidLine(ctx: Ctx, lineId: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    const l = (await tx.query("SELECT id, tab_id, status FROM rest_tab_line WHERE id = $1", [lineId])).rows[0];
+    if (!l) throw new UserError("That line doesn't exist.");
+    const tab = await openTabFor(tx, ctx, l.tab_id);
+    if (l.status === "void") return;
+    if (l.status === "sent" && !(await canActAt(tx, ctx, catalogue, TAB, "void_sent", tab.outlet_id))) throw new UserError("Only a manager can void an item the kitchen already has.");
+    if (l.status === "new") await tx.query("DELETE FROM rest_tab_line WHERE id = $1", [lineId]);
+    else {
+      await tx.query("UPDATE rest_tab_line SET status = 'void', voided_by = $2 WHERE id = $1", [lineId, ctx.userId]);
+      await tx.query("UPDATE rest_ticket_line SET voided = true WHERE tab_line_id = $1", [lineId]);
+    }
+  });
+}
+
+/** Send what is new on the tab to the kitchen and bar: one ticket per station. */
+export async function sendToKitchen(ctx: Ctx, tabId: string): Promise<{ number: string; station: Station }[]> {
+  return withTenant(ctx.tenantId, (tx) => sendTx(tx, ctx, tabId));
+}
+
+async function sendTx(tx: Tx, ctx: Ctx, tabId: string): Promise<{ number: string; station: Station }[]> {
+  const tab = await openTabFor(tx, ctx, tabId);
+  const fresh = (await tx.query("SELECT l.id, l.qty::text AS qty, l.modifiers, l.note, l.station, p.name FROM rest_tab_line l JOIN product p ON p.id = l.product_id WHERE l.tab_id = $1 AND l.status = 'new' ORDER BY l.seq", [tabId])).rows;
+  if (!fresh.length) throw new UserError("There is nothing new to send.");
+  const made: { number: string; station: Station }[] = [];
+  for (const station of ["kitchen", "bar"] as Station[]) {
+    const lines = fresh.filter((l) => l.station === station);
+    if (!lines.length) continue;
+    const number = await nextNumber(tx, ctx.tenantId, "rest.ticket", "K");
+    const tk = (await tx.query("INSERT INTO rest_ticket (tenant_id, outlet_id, tab_id, number, station) VALUES ($1,$2,$3,$4,$5) RETURNING id", [ctx.tenantId, tab.outlet_id, tabId, number, station])).rows[0];
+    for (const l of lines) {
+      const opts = (l.modifiers as ChosenOption[]).map((m) => m.name).join(", ");
+      await tx.query("INSERT INTO rest_ticket_line (tenant_id, ticket_id, tab_line_id, qty, item_name, options, note) VALUES ($1,$2,$3,$4,$5,$6,$7)", [ctx.tenantId, tk.id, l.id, l.qty, l.name, opts || null, l.note]);
+      await tx.query("UPDATE rest_tab_line SET status = 'sent', ticket_id = $2 WHERE id = $1", [l.id, tk.id]);
+    }
+    made.push({ number, station });
+  }
+  return made;
+}
+
+export async function moveTab(ctx: Ctx, tabId: string, tableId: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    const tab = await openTabFor(tx, ctx, tabId);
+    const t = await getRow<Table>(tx, ctx, catalogue, TABLE, tableId);
+    if (t.outlet_id !== tab.outlet_id) throw new UserError("That table is in another outlet.");
+    await tx.query("UPDATE rest_tab SET table_id = $2 WHERE id = $1", [tabId, tableId]);
+  }).catch(friendly);
+}
+
+export async function voidTab(ctx: Ctx, tabId: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    const tab = await openTabFor(tx, ctx, tabId);
+    const sent = (await tx.query("SELECT count(*)::int AS n FROM rest_tab_line WHERE tab_id = $1 AND status = 'sent'", [tabId])).rows[0].n as number;
+    if (sent > 0 && !(await canActAt(tx, ctx, catalogue, TAB, "void_sent", tab.outlet_id))) throw new UserError("Only a manager can cancel a tab the kitchen already has items for.");
+    await tx.query("UPDATE rest_tab_line SET status = 'void', voided_by = $2 WHERE tab_id = $1 AND status <> 'void'", [tabId, ctx.userId]);
+    await tx.query("UPDATE rest_ticket_line SET voided = true WHERE tab_line_id IN (SELECT id FROM rest_tab_line WHERE tab_id = $1)", [tabId]);
+    await tx.query("UPDATE rest_ticket SET status = 'served' WHERE tab_id = $1 AND status <> 'served'", [tabId]);
+    await tx.query("UPDATE rest_tab SET status = 'void', closed_at = now() WHERE id = $1", [tabId]);
+  });
+}
+
+// ---------------------------------------------------------------- kitchen
+
+const NEXT: Record<string, string> = { new: "preparing", preparing: "ready", ready: "served" };
+
+export async function listTickets(ctx: Ctx, f: { station?: Station } = {}): Promise<TicketView[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TICKET, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TICKET, "read");
+    const params = [...scope.params];
+    const extra = f.station ? ` AND k.station = $${params.push(f.station)}` : "";
+    const r = await tx.query(
+      `SELECT k.id, k.outlet_id, k.tab_id, b.number AS tab_number, t.name AS table_name, k.number, k.station, k.status, k.created_at::text AS created_at,
+              COALESCE((SELECT json_agg(json_build_object('id', l.id, 'qty', l.qty::text, 'item_name', l.item_name, 'options', l.options, 'note', l.note, 'voided', l.voided) ORDER BY l.item_name) FROM rest_ticket_line l WHERE l.ticket_id = k.id), '[]') AS lines
+         FROM (SELECT * FROM rest_ticket WHERE ${scope.sql}) k JOIN rest_tab b ON b.id = k.tab_id LEFT JOIN rest_table t ON t.id = b.table_id
+        WHERE k.status <> 'served'${extra} ORDER BY k.created_at`,
+      params,
+    );
+    return r.rows;
+  });
+}
+
+/** Move a ticket along: new, preparing, ready, served. Each step is one tap on the kitchen screen. */
+export async function advanceTicket(ctx: Ctx, ticketId: string): Promise<{ status: string }> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const k = await getRow<{ id: string; outlet_id: string; status: string }>(tx, ctx, catalogue, TICKET, ticketId);
+    await assertCanActAt(tx, ctx, catalogue, TICKET, "write", k.outlet_id);
+    const to = NEXT[k.status];
+    if (!to) throw new UserError("That ticket is already served.");
+    await tx.query("UPDATE rest_ticket SET status = $2, ready_at = CASE WHEN $2 = 'ready' THEN now() ELSE ready_at END WHERE id = $1", [ticketId, to]);
+    return { status: to };
+  });
+}
+
+// ---------------------------------------------------------------- paying
+
+const payInput = z.object({
+  tabId: uuid("Choose a tab."),
+  sessionId: uuid("Open a shift first."),
+  customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  payments: z.array(z.object({ method: z.enum(["cash", "card", "mobile", "other"]), amount: decimal({ int: 16, frac: 2, message: "Enter an amount." }), reference: z.string().max(80).optional() })).min(1, "Take a payment.").max(8),
+});
+
+/**
+ * Take payment for a tab through the till. Anything not yet sent goes to the kitchen first. The tab closes in the
+ * same transaction as the sale, so a tab is never both paid and open. Ingredient use follows via the event.
+ */
+export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<PosOrderView> {
+  const d = check(payInput, raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const tab = await openTabFor(tx, ctx, d.tabId);
+    const session = (await tx.query("SELECT outlet_id FROM pos_session WHERE id = $1", [d.sessionId])).rows[0];
+    if (session && session.outlet_id !== tab.outlet_id) throw new UserError("Open the shift at the same outlet as this tab.");
+    const unsent = (await tx.query("SELECT count(*)::int AS n FROM rest_tab_line WHERE tab_id = $1 AND status = 'new'", [d.tabId])).rows[0].n as number;
+    if (unsent > 0) await sendTx(tx, ctx, d.tabId);
+    const lines = (await tx.query("SELECT l.product_id, l.qty::text AS qty, l.unit_price::text AS unit_price, l.modifiers, l.note FROM rest_tab_line l WHERE l.tab_id = $1 AND l.status = 'sent' ORDER BY l.seq", [d.tabId])).rows;
+    if (!lines.length) throw new UserError("The tab is empty. Void it instead.");
+    const order = await checkoutTx(
+      tx,
+      ctx,
+      {
+        sessionId: d.sessionId,
+        customerId: d.customerId,
+        note: tab.number,
+        lines: lines.map((l) => ({ productId: l.product_id, qty: l.qty, unitPrice: l.unit_price, discountPct: "0", description: [(l.modifiers as ChosenOption[]).map((m) => m.name).join(", "), l.note].filter(Boolean).join(" · ") || undefined })),
+        payments: d.payments,
+      },
+      { trustedPrices: true },
+    );
+    await tx.query("UPDATE rest_tab SET status = 'paid', closed_at = now(), pos_order_id = $2 WHERE id = $1", [d.tabId, order.id]);
+    await tx.query("UPDATE rest_ticket SET status = 'served' WHERE tab_id = $1 AND status = 'ready'", [d.tabId]);
+    const paid = await tabFor(tx, ctx, d.tabId, false);
+    await emit<TabPaidPayload>(tx, ctx, "rest.tab.paid", { tab: paid, order, lines: lines.map((l) => ({ product_id: l.product_id, qty: l.qty, modifiers: l.modifiers })) });
+    return order;
+  }).catch(friendly);
+}

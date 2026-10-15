@@ -176,6 +176,7 @@ async function ownSessionTx(tx: Tx, ctx: Ctx, sessionId: string, action?: "close
 
 const saleLine = z.object({
   productId: uuid("Choose a product for every line."),
+  description: z.string().trim().max(300).optional(),
   qty: quantity,
   unitPrice: unitPrice.optional(),
   discountPct: percent.default("0"),
@@ -193,8 +194,16 @@ export type CheckoutInput = z.input<typeof checkoutInput>;
 
 /** Ring up a sale and take payment in one go. Cash over the total comes back as change. Stock and the books follow through events. */
 export async function checkout(ctx: Ctx, raw: CheckoutInput): Promise<PosOrderView> {
+  return withTenant(ctx.tenantId, (tx) => checkoutTx(tx, ctx, raw)).catch(friendly);
+}
+
+/**
+ * Same as checkout, inside a transaction the caller owns (a restaurant tab is paid and closed together).
+ * trustedPrices: the caller (not the cashier) set the prices, so the discount permission isn't needed.
+ */
+export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { trustedPrices?: boolean } = {}): Promise<PosOrderView> {
   const d = check(checkoutInput, raw, UserError);
-  return withTenant(ctx.tenantId, async (tx) => {
+  {
     const session = await ownSessionTx(tx, ctx, d.sessionId);
     const reg = await getRow<Register>(tx, ctx, catalogue, REGISTER, session.register_id);
     const products = await tx.query("SELECT id, name, sale_price::text AS sale_price, is_active, kind FROM product WHERE id = ANY($1::uuid[])", [d.lines.map((l) => l.productId)]);
@@ -206,7 +215,7 @@ export async function checkout(ctx: Ctx, raw: CheckoutInput): Promise<PosOrderVi
     }
     // Changing a price or giving a discount is a manager's call.
     const custom = d.lines.some((l) => Number(l.discountPct) > 0 || (l.unitPrice !== undefined && l.unitPrice !== byId.get(l.productId)!.sale_price && Number(l.unitPrice) !== Number(byId.get(l.productId)!.sale_price)));
-    if (custom && !(await canActAt(tx, ctx, catalogue, ORDER, "discount", session.outlet_id))) {
+    if (custom && !opts.trustedPrices && !(await canActAt(tx, ctx, catalogue, ORDER, "discount", session.outlet_id))) {
       throw new UserError("You don't have permission to change prices or give discounts. Ask a manager.");
     }
     if (d.customerId) {
@@ -236,7 +245,7 @@ export async function checkout(ctx: Ctx, raw: CheckoutInput): Promise<PosOrderVi
     ).rows[0] as PosOrder;
     let seq = 1;
     for (const l of resolved) {
-      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, qty, unit_price, discount_pct, tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [ctx.tenantId, order.id, seq++, l.productId, l.qty, l.price, l.discountPct, l.tax]);
+      await tx.query(`INSERT INTO pos_line (tenant_id, order_id, seq, product_id, description, qty, unit_price, discount_pct, tax_rate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [ctx.tenantId, order.id, seq++, l.productId, l.description ?? null, l.qty, l.price, l.discountPct, l.tax]);
     }
     // The change comes out of cash, so the drawer records only what stayed in it.
     let remainingChange = change;
@@ -250,7 +259,7 @@ export async function checkout(ctx: Ctx, raw: CheckoutInput): Promise<PosOrderVi
       if (Number(amount) > 0) await tx.query("INSERT INTO pos_payment (tenant_id, order_id, method, amount, reference) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, order.id, p.method, amount, p.reference ?? null]);
     }
     return finish(tx, ctx, order, new Set());
-  }).catch(friendly);
+  }
 }
 
 async function finish(tx: Tx, ctx: Ctx, order: PosOrder, restock: Set<string>): Promise<PosOrderView> {
