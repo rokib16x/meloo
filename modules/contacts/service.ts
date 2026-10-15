@@ -4,6 +4,7 @@ import { withTenant } from "@/platform/db/tx";
 import { deleteRow, getRow, insertRow, listRows, updateRow } from "@/platform/data/crud";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import type { Ctx } from "@/platform/security/authorize";
+import { fieldAccessTx, redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
 
 const ENTITY = "contacts.party";
@@ -88,16 +89,20 @@ export async function createParty(ctx: Ctx, input: PartyInput): Promise<Party> {
 
 export async function updateParty(ctx: Ctx, id: string, input: PartyInput): Promise<Party> {
   const data = columns(parse(input));
-  return withTenant(ctx.tenantId, (tx) => updateRow<Party>(tx, ctx, catalogue, ENTITY, id, data)).catch(friendly);
+  return withTenant(ctx.tenantId, (tx) => updateRow<Party>(tx, ctx, catalogue, ENTITY, id, data, { locked: "ignore" })).catch(friendly);
 }
 
 export async function deleteParty(ctx: Ctx, id: string): Promise<void> {
   await withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, ENTITY, id)).catch(friendly);
 }
 
+/** The contact as the person may see it: fields hidden by a field rule (the tax number, say) are left out. */
 export function getParty(ctx: Ctx, id: string): Promise<Party> {
-  return withTenant(ctx.tenantId, (tx) => getRow<Party>(tx, ctx, catalogue, ENTITY, id));
+  return withTenant(ctx.tenantId, async (tx) => (await redactRows(tx, ctx, ENTITY, [await getRow<Party>(tx, ctx, catalogue, ENTITY, id)]))[0]!);
 }
+
+/** Which contact fields this person can't see or change, so forms can hide or disable them. */
+export const partyAccess = (ctx: Ctx) => withTenant(ctx.tenantId, (tx) => fieldAccessTx(tx, ctx, ENTITY));
 
 export interface PartyFilter {
   q?: string;
@@ -109,9 +114,11 @@ export interface PartyFilter {
 
 export function listParties(ctx: Ctx, f: PartyFilter = {}): Promise<{ rows: Party[]; total: number }> {
   const size = f.pageSize ?? 25;
-  return withTenant(ctx.tenantId, (tx) =>
-    listRows<Party>(tx, ctx, catalogue, ENTITY, {
-      search: { columns: ["name", "legal_name", "email", "phone", "tax_id"], q: f.q ?? "" },
+  return withTenant(ctx.tenantId, async (tx) => {
+    // Searching must not reveal a hidden field: it is left out of the columns searched.
+    const { hidden } = await fieldAccessTx(tx, ctx, ENTITY);
+    const r = await listRows<Party>(tx, ctx, catalogue, ENTITY, {
+      search: { columns: ["name", "legal_name", "email", "phone", "tax_id"].filter((c) => !hidden.includes(c)), q: f.q ?? "" },
       where: {
         ...(f.role === "customer" ? { is_customer: true } : f.role === "supplier" ? { is_supplier: true } : {}),
         ...(f.includeInactive ? {} : { is_active: true }),
@@ -119,8 +126,9 @@ export function listParties(ctx: Ctx, f: PartyFilter = {}): Promise<{ rows: Part
       orderBy: "name",
       limit: size,
       offset: ((f.page ?? 1) - 1) * size,
-    }),
-  );
+    });
+    return { ...r, rows: await redactRows(tx, ctx, ENTITY, r.rows) };
+  });
 }
 
 /** For other modules: pick-lists of customers or suppliers inside an existing transaction. */

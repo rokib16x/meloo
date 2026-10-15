@@ -2,7 +2,9 @@ import type { Party } from "@modules/contacts/service";
 import { Form } from "../ui/form";
 import { saveContactAction } from "./actions";
 
-export function ContactForm({ party, readOnly }: { party?: Party; readOnly?: boolean }) {
+export function ContactForm({ party, readOnly, access }: { party?: Party; readOnly?: boolean; access?: { hidden: string[]; locked: string[] } }) {
+  const hidden = (f: string) => access?.hidden.includes(f) ?? false;
+  const locked = (f: string) => access?.locked.includes(f) ?? false;
   return (
     <Form action={saveContactAction} submit={party ? "Save" : "Add contact"}>
       <input type="hidden" name="id" value={party?.id ?? ""} />
@@ -33,18 +35,24 @@ export function ContactForm({ party, readOnly }: { party?: Party; readOnly?: boo
           Legal name (if different)
           <input name="legalName" defaultValue={party?.legal_name ?? ""} />
         </label>
-        <label>
-          Email
-          <input name="email" type="email" defaultValue={party?.email ?? ""} />
-        </label>
-        <label>
-          Phone
-          <input name="phone" type="tel" defaultValue={party?.phone ?? ""} />
-        </label>
-        <label>
-          BIN / TIN
-          <input name="taxId" defaultValue={party?.tax_id ?? ""} />
-        </label>
+        {!hidden("email") && (
+          <label>
+            Email
+            <input name="email" type="email" defaultValue={party?.email ?? ""}  disabled={locked("email")} />
+          </label>
+        )}
+        {!hidden("phone") && (
+          <label>
+            Phone
+            <input name="phone" type="tel" defaultValue={party?.phone ?? ""}  disabled={locked("phone")} />
+          </label>
+        )}
+        {!hidden("tax_id") && (
+          <label>
+            BIN / TIN
+            <input name="taxId" defaultValue={party?.tax_id ?? ""}  disabled={locked("tax_id")} />
+          </label>
+        )}
         <label>
           Address
           <input name="addressLine" defaultValue={party?.address_line ?? ""} />

@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/settings/roles", title: "Roles", text: "Decide what each kind of person can open and do.", group: "base.security_admin" },
   { href: "/settings/outlets", title: "Outlets and regions", text: "Set up your branches and group them into regions.", group: "base.org_admin" },
   { href: "/settings/audit", title: "Activity log", text: "Who changed what, and when.", group: "base.security_admin" },
+  { href: "/settings/field-rules", title: "Who sees which fields", text: "Hide a field like cost from most people, or make it read-only.", group: "base.security_admin" },
   { href: "/settings/fields", title: "Extra details", text: "Add your own fields to contacts, products, orders and more.", group: "base.security_admin" },
   { href: "/settings/jobs", title: "Background jobs", text: "What runs behind the scenes, and anything that failed.", group: "base.security_admin" },
   { href: "/settings/outbox", title: "Outbox", text: "Email Meloo has queued, such as password reset links.", group: "base.security_admin" },

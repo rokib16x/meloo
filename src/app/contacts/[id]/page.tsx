@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RecordExtras } from "../../ui/record-extras";
 import { notFound } from "next/navigation";
-import { getParty } from "@modules/contacts/service";
+import { getParty, partyAccess } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { NotFoundError } from "@/platform/data/crud";
 import { Form } from "../../ui/form";
@@ -23,7 +23,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">← Contacts</Link></nav>
       <h1>{party.name}</h1>
-      <div className="card"><ContactForm party={party} readOnly={!canEdit} /></div>
+      <div className="card"><ContactForm party={party} readOnly={!canEdit} access={await partyAccess(s)} /></div>
       {canDelete && (
         <>
           <h2>Delete contact</h2>

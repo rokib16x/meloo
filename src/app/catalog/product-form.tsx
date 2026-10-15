@@ -2,7 +2,9 @@ import type { Category, Product, Uom } from "@modules/catalog/service";
 import { Form } from "../ui/form";
 import { saveProductAction } from "./actions";
 
-export function ProductForm({ product, units, categories, readOnly }: { product?: Product; units: Uom[]; categories: Category[]; readOnly?: boolean }) {
+export function ProductForm({ product, units, categories, readOnly, access }: { product?: Product; units: Uom[]; categories: Category[]; readOnly?: boolean; access?: { hidden: string[]; locked: string[] } }) {
+  const hidden = (f: string) => access?.hidden.includes(f) ?? false;
+  const locked = (f: string) => access?.locked.includes(f) ?? false;
   return (
     <Form action={saveProductAction} submit={product ? "Save" : "Add product"}>
       <input type="hidden" name="id" value={product?.id ?? ""} />
@@ -43,14 +45,18 @@ export function ProductForm({ product, units, categories, readOnly }: { product?
             ))}
           </select>
         </label>
-        <label>
-          Selling price
-          <input name="salePrice" defaultValue={product?.sale_price ?? "0"} inputMode="decimal" pattern="\d+(\.\d{1,4})?" />
-        </label>
-        <label>
-          Cost
-          <input name="cost" defaultValue={product?.cost ?? "0"} inputMode="decimal" pattern="\d+(\.\d{1,4})?" />
-        </label>
+        {!hidden("sale_price") && (
+          <label>
+            Selling price
+            <input name="salePrice" defaultValue={product?.sale_price ?? "0"} inputMode="decimal" pattern="\d+(\.\d{1,4})?" disabled={locked("sale_price")} />
+          </label>
+        )}
+        {!hidden("cost") && (
+          <label>
+            Cost
+            <input name="cost" defaultValue={product?.cost ?? "0"} inputMode="decimal" pattern="\d+(\.\d{1,4})?" disabled={locked("cost")} />
+          </label>
+        )}
         <label>
           Batch tracking
           <select name="tracking" defaultValue={product?.tracking ?? "none"}>

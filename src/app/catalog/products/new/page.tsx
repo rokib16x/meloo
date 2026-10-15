@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listCategories, listUnits } from "@modules/catalog/service";
+import { listCategories, listUnits, productAccess } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
 import { userCan } from "../../../ui/can";
 import { ProductForm } from "../../product-form";
@@ -15,7 +15,7 @@ export default async function NewProduct() {
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
       <h1>New product</h1>
-      <div className="card"><ProductForm units={units} categories={categories} /></div>
+      <div className="card"><ProductForm units={units} categories={categories} access={await productAccess(s)} /></div>
     </main>
   );
 }

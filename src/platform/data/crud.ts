@@ -1,6 +1,7 @@
 import type { Tx } from "../db/pool";
 import type { Catalogue } from "../modules/catalogue";
 import { assertCan, assertCanCreateAt, assertRowAccess, ForbiddenError, scopedWhere, type Ctx } from "../security/authorize";
+import { guardWrite } from "../security/fields";
 
 /**
  * Permission-checked record access for module code. Every function authorises the action, applies record rules
@@ -109,6 +110,8 @@ export async function insertRow<T = Record<string, unknown>>(
 ): Promise<T> {
   const outletColumn = cat.entityOutletColumn(entity);
   await assertCanCreateAt(tx, ctx, cat, entity, outletColumn ? ((values[outletColumn] as string | undefined) ?? null) : null);
+  // Fields this person may not set take their default on a new record.
+  values = await guardWrite(tx, ctx, entity, values, null, "ignore");
   const list = entries(values);
   const cols = ["tenant_id", ...list.map(([k]) => k)];
   const params = [ctx.tenantId, ...list.map(([, v]) => v)];
@@ -127,8 +130,11 @@ export async function updateRow<T = Record<string, unknown>>(
   entity: string,
   id: string,
   values: Record<string, unknown>,
+  opts: { locked?: "reject" | "ignore" } = {},
 ): Promise<T> {
   await assertRowAccess(tx, ctx, cat, entity, "write", id);
+  // Field-level rules: a change to a field this person may not change is refused (or, for screens that show it read-only, dropped).
+  values = await guardWrite(tx, ctx, entity, values, await getRow<Record<string, unknown>>(tx, ctx, cat, entity, id).catch(() => null), opts.locked ?? "reject");
   const outletColumn = cat.entityOutletColumn(entity);
   // Moving a row to another outlet needs the right to create there.
   if (outletColumn && values[outletColumn] !== undefined) await assertCanCreateAt(tx, ctx, cat, entity, values[outletColumn] as string | null);

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { RecordExtras } from "../../../ui/record-extras";
 import { notFound } from "next/navigation";
-import { getProduct, listCategories, listUnits } from "@modules/catalog/service";
+import { getProduct, listCategories, listUnits, productAccess } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
 import { NotFoundError } from "@/platform/data/crud";
 import { Form } from "../../../ui/form";
@@ -18,12 +18,12 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     if (e instanceof NotFoundError || e?.name === "ForbiddenError" || /invalid input syntax/.test(String(e?.message))) notFound();
     throw e;
   });
-  const [categories, { units }, canEdit, canDelete] = await Promise.all([listCategories(s), listUnits(s), userCan(s, "catalog.product", "write"), userCan(s, "catalog.product", "delete")]);
+  const [categories, { units }, canEdit, canDelete, access] = await Promise.all([listCategories(s), listUnits(s), userCan(s, "catalog.product", "write"), userCan(s, "catalog.product", "delete"), productAccess(s)]);
   return (
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">← Products</Link></nav>
       <h1>{product.name}</h1>
-      <div className="card"><ProductForm product={product} units={units} categories={categories} readOnly={!canEdit} /></div>
+      <div className="card"><ProductForm product={product} units={units} categories={categories} readOnly={!canEdit} access={access} /></div>
       {canDelete && (
         <>
           <h2>Delete product</h2>

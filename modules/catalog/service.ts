@@ -4,6 +4,7 @@ import { withTenant } from "@/platform/db/tx";
 import { deleteRow, getRow, insertRow, listRows, updateRow } from "@/platform/data/crud";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import type { Ctx } from "@/platform/security/authorize";
+import { fieldAccessTx, redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
 
 const PRODUCT = "catalog.product";
@@ -100,24 +101,30 @@ export const createProduct = (ctx: Ctx, input: ProductInput) =>
   withTenant(ctx.tenantId, (tx) => insertRow<Product>(tx, ctx, catalogue, PRODUCT, columns(parse(input)))).catch(friendly);
 
 export const updateProduct = (ctx: Ctx, id: string, input: ProductInput) =>
-  withTenant(ctx.tenantId, (tx) => updateRow<Product>(tx, ctx, catalogue, PRODUCT, id, columns(parse(input)))).catch(friendly);
+  withTenant(ctx.tenantId, (tx) => updateRow<Product>(tx, ctx, catalogue, PRODUCT, id, columns(parse(input)), { locked: "ignore" })).catch(friendly);
 
 export const deleteProduct = (ctx: Ctx, id: string) =>
   withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, PRODUCT, id)).catch(friendly);
 
-export const getProduct = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => getRow<Product>(tx, ctx, catalogue, PRODUCT, id));
+/** Product as the person may see it: fields hidden by a field rule (the cost, say) are left out. */
+export const getProduct = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, async (tx) => (await redactRows(tx, ctx, PRODUCT, [await getRow<Product>(tx, ctx, catalogue, PRODUCT, id)]))[0]!);
+
+/** Which product fields this person can't see or change, so forms can hide or disable them. */
+export const productAccess = (ctx: Ctx) => withTenant(ctx.tenantId, (tx) => fieldAccessTx(tx, ctx, PRODUCT));
 
 export function listProducts(ctx: Ctx, f: { q?: string; categoryId?: string; includeInactive?: boolean; page?: number; pageSize?: number } = {}) {
   const size = f.pageSize ?? 25;
-  return withTenant(ctx.tenantId, (tx) =>
-    listRows<Product>(tx, ctx, catalogue, PRODUCT, {
-      search: { columns: ["name", "sku", "barcode"], q: f.q ?? "" },
+  return withTenant(ctx.tenantId, async (tx) => {
+    const { hidden } = await fieldAccessTx(tx, ctx, PRODUCT);
+    const r = await listRows<Product>(tx, ctx, catalogue, PRODUCT, {
+      search: { columns: ["name", "sku", "barcode"].filter((c) => !hidden.includes(c)), q: f.q ?? "" },
       where: { ...(f.categoryId ? { category_id: f.categoryId } : {}), ...(f.includeInactive ? {} : { is_active: true }) },
       orderBy: "name",
       limit: size,
       offset: ((f.page ?? 1) - 1) * size,
-    }),
-  );
+    });
+    return { ...r, rows: await redactRows(tx, ctx, PRODUCT, r.rows) };
+  });
 }
 
 // ------------------------------------------------------------------ categories and units

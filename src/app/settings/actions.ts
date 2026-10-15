@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireGroup } from "@/platform/auth/next";
 import { adminResetTwoFactor } from "@/platform/auth/twofactor";
 import { retryJob } from "@/platform/jobs";
+import { setFieldRule } from "@/platform/security/fields";
 import { createField, FieldError, updateField } from "@/platform/customfields/service";
 import { catalogue } from "@modules/index";
 import { createRole, createUser, deleteRole, resetUserPassword, setUserRoles, updateRole, updateUser, type RoleAssignment } from "@/platform/identity/admin";
@@ -162,6 +163,18 @@ export async function toggleFieldAction(_p: Result, form: FormData): Promise<Res
     await updateField(s, str(form, "id"), { isActive: str(form, "active") === "yes" });
   } catch (err) {
     if (err instanceof FieldError) return { ok: false, message: err.message };
+    return failure(err);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function fieldRuleAction(_p: Result, form: FormData): Promise<Result> {
+  const s = await requireGroup("base.security_admin");
+  try {
+    await setFieldRule(s, catalogue, { entity: str(form, "entity"), field: str(form, "field"), readGroups: ids(form, "read"), writeGroups: ids(form, "write") });
+  } catch (err) {
+    if (err instanceof Error && !(err.name === "ForbiddenError")) return { ok: false, message: err.message };
     return failure(err);
   }
   revalidatePath("/", "layout");
