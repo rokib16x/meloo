@@ -557,3 +557,23 @@ export async function listMoves(ctx: Ctx, f: { productId?: string; limit?: numbe
 
 export const listLots = (ctx: Ctx, productId: string) =>
   withTenant(ctx.tenantId, (tx) => listRows<Lot>(tx, ctx, catalogue, LOT, { where: { product_id: productId }, orderBy: "expiry_date", limit: 200 })).then((r) => r.rows);
+
+// ---------------------------------------------------------------- revaluation (landed costs)
+
+/** Company-owned quantity on hand for a product (optionally one batch). */
+export async function onHandOwnedTx(tx: Tx, productId: string, lotId: string | null): Promise<string> {
+  const r = await tx.query(
+    `SELECT COALESCE(sum(b.qty), 0)::text AS q FROM stock_balance b JOIN location l ON l.id = b.location_id
+      WHERE b.product_id = $1 AND ($2::uuid IS NULL OR b.lot_id = $2) AND l.kind = 'internal' AND l.owner_party_id IS NULL`,
+    [productId, lotId],
+  );
+  return r.rows[0].q as string;
+}
+
+/**
+ * Add (or remove) value on stock that is still on hand: the batch's unit cost and the product's stock value move
+ * together and a permanent record is kept. Trusted code only; callers book the matching ledger entry.
+ */
+export async function revalueStockTx(tx: Tx, ctx: Ctx, r: { productId: string; lotId: string | null; amount: string; refType: string; refId: string; note?: string }): Promise<void> {
+  await tx.query("SELECT stock_revalue($1,$2,$3,$4::numeric,$5,$6,$7,$8)", [ctx.tenantId, r.productId, r.lotId, r.amount, r.refType, r.refId, r.note ?? null, ctx.userId]);
+}

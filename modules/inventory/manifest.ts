@@ -2,7 +2,7 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "inventory",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Inventory",
   category: "Operations",
   application: true,
@@ -16,7 +16,7 @@ export default defineModule({
   },
   ownedTables: ["lot", "location"],
   // Ledger tables: once they hold rows, uninstalling is refused and the app should be disabled instead.
-  appendOnlyTables: ["stock_move", "stock_balance", "stock_value"],
+  appendOnlyTables: ["stock_move", "stock_balance", "stock_value", "stock_revaluation"],
   groups: [
     { key: "inventory.reader", label: "Inventory: Read only", implies: ["catalog.user"], scopable: true },
     { key: "inventory.user", label: "Inventory: Storekeeper (receive, move, issue)", implies: ["inventory.reader"], scopable: true },
