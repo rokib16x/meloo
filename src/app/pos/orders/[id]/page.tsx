@@ -29,6 +29,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <tr><td colSpan={4}>Total</td><td className="num" style={right}>{o.total}</td></tr>
         </tfoot>
       </table></div>
+      <p className="no-print"><Link href={`/pos/orders/${o.id}/receipt`}>Print on a receipt printer (80 mm)</Link></p>
       <p className="muted">{o.payments.map((p) => `${p.method} ${p.amount}`).join(" · ")}{Number(o.change_given) > 0 && ` · change ${o.change_given}`}</p>
 
       {canRefund && refundable.length > 0 && (

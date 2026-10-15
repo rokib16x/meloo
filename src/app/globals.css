@@ -326,3 +326,21 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .figure { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; background: var(--surface-2, rgba(120, 120, 128, 0.12)); text-decoration: none; color: inherit; }
 .figure strong { font-size: 24px; font-weight: 700; }
 .figure.warn strong { color: var(--warn, #b7791f); }
+
+/* Roll-printer receipt: 80 mm wide, plain. */
+.roll { max-width: 76mm; margin: 0 auto; padding: 8px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; line-height: 1.35; }
+.roll h1 { font-size: 16px; text-align: center; margin: 0; }
+.roll .center { text-align: center; margin: 4px 0; }
+.roll .row { display: flex; justify-content: space-between; gap: 8px; }
+.roll .row.total { font-weight: 700; font-size: 15px; }
+.roll hr { border: 0; border-top: 1px dashed currentColor; margin: 8px 0; }
+@media print { @page { size: 80mm auto; margin: 3mm; } .roll { max-width: none; padding: 0; } }
+
+.display { max-width: 900px; margin: 0 auto; padding: 32px; font-size: 22px; }
+.display h1 { text-align: center; font-size: 34px; }
+.display ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.display li { display: flex; justify-content: space-between; }
+.display dl { display: grid; gap: 6px; margin-top: 24px; }
+.display dl div { display: flex; justify-content: space-between; }
+.display dl .big { font-size: 40px; font-weight: 700; }
+.display .thanks { text-align: center; font-size: 48px; margin-top: 80px; }

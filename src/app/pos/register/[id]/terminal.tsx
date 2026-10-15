@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { DISPLAY_CHANNEL, type DisplayState } from "../../display/board";
 import { enqueue, flag, loadQueue, remove, type QueuedSale } from "./offline";
 import { batchesAction, checkoutAction, giftBalanceAction, loyaltyAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
 
@@ -196,6 +197,24 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     });
   };
 
+  // The customer's screen (a second window) follows the basket.
+  const channel = useRef<BroadcastChannel | null>(null);
+  const shownState = useRef<DisplayState | null>(null);
+  useEffect(() => {
+    const ch = new BroadcastChannel(DISPLAY_CHANNEL);
+    channel.current = ch;
+    ch.onmessage = (e) => { if ((e.data as { hello?: boolean }).hello && shownState.current) ch.postMessage(shownState.current); };
+    return () => { ch.close(); channel.current = null; };
+  }, []);
+  useEffect(() => {
+    const state: DisplayState = receipt && cart.length === 0 && !receipt.offline
+      ? { lines: [], subtotal: "0.00", tax: "0.00", total: receipt.total, paid: { number: receipt.number, change: receipt.change } }
+      : { lines: cart.map((l) => ({ name: l.p.name, qty: l.qty, amount: fmt(lineCents(l)) })), subtotal: fmt(sub), tax: fmt(tax), total: fmt(total) };
+    shownState.current = state;
+    channel.current?.postMessage(state);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, prices, receipt]);
+
   const keepOffline = async () => {
     const reg = await navigator.serviceWorker?.ready;
     if (!reg?.active) { setKeepMsg("Offline use isn't available in this browser."); return; }
@@ -219,6 +238,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
       </section>
 
       <aside className="till-cart" aria-label="Sale">
+        <p className="muted"><a href="/pos/display" target="_blank" rel="noopener">Open the customer screen</a></p>
         {(!online || queue.length > 0) && (
           <div className={`till-offline ${queue.some((x) => x.error) ? "bad" : ""}`} role="status">
             <strong>{online ? "Saved sales" : "No connection"}</strong>
