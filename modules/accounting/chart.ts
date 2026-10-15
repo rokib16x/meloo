@@ -77,4 +77,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   transport_income: "4200",
   storage_income: "4100",
   bank_charges: "5700",
+  asset_vehicles: "1500",
+  asset_equipment: "1510",
+  other_income: "4900",
 };
