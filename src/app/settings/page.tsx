@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 import { requireAnyGroup, userHasGroup } from "@/platform/auth/next";
 
 export const dynamic = "force-dynamic";
@@ -16,16 +17,17 @@ const ITEMS = [
 
 export default async function Settings() {
   const s = await requireAnyGroup(["base.security_admin", "base.org_admin"]);
+  const t = await getT();
   const items = [];
   for (const i of ITEMS) if (await userHasGroup(s, i.group)) items.push(i);
   return (
     <main>
-      <h1>Settings</h1>
+      <h1>{t("Settings")}</h1>
       <div className="grid" style={{ marginTop: 24 }}>
         {items.map((i) => (
           <Link key={i.href} href={i.href} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-            <h3>{i.title}</h3>
-            <p className="muted">{i.text}</p>
+            <h3>{t(i.title)}</h3>
+            <p className="muted">{t(i.text)}</p>
           </Link>
         ))}
       </div>

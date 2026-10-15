@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 import { GUARDED, listRequests } from "@modules/approvals/service";
 import { requireSession } from "@/platform/auth/next";
 import { Form } from "../ui/form";
@@ -12,26 +13,27 @@ const LABEL = { pending: "waiting", approved: "approved", rejected: "turned down
 
 export default async function Requests() {
   const s = await requireSession();
+  const t = await getT();
   const all = await listRequests(s);
   const toDecide = all.filter((r) => r.can_decide);
   const link = (r: (typeof all)[number]) => GUARDED.find((g) => g.entity === r.entity)?.route(r.record_id);
   return (
     <main>
-      <h1>Approvals</h1>
+      <h1>{t("Approvals")}</h1>
       {toDecide.length > 0 && (
         <>
-          <h2>Waiting for you</h2>
+          <h2>{t("Waiting for you")}</h2>
           <div className="grid">
             {toDecide.map((r) => (
               <section className="card" key={r.id}>
                 <h3>{link(r) ? <Link href={link(r)!}>{r.summary}</Link> : r.summary}</h3>
                 <p className="num big-number">{Number(r.amount).toLocaleString("en")}</p>
                 <p className="muted">{GUARDED.find((g) => g.entity === r.entity && g.action === r.action)?.label ?? r.action} · asked by {r.requester} · {when(r.requested_at)}</p>
-                <Form action={decideAction} submit="Approve">
+                <Form action={decideAction} submit={t("Approve")}>
                   <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="approve" />
                   <label>Note (optional)<input name="note" /></label>
                 </Form>
-                <Form action={decideAction} submit="Turn down">
+                <Form action={decideAction} submit={t("Turn down")}>
                   <input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="reject" />
                   <label>Why? (required)<input name="note" /></label>
                 </Form>
@@ -40,7 +42,7 @@ export default async function Requests() {
           </div>
         </>
       )}
-      <h2>All requests</h2>
+      <h2>{t("All requests")}</h2>
       <div className="scroll"><table className="data">
         <thead><tr><th>Request</th><th>Asked by</th><th>When</th><th style={right}>Amount</th><th>Status</th><th /></tr></thead>
         <tbody>
@@ -48,7 +50,7 @@ export default async function Requests() {
             <tr key={r.id}>
               <td>{link(r) ? <Link href={link(r)!}>{r.summary}</Link> : r.summary}</td><td>{r.requester}</td><td>{when(r.requested_at)}</td><td className="num" style={right}>{Number(r.amount).toLocaleString("en")}</td>
               <td><span className={`badge ${TONE[r.status]}`}>{LABEL[r.status]}</span>{r.decider && <span className="muted"> by {r.decider}</span>}{r.note && <div className="muted">“{r.note}”</div>}</td>
-              <td>{r.status === "pending" && r.requested_by === s.userId && <Form action={cancelAction} submit="Withdraw" className=""><input type="hidden" name="id" value={r.id} /></Form>}</td>
+              <td>{r.status === "pending" && r.requested_by === s.userId && <Form action={cancelAction} submit={t("Withdraw")} className=""><input type="hidden" name="id" value={r.id} /></Form>}</td>
             </tr>
           ))}
           {all.length === 0 && <tr><td colSpan={6} className="muted">Nothing here. When an action needs a second pair of eyes, it shows up here.</td></tr>}

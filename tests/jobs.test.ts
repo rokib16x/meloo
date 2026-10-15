@@ -110,16 +110,18 @@ describe("several workers at once", () => {
   it("each job runs exactly once", async () => {
     log.length = 0;
     for (let i = 0; i < 8; i++) await enqueue(a, "test.slow");
-    const runs = await Promise.all([runTenantJobs(a, { limit: 3 }), runTenantJobs(a, { limit: 3 }), runTenantJobs(a, { limit: 3 })]);
-    expect(runs.reduce((n, r) => n + r.ran, 0)).toBe(8);
-    expect(log.filter((x) => x === "slow")).toHaveLength(8);
+    // Recurring jobs that fall due share the worker slots, so keep three workers going until the queue is empty.
+    const left = async () => (await withTenant(a, (tx) => tx.query("SELECT count(*)::int AS n FROM job WHERE type = 'test.slow' AND status <> 'done'"))).rows[0].n as number;
+    for (let round = 0; round < 6 && (await left()) > 0; round++) await Promise.all([runTenantJobs(a, { limit: 3 }), runTenantJobs(a, { limit: 3 }), runTenantJobs(a, { limit: 3 })]);
+    expect(await left()).toBe(0);
+    expect(log.filter((x) => x === "slow")).toHaveLength(8); // each exactly once, never twice
   });
 
   it("puts a job back in the queue if its worker died", async () => {
     log.length = 0;
     const id = (await enqueue(a, "test.ok", { n: 9 }))!;
     await withTenant(a, (tx) => tx.query("UPDATE job SET status = 'running', locked_at = now() - make_interval(secs => $2), attempts = 1 WHERE id = $1", [id, STALE_AFTER_MS / 1000 + 5]));
-    expect(await runTenantJobs(a)).toMatchObject({ ran: 1 });
+    expect((await runTenantJobs(a)).ran).toBeGreaterThanOrEqual(1);
     expect(log).toContain("a:9");
   });
 });

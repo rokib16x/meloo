@@ -298,3 +298,11 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .kv > div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
 .kv dt { color: var(--text-muted); font-weight: 700; font-size: .8125rem; }
 .kv dd { margin: 0; }
+
+/* ---------- Language switch ---------- */
+.lang { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--fill); margin-right: 8px; }
+.lang button { all: unset; cursor: pointer; padding: 3px 10px; border-radius: var(--radius-pill); font: 600 .78rem var(--font-sans); color: var(--text-muted); }
+.lang button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
+.lang button:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); }
+.dropdown .lang.in-menu { margin: 6px 6px 2px; justify-content: center; }
+:lang(bn) body, body:lang(bn), html:lang(bn) body { font-family: "Satoshi", "Hind Siliguri", system-ui, sans-serif; line-height: 1.65; }

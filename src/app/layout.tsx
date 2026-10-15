@@ -4,6 +4,9 @@ import { currentSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { visibleMenus } from "@/platform/security/authorize";
 import { logoutAction } from "./login/actions";
+import { catalogFor } from "@/i18n";
+import { I18nProvider } from "@/i18n/client";
+import { getLocale } from "@/i18n/server";
 import { APP_NAV } from "./ui/nav";
 import { Navbar, type NavApp } from "./ui/navbar";
 import "./globals.css";
@@ -15,11 +18,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await currentSession();
+  const locale = await getLocale();
   const signedIn = !!session && !session.mustChangePassword;
   const menus = signedIn ? await withTenant(session.tenantId, (tx) => visibleMenus(tx, session)) : [];
   const apps: NavApp[] = menus.filter((m) => m.route && APP_NAV[m.route]).map((m) => ({ key: m.key, label: m.label, route: m.route! }));
   return (
-    <html lang="en">
+    <html lang={locale}>
       <head>
         <link rel="preconnect" href="https://api.fontshare.com" />
         <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
@@ -27,10 +31,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" />
       </head>
       <body>
-        <Suspense fallback={<header className="topbar" />}>
-          <Navbar apps={apps} user={signedIn ? session.name : null} signOut={logoutAction} />
-        </Suspense>
-        <div className="shell">{children}</div>
+        <I18nProvider locale={locale} messages={catalogFor(locale)}>
+          <Suspense fallback={<header className="topbar" />}>
+            <Navbar apps={apps} user={signedIn ? session.name : null} signOut={logoutAction} />
+          </Suspense>
+          <div className="shell">{children}</div>
+        </I18nProvider>
       </body>
     </html>
   );

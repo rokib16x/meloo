@@ -5,6 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { APP_NAV, FALLBACK, appForPath } from "./nav";
 import { Icon, AppIcon } from "./icons";
+import { useT } from "@/i18n/client";
+import { LanguageSwitch } from "./language-switch";
 
 export interface NavApp {
   key: string;
@@ -13,6 +15,7 @@ export interface NavApp {
 }
 
 export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string | null; signOut: () => Promise<void> }) {
+  const t = useT();
   const path = usePathname();
   const search = useSearchParams();
   const [open, setOpen] = useState<"apps" | "user" | null>(null);
@@ -45,19 +48,19 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
     <header className="topbar" ref={ref}>
       <div className="topbar-main">
         {user && (
-          <button className="icon-btn" aria-label="Apps" aria-expanded={open === "apps"} onClick={() => setOpen(open === "apps" ? null : "apps")}>
+          <button className="icon-btn" aria-label={t("Apps")} aria-expanded={open === "apps"} onClick={() => setOpen(open === "apps" ? null : "apps")}>
             <Icon name="grid" size={20} />
           </button>
         )}
         <Link href="/" className="brand" aria-label="Meloo home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="logo-light" src="/brand/meloo-symbol.svg" alt="" />
-          <span>{app ? app.label : "Meloo"}</span>
+          <span>{app ? t(app.label) : t("Meloo")}</span>
         </Link>
         {user && (
-          <nav className="sections" aria-label="Sections">
+          <nav className="sections" aria-label={t("Sections")}>
             {nav.sections.map((s) => (
-              <Link key={s.href} href={s.href} className={active(s.href) ? "on" : ""} aria-current={active(s.href) ? "page" : undefined}>{s.label}</Link>
+              <Link key={s.href} href={s.href} className={active(s.href) ? "on" : ""} aria-current={active(s.href) ? "page" : undefined}>{t(s.label)}</Link>
             ))}
           </nav>
         )}
@@ -71,14 +74,15 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
               </button>
               {open === "user" && (
                 <div className="dropdown" role="menu">
-                  <Link href="/account/security" role="menuitem">Sign-in security</Link>
-                  <Link href="/account/password" role="menuitem">Change password</Link>
-                  <form action={signOut}><button type="submit" role="menuitem">Sign out</button></form>
+                  <Link href="/account/security" role="menuitem">{t("Sign-in security")}</Link>
+                  <Link href="/account/password" role="menuitem">{t("Change password")}</Link>
+                  <LanguageSwitch className="in-menu" />
+                  <form action={signOut}><button type="submit" role="menuitem">{t("Sign out")}</button></form>
                 </div>
               )}
             </div>
           ) : (
-            <Link href="/login" className="btn">Sign in</Link>
+            <><LanguageSwitch /><Link href="/login" className="btn">{t("Sign in")}</Link></>
           )}
         </div>
       </div>
@@ -89,7 +93,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
             return (
               <Link key={a.key} href={a.route} role="menuitem" className="tile">
                 <AppIcon name={n.icon} size={54} />
-                <span>{a.label}</span>
+                <span>{t(a.label)}</span>
               </Link>
             );
           })}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/i18n/server";
 import { redirect } from "next/navigation";
 import { currentSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
@@ -12,14 +13,15 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const session = await currentSession();
+  const t = await getT();
   if (!session) {
     return (
       <>
         <HeroSceneLazy />
         <main className="hero">
-          <h1>Everything connects.</h1>
-          <p className="lead">Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.</p>
-          <p><Link className="btn lg" href="/login">Sign in</Link></p>
+          <h1>{t("Everything connects.")}</h1>
+          <p className="lead">{t("Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.")}</p>
+          <p><Link className="btn lg" href="/login">{t("Sign in")}</Link></p>
         </main>
       </>
     );
@@ -33,13 +35,13 @@ export default async function Home() {
     <main>
       {canSetUp && (
         <section className="card setup-banner">
-          <h3>Welcome. What kind of business is this?</h3>
-          <p className="lead">Pick a restaurant, shop, pharmacy, chain, interior company and more, and Meloo switches on the right apps and roles, with sample data if you like.</p>
-          <p><Link className="btn lg" href="/apps/bundles">Set up my business</Link></p>
+          <h3>{t("Welcome. What kind of business is this?")}</h3>
+          <p className="lead">{t("Pick a restaurant, shop, pharmacy, chain, interior company and more, and Meloo switches on the right apps and roles, with sample data if you like.")}</p>
+          <p><Link className="btn lg" href="/apps/bundles">{t("Set up my business")}</Link></p>
         </section>
       )}
       {menus.length === 0 ? (
-        <p className="note">You don&apos;t have access to any apps yet. Ask an administrator to give you a role.</p>
+        <p className="note">{t("You don't have access to any apps yet. Ask an administrator to give you a role.")}</p>
       ) : (
         <div className="home">
           {menus.map((m) => {
@@ -47,7 +49,7 @@ export default async function Home() {
             return (
               <Link key={m.key} href={m.route!} className="tile big">
                 <AppIcon name={n.icon} size={72} />
-                <span>{m.label}</span>
+                <span>{t(m.label)}</span>
               </Link>
             );
           })}

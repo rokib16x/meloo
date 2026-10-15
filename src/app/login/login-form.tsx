@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
 import { loginAction, secondFactorAction, type LoginState } from "./actions";
 
 export interface DemoHint {
@@ -10,6 +11,7 @@ export interface DemoHint {
 }
 
 export function LoginForm({ demo }: { demo?: DemoHint }) {
+  const t = useT();
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, undefined);
   const [code, codeAction, codePending] = useActionState<LoginState, FormData>(secondFactorAction, undefined);
   const [v, setV] = useState({ company: "", email: "", password: "" });
@@ -19,10 +21,10 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
     return (
       <form action={codeAction} className="card form" noValidate>
         <input type="hidden" name="challenge" value={challenge} />
-        <p>Open your authenticator app and enter the 6-digit code for Meloo. Lost your phone? Use one of your recovery codes instead.</p>
-        <label>Code<input name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required /></label>
+        <p>{t("Open your authenticator app and enter the 6-digit code for Meloo. Lost your phone? Use one of your recovery codes instead.")}</p>
+        <label>{t("Code")}<input name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required /></label>
         {code?.error && <p role="alert" className="badge bad msg">{code.error}</p>}
-        <button className="btn" type="submit" disabled={codePending}>{codePending ? "Checking…" : "Sign in"}</button>
+        <button className="btn" type="submit" disabled={codePending}>{codePending ? t("Checking…") : t("Sign in")}</button>
       </form>
     );
   }
@@ -30,19 +32,19 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
     <>
       <form action={action} className="card form" noValidate>
         <label>
-          Company
+          {t("Company")}
           <input name="company" autoComplete="organization" autoCapitalize="none" spellCheck={false} required {...bind("company")} />
         </label>
         <label>
-          Email
+          {t("Email")}
           <input name="email" type="email" autoComplete="username" required {...bind("email")} />
         </label>
         <label>
-          Password
+          {t("Password")}
           <input name="password" type="password" autoComplete="current-password" required {...bind("password")} />
         </label>
         {state?.error && <p role="alert" className="badge bad msg">{state.error}</p>}
-        <button className="btn" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+        <button className="btn" type="submit" disabled={pending}>{pending ? t("Signing in…") : t("Sign in")}</button>
       </form>
       {demo && (
         <div className="card demo-hint">
