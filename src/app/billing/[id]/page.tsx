@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions, listJournals } from "@modules/accounting/service";
@@ -29,9 +30,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const title = { out_invoice: "Invoice", out_refund: "Credit note", in_bill: "Bill", in_refund: "Debit note" }[inv.kind];
   return (
     <main style={{ maxWidth: 900 }}>
-      <p><Link href={`/billing?type=${out ? "customer" : "supplier"}`}>← Back</Link></p>
-      <h1>{inv.number ?? `Draft ${title.toLowerCase()}`} <span className={`badge ${inv.status === "posted" ? "ok" : inv.status === "draft" ? "info" : "bad"}`}>{inv.status}</span></h1>
-      <p className="lead">{inv.party_name} · {inv.invoice_date}, due {inv.due_date} · total {inv.total} (VAT {inv.tax_total}){inv.status === "posted" && <> · owed {inv.residual}</>}</p>
+      <PageHeader back={{ href: `/billing?type=${out ? "customer" : "supplier"}`, label: out ? "Customer invoices" : "Supplier bills" }} title={inv.number ?? `Draft ${title.toLowerCase()}`}
+        sub={<>{inv.party_name} · {inv.invoice_date}, due {inv.due_date} · total {inv.total} (VAT {inv.tax_total}){inv.status === "posted" && <> · owed {inv.residual}</>}</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "posted", label: "Posted" }, { key: "paid", label: "Paid" }]} current={inv.status === "posted" && Number(inv.residual) <= 0 ? "paid" : inv.status} cancelled={inv.status === "cancelled"} />} />
 
       {draft ? (
         <div className="card"><InvoiceForm invoice={inv} kind={inv.kind} parties={parties} products={products} outlets={outlets} dimensions={dimensions} /></div>

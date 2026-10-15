@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions } from "@modules/accounting/service";
@@ -35,13 +36,11 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
     : [{ rows: [] }, { rows: [] }, []];
   const open = order.status === "confirmed" || order.status === "delivered";
   const remaining = order.lines.filter((l) => l.kind === "goods" && Number(l.qty) > Number(l.qty_delivered));
-  const label = { draft: "Quote", confirmed: "Order", delivered: "Delivered", done: "Done", cancelled: "Cancelled" }[order.status];
 
   return (
     <main style={{ maxWidth: 900 }}>
-      <p><Link href="/sales">← Quotes and orders</Link></p>
-      <h1>{order.number} <span className="badge info">{label}</span></h1>
-      <p className="lead">{order.customer_name} · total {order.total} (tax {order.tax_total})</p>
+      <PageHeader back={{ href: "/sales", label: "Quotes and orders" }} title={order.number} sub={<>{order.customer_name} · total {order.total} (tax {order.tax_total})</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Quote" }, { key: "confirmed", label: "Order" }, { key: "delivered", label: "Delivered" }, { key: "done", label: "Done" }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
       {isDraft ? (
         <div className="card"><OrderForm dimensions={dimensions} order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>

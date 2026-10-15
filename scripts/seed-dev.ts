@@ -15,7 +15,7 @@ import { confirmPurchaseOrder, savePurchaseOrder } from "../modules/purchase/ser
 import { confirmSalesOrder, saveSalesOrder } from "../modules/sales/service";
 import * as acc from "../modules/accounting/service";
 
-const DEV_PASSWORD = "meloo-dev-password";
+import { DEV_PASSWORD } from "../src/platform/dev-demo";
 const SLUG = "demo";
 
 const USERS = [
@@ -62,6 +62,7 @@ async function main() {
   await assignRole(tenantId, owner, "Deliverer");
   await assignRole(tenantId, owner, "Chief Accountant");
   await assignRole(tenantId, owner, "Billing Manager");
+  await assignRole(tenantId, owner, "Cold Chain Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },

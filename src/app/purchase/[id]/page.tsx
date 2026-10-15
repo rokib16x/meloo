@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, StatusBar } from "../../ui/page-header";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions } from "@modules/accounting/service";
@@ -39,9 +40,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   return (
     <main style={{ maxWidth: 860 }}>
-      <p><Link href="/purchase">← Purchase orders</Link></p>
-      <h1>{order.number} <span className="badge info">{order.status}</span></h1>
-      <p className="lead">{order.supplier_name} · total {order.total} (tax {order.tax_total})</p>
+      <PageHeader back={{ href: "/purchase", label: "Purchase orders" }} title={order.number} sub={<>{order.supplier_name} · total {order.total} (tax {order.tax_total})</>}
+        status={<StatusBar steps={[{ key: "draft", label: "Draft" }, { key: "confirmed", label: "Ordered" }, { key: "received", label: "Received" }, { key: "done", label: "Done" }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
       {isDraft ? (
         <div className="card"><OrderForm dimensions={dimensions} order={order} suppliers={suppliers} products={products} outlets={outlets} /></div>
