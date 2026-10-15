@@ -105,6 +105,7 @@ export async function insertRow<T = Record<string, unknown>>(
   cat: Catalogue,
   entity: string,
   values: Record<string, unknown>,
+  opts: { audit?: boolean } = {},
 ): Promise<T> {
   const outletColumn = cat.entityOutletColumn(entity);
   await assertCanCreateAt(tx, ctx, cat, entity, outletColumn ? ((values[outletColumn] as string | undefined) ?? null) : null);
@@ -115,7 +116,7 @@ export async function insertRow<T = Record<string, unknown>>(
     `INSERT INTO ${tableOf(cat, entity)} (${cols.map(col).join(", ")}) VALUES (${params.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
     params,
   );
-  await audit(tx, ctx, "create", entity, r.rows[0].id);
+  if (opts.audit !== false) await audit(tx, ctx, "create", entity, r.rows[0].id);
   return r.rows[0] as T;
 }
 

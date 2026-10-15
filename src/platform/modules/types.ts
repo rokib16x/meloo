@@ -50,6 +50,8 @@ export interface EntityDef {
    * When set, the platform restricts every read, change and create to the outlets the user is scoped to.
    */
   outletColumn?: string;
+  /** Reference data shared by every outlet (e.g. batches). Scopable groups may read it; it is not filtered by outlet. */
+  shared?: boolean;
 }
 
 export interface ModuleCtx {
@@ -81,6 +83,11 @@ export interface ModuleManifest {
   entities?: Record<string, EntityDef>;
   /** Tables whose per-tenant rows are deleted on uninstall, children first. */
   ownedTables?: string[];
+  /**
+   * Append-only tables (ledgers). The app role can only insert into them, so uninstalling is refused once they
+   * hold rows for the tenant; disable the module instead. Rows go away only when the whole company is deleted.
+   */
+  appendOnlyTables?: string[];
   /** Seed data after the declarative parts are registered. */
   install?(ctx: ModuleCtx): Promise<void>;
   /** Runs after permissions and menus are reconciled when a tenant moves to a newer version. */

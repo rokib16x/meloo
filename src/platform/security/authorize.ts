@@ -146,6 +146,18 @@ export async function scopedWhere(
   return { sql: clauses.length ? clauses.join(" AND ") : "TRUE", params };
 }
 
+/** A custom action (adjust, reverse, view_cost...) held for this outlet. For entities that are not outlet-aware, pass null. */
+export async function canActAt(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string, outletId: string | null): Promise<boolean> {
+  const granting = await grantingGroups(tx, ctx, cat, entity, action);
+  if (!granting.length) return false;
+  if (!cat.entityOutletColumn(entity) || outletId === null) return true;
+  return (await outletIdsFor(tx, ctx.userId, granting)).includes(outletId);
+}
+
+export async function assertCanActAt(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, action: string, outletId: string | null): Promise<void> {
+  if (!(await canActAt(tx, ctx, cat, entity, action, outletId))) throw new ForbiddenError(entity, action);
+}
+
 /** Creating a row: the permission must be held for the outlet the new row belongs to. */
 export async function assertCanCreateAt(tx: Tx, ctx: Ctx, cat: Catalogue, entity: string, outletId: string | null): Promise<void> {
   const granting = await grantingGroups(tx, ctx, cat, entity, "create");

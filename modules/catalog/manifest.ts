@@ -14,14 +14,15 @@ export default defineModule({
   application: true,
   depends: ["base"],
   entities: {
-    "catalog.product": { table: "product" },
-    "catalog.category": { table: "product_category" },
-    "catalog.uom": { table: "uom" },
+    // Products, categories and units are shared by every outlet, so a viewer may be scoped to one outlet and still read them.
+    "catalog.product": { table: "product", shared: true },
+    "catalog.category": { table: "product_category", shared: true },
+    "catalog.uom": { table: "uom", shared: true },
   },
   // Children first: products reference units and categories.
   ownedTables: ["product", "product_category", "uom", "uom_category"],
   groups: [
-    { key: "catalog.user", label: "Products: Viewer", implies: ["base.user"] },
+    { key: "catalog.user", label: "Products: Viewer", implies: ["base.user"], scopable: true },
     { key: "catalog.manager", label: "Products: Manager (add and edit)", implies: ["catalog.user"] },
   ],
   acl: [

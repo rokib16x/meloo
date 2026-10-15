@@ -57,8 +57,9 @@ const schema = z.object({
     )
     .optional(),
   roles: z.array(z.object({ name: z.string(), groups: z.array(dotted) })).optional(),
-  entities: z.record(dotted, z.object({ table: ident, outletColumn: ident.optional() })).optional(),
+  entities: z.record(dotted, z.object({ table: ident, outletColumn: ident.optional(), shared: z.boolean().optional() })).optional(),
   ownedTables: z.array(ident).optional(),
+  appendOnlyTables: z.array(ident).optional(),
 });
 
 /** Validate a manifest at load time and enforce that a module only defines names in its own namespace. */

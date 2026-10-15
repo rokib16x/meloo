@@ -1,0 +1,82 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { adjustStock, createLocation, issueStock, receiveStock, renameLocation, reverseMove, transferStock } from "@modules/inventory/service";
+import { requireSession } from "@/platform/auth/next";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const done = (message: string): Result => {
+  revalidatePath("/inventory", "layout");
+  return { ok: true, message };
+};
+
+export async function receiveAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await receiveStock(s, { productId: str(f, "productId"), toLocationId: str(f, "locationId"), qty: str(f, "qty"), unitCost: str(f, "unitCost") || undefined, lotCode: str(f, "lotCode") || undefined, expiryDate: str(f, "expiryDate") });
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Stock received.");
+}
+
+export async function issueAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const moves = await issueStock(s, { productId: str(f, "productId"), fromLocationId: str(f, "locationId"), qty: str(f, "qty"), strategy: str(f, "strategy") === "fifo" ? "fifo" : "fefo" });
+    return done(`Issued from ${moves.length} batch${moves.length === 1 ? "" : "es"}.`);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export async function transferAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await transferStock(s, { productId: str(f, "productId"), fromLocationId: str(f, "locationId"), toLocationId: str(f, "toLocationId"), qty: str(f, "qty") });
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Stock moved.");
+}
+
+export async function adjustAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const m = await adjustStock(s, { productId: str(f, "productId"), locationId: str(f, "locationId"), lotId: str(f, "lotId") || null, countedQty: str(f, "qty") });
+    return done(m ? "Count saved; the difference was booked." : "Nothing to correct: the count matches.");
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+export async function reverseAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await reverseMove(s, str(f, "id"));
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Reversed.");
+}
+
+export async function addLocationAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await createLocation(s, { outletId: str(f, "outletId"), name: str(f, "name"), ownerPartyId: str(f, "ownerPartyId") || null });
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Location added.");
+}
+
+export async function toggleLocationAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    await renameLocation(s, str(f, "id"), { isActive: f.get("active") === "yes" });
+  } catch (e) {
+    return failure(e);
+  }
+  return done("Saved.");
+}

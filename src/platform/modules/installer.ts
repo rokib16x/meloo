@@ -71,19 +71,26 @@ export interface UninstallPreview {
   blockers: string[];
   /** Rows of the tenant that will be deleted if data is removed. */
   dataImpact: { module: string; table: string; rows: number }[];
+  /** Ledger tables that hold rows and therefore cannot be deleted. Disable the module instead. */
+  keptRecords: { module: string; table: string; rows: number }[];
 }
 
 export async function planUninstall(tx: Tx, cat: Catalogue, name: string): Promise<UninstallPreview> {
   const { present } = setsOf(await getStates(tx));
   const plan = resolveUninstall(cat, present, name);
   const dataImpact: UninstallPreview["dataImpact"] = [];
+  const keptRecords: UninstallPreview["keptRecords"] = [];
   for (const m of plan.remove) {
+    for (const table of cat.get(m)!.appendOnlyTables ?? []) {
+      const r = await tx.query(`SELECT count(*)::int AS n FROM "${table}"`);
+      if (r.rows[0].n > 0) keptRecords.push({ module: m, table, rows: r.rows[0].n });
+    }
     for (const table of cat.get(m)!.ownedTables ?? []) {
       const r = await tx.query(`SELECT count(*)::int AS n FROM "${table}"`);
       dataImpact.push({ module: m, table, rows: r.rows[0].n });
     }
   }
-  return { ...plan, dataImpact };
+  return { ...plan, dataImpact, keptRecords };
 }
 
 /**
@@ -209,6 +216,10 @@ export async function uninstallModule(tenantId: string, cat: Catalogue, name: st
 
     const refusals: string[] = [];
     for (const n of plan.remove) {
+      for (const table of cat.get(n)!.appendOnlyTables ?? []) {
+        const r = await tx.query(`SELECT 1 FROM "${table}" LIMIT 1`);
+        if (r.rowCount) refusals.push(`${n}: ${table} holds records that are part of your history and can't be deleted`);
+      }
       const msg = await cat.get(n)!.dataGuard?.(ctxFor(tx, tenantId, n));
       if (msg) refusals.push(`${n}: ${msg}`);
     }

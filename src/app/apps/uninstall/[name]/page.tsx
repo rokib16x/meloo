@@ -34,6 +34,16 @@ export default async function UninstallPage({ params }: { params: Promise<{ name
             <Link href="/apps">Back to apps</Link>
           </p>
         </>
+      ) : plan.keptRecords.length > 0 ? (
+        <>
+          <p className="badge bad" style={{ display: "block", borderRadius: 8, padding: "10px 14px" }}>
+            {m.label} can&apos;t be uninstalled because it holds records that are part of your history ({plan.keptRecords.map((k) => `${k.rows} in ${k.table}`).join(", ")}).
+          </p>
+          <p>Disable it instead: it disappears for everyone, your records stay, and you can switch it back on any time.</p>
+          <p>
+            <Link href="/apps">Back to apps</Link>
+          </p>
+        </>
       ) : (
         <>
           <p className="lead">

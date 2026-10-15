@@ -46,6 +46,7 @@ beforeAll(async () => {
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         tenant_id uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
         outlet_id uuid NOT NULL,
+        UNIQUE (tenant_id, id),
         FOREIGN KEY (tenant_id, outlet_id) REFERENCES outlet (tenant_id, id),
         note text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now());

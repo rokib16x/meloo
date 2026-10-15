@@ -74,8 +74,9 @@ export function buildCatalogue(list: readonly ModuleManifest[]): Catalogue {
   const scopable = new Set(list.flatMap((m) => (m.groups ?? []).filter((g) => g.scopable).map((g) => g.key)));
   for (const m of list) {
     for (const a of m.acl ?? []) {
-      if (scopable.has(a.group) && ![...modules.values()].some((x) => x.entities?.[a.entity]?.outletColumn)) {
-        throw new Error(`Group "${a.group}" is scopable, but entity "${a.entity}" has no outletColumn, so outlet scoping could not be enforced`);
+      const def = [...modules.values()].map((x) => x.entities?.[a.entity]).find(Boolean);
+      if (scopable.has(a.group) && !def?.outletColumn && !def?.shared) {
+        throw new Error(`Group "${a.group}" is scopable, but entity "${a.entity}" has no outletColumn (or shared: true), so outlet scoping could not be enforced`);
       }
     }
   }

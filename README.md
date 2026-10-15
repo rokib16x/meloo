@@ -43,11 +43,12 @@ CLI: `npm run meloo -- modules list|plan|install|disable|uninstall --tenant demo
 | Contacts (customers and suppliers) | `modules/contacts/`, `src/app/contacts/` | BIN/TIN unique per company; search, filters, roles: Reader, Staff, Manager |
 | Products: units of measure with exact conversion, categories, products with batch/expiry tracking flag | `modules/catalog/`, `src/app/catalog/` | money and quantities are strings/`numeric`, never floats; roles: Viewer, Manager |
 | Tenant-safe foreign keys, enforced by a schema test | `modules/base/migrations/0005`, `tests/schema.test.ts` | a plain FK would let one company reference another's row |
+| Inventory: locations, batches with expiry, append-only stock ledger, balances and value kept by database triggers, FEFO/FIFO issue, transfers, counts, reversals, client-owned stock, expiry and value reports | `modules/inventory/`, `src/app/inventory/` | no negative stock (enforced in the database); the app role cannot edit or delete ledger rows; costs visible only with `view_cost`; roles: Reader, Storekeeper, Manager (all outlet-scopable) |
 | Sample modules | `modules/{base,notes,notes_tags,notes_digest}` | prove dependencies, glue, rules and uninstall |
 
 ## Not built yet (planned in Phase 0/1)
 Self-service password reset by email and TOTP, per-IP rate limiting, field-level permissions, approvals,
-custom fields, jobs, files, i18n. Record rules apply to read, write and delete; create-time checks come with the first real module.
+custom fields, jobs, files, i18n, field-level permissions, approvals. Business apps still to build: sales and purchasing documents, landed cost and LC, accounting ledger with analytic tags, then the packs (coldchain, POS and food, retail and pharmacy, chain, interior). Record rules apply to read, write and delete; create-time checks come with the first real module.
 
 | Doc | What it covers |
 |---|---|
