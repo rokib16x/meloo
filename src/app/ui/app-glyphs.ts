@@ -20,5 +20,6 @@ export const APP_GLYPHS: Record<string, { label: string; color: string; svg: str
   "pharmacy": { label: "Pharmacy", color: "#0ca678", svg: "<rect x=\"72\" y=\"104\" width=\"112\" height=\"60\" rx=\"30\" transform=\"rotate(-35 128 134)\"/><path d=\"M108 96L148 172\" transform=\"rotate(0 128 134)\"/><path d=\"M178 78V114M160 96H196\" stroke-width=\"12\"/>" },
   "chain": { label: "Chain", color: "#364fc7", svg: "<circle cx=\"128\" cy=\"84\" r=\"20\" /><circle cx=\"80\" cy=\"170\" r=\"20\" /><circle cx=\"176\" cy=\"170\" r=\"20\" /><path d=\"M118 102L92 152M138 102L164 152M102 170H154\"/>" },
   "interior": { label: "Interior projects", color: "#a0522d", svg: "<rect x=\"76\" y=\"84\" width=\"104\" height=\"52\" rx=\"16\"/><path d=\"M64 120V164H192V120\"/><rect x=\"64\" y=\"130\" width=\"128\" height=\"34\" rx=\"12\"/><path d=\"M84 164V184M172 164V184\"/>" },
+  "approvals": { label: "Approvals", color: "#2b8a3e", svg: "<path d=\"M128 62L186 84V128C186 160 162 182 128 196C94 182 70 160 70 128V84Z\"/><path d=\"M102 128L122 148L158 106\"/>" },
   "notes": { label: "Notes", color: "#e0a100", svg: "<path d=\"M82 64H148L178 94V192H82Z\"/><path d=\"M148 64V94H178M104 132H156M104 158H146\"/>" },
 };

@@ -51,6 +51,7 @@ ICONS = {
     "pharmacy": ("Pharmacy", "#0ca678", lambda k: '<rect x="72" y="104" width="112" height="60" rx="30" transform="rotate(-35 128 134)"/><path d="M108 96L148 172" transform="rotate(0 128 134)"/><path d="M178 78V114M160 96H196" stroke-width="12"/>'),
     "chain": ("Chain", "#364fc7", lambda k: c(128, 84, 20) + c(80, 170, 20) + c(176, 170, 20) + '<path d="M118 102L92 152M138 102L164 152M102 170H154"/>'),
     "interior": ("Interior projects", "#a0522d", lambda k: '<rect x="76" y="84" width="104" height="52" rx="16"/><path d="M64 120V164H192V120"/><rect x="64" y="130" width="128" height="34" rx="12"/><path d="M84 164V184M172 164V184"/>'),
+    "approvals": ("Approvals", "#2b8a3e", lambda k: '<path d="M128 62L186 84V128C186 160 162 182 128 196C94 182 70 160 70 128V84Z"/><path d="M102 128L122 148L158 106"/>'),
     "notes": ("Notes", "#e0a100", lambda k: '<path d="M82 64H148L178 94V192H82Z"/><path d="M148 64V94H178M104 132H156M104 158H146"/>'),
 }
 

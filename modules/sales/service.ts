@@ -4,6 +4,7 @@ import { withTenant } from "@/platform/db/tx";
 import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/data/validate";
+import { emit } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
 import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -192,6 +193,7 @@ export async function confirmSalesOrder(ctx: Ctx, id: string): Promise<SalesOrde
     const n = await tx.query("SELECT count(*)::int AS n FROM sales_line WHERE order_id = $1", [id]);
     if (n.rows[0].n === 0) throw new UserError("Add at least one line first.");
     await loadCustomer(tx, ctx, o.customer_id);
+    await emit(tx, ctx, "approval.check", { entity: "sales.order", recordId: id, action: "confirm", amount: o.total, summary: `Sales order ${o.number}` });
     await tx.query("UPDATE sales_order SET status = 'confirmed', confirmed_at = now(), updated_at = now() WHERE id = $1", [id]);
     await tx.query("UPDATE sales_line l SET qty_delivered = l.qty FROM product p WHERE l.order_id = $1 AND p.id = l.product_id AND p.kind = 'service'", [id]);
     await refreshSalesStatus(tx, id);

@@ -4,6 +4,7 @@ import { withTenant } from "@/platform/db/tx";
 import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, isoDate, percent, quantity, unitPrice, uuid } from "@/platform/data/validate";
+import { emit } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -199,6 +200,7 @@ export async function confirmPurchaseOrder(ctx: Ctx, id: string): Promise<Purcha
     const n = await tx.query("SELECT count(*)::int AS n FROM purchase_line WHERE order_id = $1", [id]);
     if (n.rows[0].n === 0) throw new UserError("Add at least one line first.");
     await loadSupplier(tx, ctx, o.supplier_id);
+    await emit(tx, ctx, "approval.check", { entity: "purchase.order", recordId: id, action: "confirm", amount: o.total, summary: `Purchase order ${o.number}` });
     const r = await tx.query("UPDATE purchase_order SET status = 'confirmed', confirmed_at = now(), updated_at = now() WHERE id = $1 RETURNING id", [id]);
     return getRow<PurchaseOrder>(tx, ctx, catalogue, ORDER, r.rows[0].id);
   }).catch(friendly);

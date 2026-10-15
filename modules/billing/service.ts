@@ -252,6 +252,7 @@ export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
       [id],
     )).rows;
     if (!lines.length) throw new UserError("Add at least one line first.");
+    await emit(tx, ctx, "approval.check", { entity: "billing.invoice", recordId: id, action: "post", amount: inv.total, summary: `${isOut(inv.kind) ? "Invoice" : "Bill"} for ${p.name}` });
     const settings = await settingsTx(tx);
     const control = isOut(inv.kind) ? settings.receivable : settings.payable;
     const vat = isOut(inv.kind) ? settings.vat_output : settings.vat_input;

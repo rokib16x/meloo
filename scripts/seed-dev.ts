@@ -8,6 +8,7 @@ import { installModules } from "../src/platform/modules/installer";
 import { createOutlet, rootOutletId } from "../src/platform/org/outlets";
 import { withTenant } from "../src/platform/db/tx";
 import { acceptQuote, addCost, createProject, saveQuote, sendQuote, setPhaseProgress } from "../modules/interior/service";
+import { createRule } from "../modules/approvals/service";
 import { checkout, createRegister, openSession } from "../modules/pos/service";
 import { applyPricePush, createGroup, createPricePush, setGroupMembers, setOutletTerms } from "../modules/chain/service";
 import { addBarcode, createPriceList, setPrice } from "../modules/retail/service";
@@ -37,7 +38,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -75,6 +76,7 @@ async function main() {
   await assignRole(tenantId, owner, "Pharmacist (counter)");
   await assignRole(tenantId, owner, "Chain Manager");
   await assignRole(tenantId, owner, "Project Manager");
+  await assignRole(tenantId, owner, "Approvals Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },
@@ -185,6 +187,10 @@ async function main() {
   await post(`${y}-02-20`, [{ a: "5500", d: "60000", t: "CLD" }, { a: "1010", c: "60000" }]);
   await post(`${y}-02-25`, [{ a: "1010", d: "90000" }, { a: "4200", c: "90000", t: "TRN" }]);
   await post(`${y}-02-26`, [{ a: "5200", d: "30000", t: "TRN" }, { a: "5300", d: "20000", t: "TRN" }, { a: "1010", c: "50000" }]);
+
+  // Approvals: big purchase orders need a second person. Carol (a second accountant) can approve what Olive asks for.
+  await assignRole(tenantId, (await withTenant(tenantId, async (tx) => (await tx.query("SELECT id FROM app_user WHERE email = 'manager@demo.test'")).rows[0].id as string)), "Chief Accountant");
+  await createRule({ tenantId, userId: owner }, { name: "Large purchase orders", guard: "purchase.order:confirm", minAmount: "100000", approverGroup: "accounting.manager" });
 
   console.log(`Demo company "${SLUG}" ready. Sign in as owner@demo.test, ${USERS.map((u) => u.email).join(", ")}.`);
   console.log("Password for all of them: see DEV_PASSWORD in scripts/seed-dev.ts");
