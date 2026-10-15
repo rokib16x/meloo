@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { visibleMenus } from "@/platform/security/authorize";
+import { userHasGroup } from "@/platform/auth/next";
 import { APP_NAV, FALLBACK } from "./ui/nav";
 import { AppIcon } from "./ui/icons";
 import { HeroSceneLazy } from "./ui/hero-scene-lazy";
@@ -25,8 +26,18 @@ export default async function Home() {
   }
   if (session.mustChangePassword) redirect("/account/password");
   const menus = (await withTenant(session.tenantId, (tx) => visibleMenus(tx, session))).filter((m) => m.route && APP_NAV[m.route]);
+  // A brand-new company has nothing switched on yet: offer to set it up for its kind of business.
+  const onlyAdmin = menus.every((m) => m.route === "/apps" || m.route === "/settings");
+  const canSetUp = onlyAdmin && (await userHasGroup(session, "base.apps_admin"));
   return (
     <main>
+      {canSetUp && (
+        <section className="card setup-banner">
+          <h3>Welcome. What kind of business is this?</h3>
+          <p className="lead">Pick a restaurant, shop, pharmacy, chain, interior company and more, and Meloo switches on the right apps and roles, with sample data if you like.</p>
+          <p><Link className="btn lg" href="/apps/bundles">Set up my business</Link></p>
+        </section>
+      )}
       {menus.length === 0 ? (
         <p className="note">You don&apos;t have access to any apps yet. Ask an administrator to give you a role.</p>
       ) : (

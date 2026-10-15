@@ -13,6 +13,8 @@ import {
 import { setPassword } from "../src/platform/auth/session";
 import { snapshotAllContracts } from "../modules/coldstorage/service";
 import { assignRole, createUser, findTenantId, provisionTenant } from "../src/platform/tenants";
+import { applyBundle, planBundle } from "../src/bundles/apply";
+import { BUNDLES } from "../src/bundles";
 
 const USAGE = `meloo <command>
 
@@ -24,6 +26,9 @@ const USAGE = `meloo <command>
   modules install   --tenant <slug> <module...>
   modules disable   --tenant <slug> <module>
   modules uninstall --tenant <slug> <module>      (deletes the tenant's data in those modules)
+  bundle list
+  bundle plan  --tenant <slug> <bundle>
+  bundle apply --tenant <slug> --user <email> <bundle> [--demo]   (switch on a business type's apps, roles and optionally sample data)
   coldstorage snapshot --tenant <slug> [--date YYYY-MM-DD]   (daily job: save today's weight for every active contract)
   modules upgrade   --tenant <slug> | --all       (run db:migrate first; applies new permissions and menus)
 `;
@@ -36,10 +41,12 @@ const flag = (name: string): string | undefined => {
   return v;
 };
 
+const withDemo = args.includes("--demo");
+if (withDemo) args.splice(args.indexOf("--demo"), 1);
 const upgradeAll = args.includes("--all");
 if (upgradeAll) args.splice(args.indexOf("--all"), 1);
 const tenantSlug = flag("tenant");
-const userFlags = { email: flag("email"), name: flag("name"), role: flag("role") }; // take the flag out before positional parsing
+const userFlags = { email: flag("email"), name: flag("name"), role: flag("role"), user: flag("user") }; // take the flag out before positional parsing
 
 async function tenantId(): Promise<string> {
   const slug = tenantSlug;
@@ -67,6 +74,30 @@ async function main() {
     if (userFlags.role) await assignRole(tid, id, userFlags.role);
     console.log(`Created user ${userFlags.email}`);
     return;
+  }
+  if (group === "bundle") {
+    if (cmd === "list") {
+      for (const b of BUNDLES) console.log(`${b.id.padEnd(12)} ${b.label.padEnd(26)} ${b.modules.join(", ")}`);
+      return;
+    }
+    const [id] = rest;
+    if (!id) throw new Error("usage: bundle plan|apply --tenant <slug> <bundle>");
+    const tid = await tenantId();
+    if (cmd === "plan") {
+      const p = await planBundle(tid, id);
+      console.log(`switch on: ${p.install.join(", ") || "-"}\nalready on: ${p.already.join(", ") || "-"}\nroles:     ${p.roles.join(", ")}`);
+      p.conflicts.forEach((c) => console.log(`CONFLICT ${c}`));
+      return;
+    }
+    if (cmd === "apply") {
+      if (!userFlags.user) throw new Error("--user <email> is required: the person who sets the company up");
+      const uid = await withTenant(tid, async (tx) => (await tx.query("SELECT id FROM app_user WHERE email = $1", [userFlags.user!.toLowerCase()])).rows[0]?.id as string | undefined);
+      if (!uid) throw new Error(`No user ${userFlags.user}`);
+      const r = await applyBundle(tid, id, { actorId: uid, withDemo });
+      console.log(`Switched on: ${r.installed.join(", ") || "nothing new"}\nRoles: ${r.rolesSkipped ? "not given (that user may not manage roles)" : r.rolesGiven.length + " given"}\nSample data: ${r.demo}`);
+      return;
+    }
+    return console.log(USAGE);
   }
   if (group === "modules" && cmd === "upgrade" && upgradeAll) {
     const ids = await withAdmin(async (tx) => (await tx.query("SELECT id, slug FROM tenant ORDER BY slug")).rows as { id: string; slug: string }[]);

@@ -1,0 +1,53 @@
+import Link from "next/link";
+import { BUNDLES, getBundle } from "@/bundles";
+import { appliedBundles, planBundle } from "@/bundles/apply";
+import { requireSession, userHasGroup } from "@/platform/auth/next";
+import { Form } from "../../ui/form";
+import { AppIcon } from "../../ui/icons";
+import { applyBundleAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function Bundles({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
+  const sp = await searchParams;
+  const s = await requireSession();
+  if (!(await userHasGroup(s, "base.apps_admin"))) {
+    return <main><h1>Set up your business</h1><p className="badge bad msg">You don&apos;t have permission to manage apps. Ask an administrator for the &ldquo;Manage apps&rdquo; permission.</p></main>;
+  }
+  const plans = new Map(await Promise.all(BUNDLES.map(async (b) => [b.id, await planBundle(s.tenantId, b.id)] as const)));
+  const applied = new Map((await appliedBundles(s.tenantId)).map((a) => [a.bundle, a]));
+  const done = sp.done ? getBundle(sp.done) : undefined;
+  return (
+    <main>
+      <h1>Set up your business</h1>
+      <p className="lead">Pick the kind of business you run. Meloo switches on the right apps, gives you the roles to use them, and can fill in sample data so you can try everything straight away. You can change anything later in Apps.</p>
+      {done && (
+        <section className="card" style={{ borderTop: "4px solid var(--ok)", marginBottom: 16 }}>
+          <h3>{done.label} is ready</h3>
+          <ol>{done.nextSteps.map((n) => <li key={n}>{n}</li>)}</ol>
+          <p><Link className="btn" href="/">Open my apps</Link></p>
+        </section>
+      )}
+      <div className="grid bundles">
+        {BUNDLES.map((b) => {
+          const p = plans.get(b.id)!;
+          const a = applied.get(b.id);
+          return (
+            <section className="card bundle" key={b.id}>
+              <div className="bundle-head"><AppIcon name={b.icon} size={48} /><div><h3>{b.label}</h3><p className="muted">{b.tagline}</p></div></div>
+              <p>{b.description}</p>
+              <p className="muted"><strong>Apps:</strong> {p.apps.join(", ")}</p>
+              {p.conflicts.length > 0 ? <p className="badge bad msg">{p.conflicts.join(" ")}</p> : (
+                <Form action={applyBundleAction} submit={a ? "Apply again" : "Set up this business"}>
+                  <input type="hidden" name="bundle" value={b.id} />
+                  {b.demo && !a?.with_demo && <label className="checks"><span><input type="checkbox" name="demo" defaultChecked /> Add sample data</span></label>}
+                  {a && <p className="muted"><span className="badge ok">set up</span> {a.with_demo ? "with sample data" : "without sample data"}. {p.install.length > 0 ? `Switches on ${p.install.length} more app(s).` : "Nothing new to switch on."}</p>}
+                </Form>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </main>
+  );
+}

@@ -280,3 +280,12 @@ a.card:active { transform: scale(0.985); transition-duration: 60ms; }
 .progress { height: 8px; border-radius: 999px; background: var(--fill); overflow: hidden; min-width: 90px; }
 .progress > span { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width 400ms var(--ease-out); }
 .progress.done > span { background: var(--ok); }
+
+/* ---------- Business-type bundles ---------- */
+.bundles { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.bundle { display: grid; gap: 8px; align-content: start; }
+.bundle p { margin: 0; }
+.bundle-head { display: flex; gap: 12px; align-items: center; }
+.bundle-head h3 { margin: 0; }
+.setup-banner { margin: 16px 0; border-top: 4px solid var(--primary); }
+.setup-banner h3 { font-size: 1.25rem; margin-bottom: 4px; }

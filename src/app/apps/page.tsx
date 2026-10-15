@@ -42,7 +42,7 @@ export default async function AppsPage() {
   return (
     <main>
       <h1>Apps</h1>
-      <p className="lead">Switch features on or off for your company. Disabling keeps your data; uninstalling deletes it.</p>
+      <p className="lead">Switch features on or off for your company. Disabling keeps your data; uninstalling deletes it. Starting out? <Link href="/apps/bundles">Set up for your kind of business</Link> in one go.</p>
       {upgrades.size > 0 && (
         <div className="note" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <span>

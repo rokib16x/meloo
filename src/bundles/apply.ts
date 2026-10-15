@@ -4,12 +4,15 @@ import { UserError } from "@/platform/errors";
 import { assignRole } from "@/platform/tenants";
 import { hasGroup } from "@/platform/security/authorize";
 import { getStates, installModules, planInstall } from "@/platform/modules/installer";
+import { resolveInstall } from "@/platform/modules/resolver";
 import { getBundle } from "./index";
 
 export interface BundlePlan {
   bundleId: string;
   /** Apps this would switch on (dependencies and glue included), by label. */
   install: string[];
+  /** The apps the person will see (glue between apps is switched on quietly, so it is left out). */
+  apps: string[];
   /** Apps already on. */
   already: string[];
   conflicts: string[];
@@ -28,6 +31,8 @@ export async function planBundle(tenantId: string, bundleId: string): Promise<Bu
     const applied = (await tx.query("SELECT with_demo FROM applied_bundle WHERE bundle = $1", [bundleId])).rows[0] ?? null;
     return {
       bundleId,
+      // Everything the bundle comprises, whatever is already on.
+      apps: resolveInstall(catalogue, new Set(["base"]), new Set(), b.modules).steps.filter((s) => catalogue.get(s.name)?.application).map((s) => label(s.name)),
       install: plan.steps.filter((s) => states.get(s.name) !== "installed").map((s) => label(s.name)),
       already: [...wanted].filter((n) => states.get(n) === "installed").map(label),
       conflicts: plan.conflicts,
