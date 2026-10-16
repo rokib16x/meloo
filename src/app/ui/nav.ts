@@ -131,6 +131,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Reporting", groups: [
       { heading: "Partner reports", items: [{ label: "Who owes whom", href: "/billing/reports/aged" }, { label: "Follow-ups", href: "/billing/followups" }] },
       { heading: "Taxes", items: [{ label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }] },
+      { heading: "To bill", items: [{ label: "Delivered, not invoiced", href: "/billing/reports/to-invoice" }, { label: "Received, not billed", href: "/billing/reports/to-bill" }] },
     ] },
     { label: "Configuration", groups: [{ items: [{ label: "Taxes and terms", href: "/billing/settings" }, { label: "FX revaluation", href: "/billing/revaluation" }] }] },
   ]),

@@ -21,6 +21,7 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 | Batch payments (pay or collect many invoices at once) | Done (no bank payment file export) |
 | Fixed assets and depreciation | Done |
 | Customer portal (invoices and what is owed) | Done (no online payment) |
+| Review reports: delivered but not invoiced, received but not billed | Done |
 | Electronic invoice formats, cash rounding | Missing |
 
 ## Inventory

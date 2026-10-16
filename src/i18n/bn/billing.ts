@@ -394,4 +394,13 @@ export const billing: Record<string, string> = {
   "Order delivered": "অর্ডার ডেলিভারি হলে",
   "People on this plan": "এই প্ল্যানের মানুষ",
   "Rate %": "হার %",
+  "Billed ahead of receipt": "মাল আসার আগেই বিল",
+  "Confirmed purchase orders with goods received that have not been billed yet. Amounts are before tax: the bills still to come.": "নিশ্চিত ক্রয় অর্ডার যার মাল এসেছে কিন্তু এখনও বিল হয়নি। অঙ্ক করের আগে: যে বিলগুলো আসতে বাকি।",
+  "Confirmed sales orders with goods delivered that have not been invoiced yet. Amounts are before tax: what could be invoiced today.": "নিশ্চিত বিক্রয় অর্ডার যার মাল ডেলিভারি হয়েছে কিন্তু এখনও ইনভয়েস হয়নি। অঙ্ক করের আগে: আজ যা ইনভয়েস করা যায়।",
+  "Delivered, not invoiced": "ডেলিভারি হয়েছে, ইনভয়েস হয়নি",
+  "Invoiced ahead of delivery": "ডেলিভারির আগেই ইনভয়েস",
+  "Nothing waiting to be billed.": "বিলের জন্য কিছু অপেক্ষায় নেই।",
+  "Nothing waiting to be invoiced.": "ইনভয়েসের জন্য কিছু অপেক্ষায় নেই।",
+  "Received, not billed": "পাওয়া গেছে, বিল হয়নি",
+  "To bill": "বিল করতে বাকি",
 };
