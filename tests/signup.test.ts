@@ -6,7 +6,8 @@ import { catalogue, closePools, freshDb, withAdmin, withTenant } from "./helpers
 
 const PW = "correct-horse-battery";
 const base = (over: Partial<SignupInput> = {}): SignupInput => ({ name: "Sam Owner", company: "Sam's Shop", slug: "sams-shop", email: "sam@example.test", password: PW, apps: ["sales"], ...over });
-const IP = "test-address";
+let n = 0;
+const ip = () => `test-address-${n++}`;
 
 beforeAll(async () => {
   await freshDb();
@@ -38,11 +39,11 @@ describe("company codes", () => {
 
 describe("signing up", () => {
   it("creates nothing until the code is entered, then makes the company, its owner and the chosen apps", async () => {
-    const r = await startSignup(base(), IP);
+    const r = await startSignup(base(), ip());
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect((await withAdmin((tx) => tx.query("SELECT 1 FROM tenant WHERE slug = 'sams-shop'"))).rowCount).toBe(0);
-    const done = await confirmSignup(r.id, r.devCode!, IP);
+    const done = await confirmSignup(r.id, r.devCode!, ip());
     expect(done.ok).toBe(true);
     if (!done.ok) return;
     const t = done.login.user.tenantId;
@@ -53,30 +54,30 @@ describe("signing up", () => {
     // The password they chose works for a normal sign-in.
     expect(await login("sams-shop", "sam@example.test", PW)).not.toBeNull();
     // The request is used up.
-    expect((await confirmSignup(r.id, r.devCode!, IP)).ok).toBe(false);
+    expect((await confirmSignup(r.id, r.devCode!, ip())).ok).toBe(false);
   });
 
   it("applies a business type with its roles", async () => {
-    const r = await startSignup(base({ company: "Pizza Place", slug: "pizza-place", email: "pia@example.test", apps: [], bundle: "cafe" }), IP);
+    const r = await startSignup(base({ company: "Pizza Place", slug: "pizza-place", email: "pia@example.test", apps: [], bundle: "cafe" }), ip());
     if (!r.ok) throw new Error(r.error);
-    const done = await confirmSignup(r.id, r.devCode!, IP);
+    const done = await confirmSignup(r.id, r.devCode!, ip());
     expect(done.ok).toBe(true);
     if (done.ok) expect(done.bundle).toBe("cafe");
   });
 
   it("refuses a taken code, a short password, unknown apps and none at all", async () => {
-    expect(await startSignup(base({ email: "other@example.test" }), IP)).toMatchObject({ ok: false });
-    expect(await startSignup(base({ slug: "fresh-one", password: "short" }), IP)).toMatchObject({ ok: false });
-    expect(await startSignup(base({ slug: "fresh-two", apps: ["no_such_app"] }), IP)).toMatchObject({ ok: false });
-    expect(await startSignup(base({ slug: "fresh-three", apps: [] }), IP)).toMatchObject({ ok: false });
+    expect(await startSignup(base({ email: "other@example.test" }), ip())).toMatchObject({ ok: false });
+    expect(await startSignup(base({ slug: "fresh-one", password: "short" }), ip())).toMatchObject({ ok: false });
+    expect(await startSignup(base({ slug: "fresh-two", apps: ["no_such_app"] }), ip())).toMatchObject({ ok: false });
+    expect(await startSignup(base({ slug: "fresh-three", apps: [] }), ip())).toMatchObject({ ok: false });
   });
 
   it("gives up after five wrong codes, even for the right one afterwards", async () => {
-    const r = await startSignup(base({ company: "Guess Ltd", slug: "guess-ltd", email: "gus@example.test" }), IP);
+    const r = await startSignup(base({ company: "Guess Ltd", slug: "guess-ltd", email: "gus@example.test" }), ip());
     if (!r.ok) throw new Error(r.error);
     const wrong = r.devCode === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++) expect(await confirmSignup(r.id, wrong, IP)).toMatchObject({ ok: false });
-    expect(await confirmSignup(r.id, r.devCode!, IP)).toMatchObject({ ok: false, gone: true });
+    for (let i = 0; i < 5; i++) expect(await confirmSignup(r.id, wrong, ip())).toMatchObject({ ok: false });
+    expect(await confirmSignup(r.id, r.devCode!, ip())).toMatchObject({ ok: false, gone: true });
     expect((await withAdmin((tx) => tx.query("SELECT 1 FROM tenant WHERE slug = 'guess-ltd'"))).rowCount).toBe(0);
   });
 

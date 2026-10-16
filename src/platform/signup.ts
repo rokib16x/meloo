@@ -160,7 +160,7 @@ export async function confirmSignup(id: string, code: string, address: string): 
   const ownerId = await createUser(tenantId, { email: d.email, name: d.name });
   await withTenant(tenantId, async (tx) => {
     await tx.query("UPDATE app_user SET password_hash = $2, locale = $3 WHERE id = $1", [ownerId, d.passwordHash, d.language]);
-    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'signup.done','user',$2,$3)", [tenantId, ownerId, JSON.stringify({ country: d.country, size: d.size, interest: d.interest })]);
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'signup.done','user',$3,$4)", [tenantId, ownerId, ownerId, JSON.stringify({ country: d.country, size: d.size, interest: d.interest })]);
   });
   await assignRole(tenantId, ownerId, "Owner");
   if (d.bundle) {
