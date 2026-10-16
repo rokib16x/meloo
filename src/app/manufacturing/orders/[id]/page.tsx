@@ -9,7 +9,7 @@ import { StatusBar } from "../../../ui/page-header";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
-import { cancelOrderAction, confirmOrderAction, deleteOrderAction, finishWorkOrderAction, produceOrderAction, startWorkOrderAction } from "../../actions";
+import { cancelOrderAction, confirmOrderAction, deleteOrderAction, finishWorkOrderAction, produceOrderAction, startWorkOrderAction, unbuildOrderAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const s = await requireSession();
   const t = await getT();
   const o = await getOrder(s, id).catch(() => notFound());
-  const [needs, canMake, canDelete, work, opCost, canWork] = await Promise.all([orderNeeds(s, id), userCan(s, "manufacturing.order", "produce"), userCan(s, "manufacturing.order", "delete"), listWorkOrders(s, { orderId: id }), operationCost(s, id), userCan(s, "manufacturing.work_order", "write")]);
+  const [needs, canMake, canDelete, work, opCost, canWork, canReverse] = await Promise.all([orderNeeds(s, id), userCan(s, "manufacturing.order", "produce"), userCan(s, "manufacturing.order", "delete"), listWorkOrders(s, { orderId: id }), operationCost(s, id), userCan(s, "manufacturing.work_order", "write"), userCan(s, "inventory.move", "reverse")]);
   const workOpen = work.some((w) => w.state !== "done");
   const short = needs.some((n) => Number(n.short) > 0);
   const idField = <input type="hidden" name="id" value={o.id} />;
@@ -33,11 +33,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <input name="lotCode" placeholder={t("Batch number (if tracked)")} defaultValue={o.lot_code ?? ""} style={{ width: 170 }} /><input name="expiryDate" type="date" aria-label={t("Expiry date")} defaultValue={o.expiry_date ?? ""} />
             </Form>
           )}
+          {canMake && canReverse && o.state === "done" && !o.unbuilt_at && <Form action={unbuildOrderAction} submit={t("Unbuild")} className="">{idField}</Form>}
           {canMake && (o.state === "draft" || o.state === "confirmed") && <Form action={cancelOrderAction} submit={t("Cancel order")} className="">{idField}</Form>}
           {canDelete && (o.state === "draft" || o.state === "cancelled") && <Form action={deleteOrderAction} submit={t("Delete")} className="">{idField}</Form>}
         </div><StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "confirmed", label: t("Confirmed") }, { key: "done", label: t("Done") }]} current={o.state === "cancelled" ? "draft" : o.state} cancelled={o.state === "cancelled"} /></div>
       </ControlPanel>
       <StatButtons always stats={[{ label: t("To make"), count: Number(o.qty), href: "#" }, ...(o.total_cost ? [{ label: t("Cost of the parts"), count: o.total_cost, href: "#" }] : []), ...(work.length ? [{ label: t("Work orders"), count: work.length, href: "/manufacturing/work-orders" }] : []), ...(opCost && work.length ? [{ label: t("Cost of operations"), count: opCost, href: "#" }] : [])]} />
+      {o.unbuilt_at && <p><span className="badge warn">{t("Unbuilt")}</span> <span className="muted">{t("This order was taken apart on {date}. The goods left the shelf and the parts came back.", { date: o.unbuilt_at.slice(0, 10) })}</span></p>}
       <p className="lead">{o.product_name} ({o.sku}) · {o.bom_name} · {o.location_name}{o.scheduled_date ? ` · ${t("planned {date}", { date: o.scheduled_date })}` : ""}{o.deadline ? ` · ${t("deadline {date}", { date: o.deadline })}` : ""}</p>
       <div className="rec">
         <div>

@@ -466,17 +466,20 @@ export async function adjustStock(ctx: Ctx, input: z.input<typeof adjustInput>):
 
 /** Undo a movement with an opposite one. Each movement can be reversed once, and only if the stock is still there. */
 export async function reverseMove(ctx: Ctx, moveId: string, note?: string): Promise<Move> {
-  return withTenant(ctx.tenantId, async (tx) => {
-    const m = await getRow<Move>(tx, ctx, catalogue, MOVE, moveId).catch(() => {
-      throw new UserError("That movement doesn't exist or you can't see it.");
-    });
-    await assertCanActAt(tx, ctx, catalogue, MOVE, "reverse", m.outlet_id);
-    await lockProduct(tx, m.product_id);
-    if (m.reverses_move_id) throw new UserError("A reversal can't be reversed. Make a new movement instead.");
-    const from = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.to_location_id);
-    const to = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.from_location_id);
-    return recordMove(tx, ctx, { outletId: m.outlet_id, productId: m.product_id, lotId: m.lot_id, from, to, qty: m.qty, unitCost: m.unit_cost, refType: m.ref_type, refId: m.ref_id, reverses: m.id, note: note ?? "Reversal" });
-  }).catch(mapStockError);
+  return withTenant(ctx.tenantId, (tx) => reverseMoveTx(tx, ctx, moveId, note)).catch(mapStockError);
+}
+
+/** The same inside a transaction someone else holds (an unbuild reverses a whole set of movements together, or none). */
+export async function reverseMoveTx(tx: Tx, ctx: Ctx, moveId: string, note?: string): Promise<Move> {
+  const m = await getRow<Move>(tx, ctx, catalogue, MOVE, moveId).catch(() => {
+    throw new UserError("That movement doesn't exist or you can't see it.");
+  });
+  await assertCanActAt(tx, ctx, catalogue, MOVE, "reverse", m.outlet_id);
+  await lockProduct(tx, m.product_id);
+  if (m.reverses_move_id) throw new UserError("A reversal can't be reversed. Make a new movement instead.");
+  const from = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.to_location_id);
+  const to = await getRow<Location>(tx, ctx, catalogue, LOCATION, m.from_location_id);
+  return recordMove(tx, ctx, { outletId: m.outlet_id, productId: m.product_id, lotId: m.lot_id, from, to, qty: m.qty, unitCost: m.unit_cost, refType: m.ref_type, refId: m.ref_id, reverses: m.id, note: note ?? "Reversal" });
 }
 
 // ---------------------------------------------------------------- reports

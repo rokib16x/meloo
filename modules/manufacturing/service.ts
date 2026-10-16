@@ -7,7 +7,7 @@ import { check, isoDate, quantity, uuid } from "@/platform/data/validate";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
-import { consumeStockTx, mapStockError, produceStockTx, type Location } from "../inventory/service";
+import { consumeStockTx, mapStockError, produceStockTx, reverseMoveTx, type Location } from "../inventory/service";
 import type { Product } from "../catalog/service";
 import { assertWorkOrdersDoneTx, byProductsForOrderTx, createWorkOrdersTx } from "./routing";
 
@@ -20,7 +20,7 @@ export interface BomRow extends Bom { product_name: string; sku: string; lines: 
 export interface BomView extends BomRow { lines_detail: BomLine[] }
 export interface Order {
   id: string; number: string; bom_id: string; product_id: string; qty: string; location_id: string; state: "draft" | "confirmed" | "done" | "cancelled"; scheduled_date: string | null; deadline: string | null;
-  note: string | null; lot_code: string | null; expiry_date: string | null; done_at: string | null; total_cost: string | null; created_by: string; created_at: string; updated_at: string;
+  note: string | null; lot_code: string | null; expiry_date: string | null; done_at: string | null; unbuilt_at: string | null; total_cost: string | null; created_by: string; created_at: string; updated_at: string;
 }
 export interface OrderRow extends Order { product_name: string; sku: string; bom_name: string; location_name: string }
 export interface Need { product_id: string; sku: string; product_name: string; qty_needed: string; on_hand: string; short: string }
@@ -264,6 +264,32 @@ export async function produceOrder(ctx: Ctx, id: string, extra: { lotCode?: stri
   }).catch(friendly);
 }
 
+/**
+ * Take a made order apart again: every stock movement it made is reversed together, so the finished goods (and by-products) leave the location and the parts
+ * come back at the cost they had. If the finished goods are no longer on the shelf (they were sold), nothing is changed and the missing amount is named.
+ */
+export async function unbuildOrder(ctx: Ctx, id: string): Promise<Order> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCanActAt(tx, ctx, catalogue, ORDER, "produce", null);
+    const o = await getRow<Order>(tx, ctx, catalogue, ORDER, id);
+    if (o.state !== "done") throw new UserError("Only a made order can be unbuilt.");
+    if (o.unbuilt_at) throw new UserError("This order was already unbuilt.");
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mrp:${id}`]);
+    // Finished goods first (they leave the shelf), then the parts (they come back), so a shortfall shows up before anything else is touched.
+    const moves = (await tx.query(
+      `SELECT m.id, (m.product_id = $2) AS finished FROM stock_move m
+        WHERE m.ref_type = 'mrp_order' AND m.ref_id = $1 AND m.reverses_move_id IS NULL AND NOT EXISTS (SELECT 1 FROM stock_move r WHERE r.reverses_move_id = m.id)
+        ORDER BY (m.to_location_id = $3) DESC, m.created_at`,
+      [id, o.product_id, o.location_id],
+    )).rows as { id: string }[];
+    if (!moves.length) throw new UserError("There are no stock movements to take back.");
+    for (const m of moves) await reverseMoveTx(tx, ctx, m.id, `Unbuild of ${o.number}`);
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'manufacturing.unbuild','manufacturing.order',$3)", [ctx.tenantId, ctx.userId, id]);
+    await tx.query("UPDATE mrp_order SET unbuilt_at = now(), unbuilt_by = $2, updated_at = now() WHERE id = $1", [id, ctx.userId]);
+    return getRow<Order>(tx, ctx, catalogue, ORDER, id);
+  }).catch(mapStockError).catch(friendly);
+}
+
 export async function cancelOrder(ctx: Ctx, id: string): Promise<Order> {
   return withTenant(ctx.tenantId, async (tx) => {
     const o = await getRow<Order>(tx, ctx, catalogue, ORDER, id);
@@ -301,7 +327,7 @@ export async function listOrders(ctx: Ctx, f: OrderFilter = {}): Promise<{ rows:
     const src = `(SELECT * FROM mrp_order WHERE ${scope.sql}) o JOIN product p ON p.id = o.product_id JOIN mrp_bom b ON b.id = o.bom_id JOIN location l ON l.id = o.location_id`;
     const showCost = await canActAt(tx, ctx, catalogue, "inventory.move", "view_cost", null);
     const rows = await tx.query(
-      `SELECT o.id, o.number, o.bom_id, o.product_id, o.qty::text, o.location_id, o.state, o.scheduled_date::text, o.deadline::text, o.note, o.lot_code, o.expiry_date::text, o.done_at::text,
+      `SELECT o.id, o.number, o.bom_id, o.product_id, o.qty::text, o.location_id, o.state, o.scheduled_date::text, o.deadline::text, o.note, o.lot_code, o.expiry_date::text, o.done_at::text, o.unbuilt_at::text,
               CASE WHEN $${params.push(showCost)}::boolean THEN o.total_cost::text END AS total_cost, o.created_by, o.created_at::text, o.updated_at::text,
               p.name AS product_name, p.sku, b.name AS bom_name, l.name AS location_name
          FROM ${src} WHERE ${w.join(" AND ")} ORDER BY (o.state IN ('draft','confirmed')) DESC, o.scheduled_date NULLS LAST, o.created_at DESC, o.id LIMIT ${size} OFFSET ${((f.page ?? 1) - 1) * size}`,

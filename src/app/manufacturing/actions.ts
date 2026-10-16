@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, produceOrder, setBomActive, updateBom } from "@modules/manufacturing/service";
+import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, produceOrder, setBomActive, unbuildOrder, updateBom } from "@modules/manufacturing/service";
 import { deleteWorkCenter, finishWorkOrder, saveByProducts, saveOperations, saveWorkCenter, startWorkOrder } from "@modules/manufacturing/routing";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -69,6 +69,11 @@ export async function produceOrderAction(_p: Result, f: FormData): Promise<Resul
   const s = await requireSession();
   const t = await getT();
   return run(() => produceOrder(s, str(f, "id"), { lotCode: str(f, "lotCode") || undefined, expiryDate: str(f, "expiryDate") || undefined }), t("Made. Stock is updated."));
+}
+export async function unbuildOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => unbuildOrder(s, str(f, "id")), t("Taken apart. The parts are back on the shelf."));
 }
 export async function cancelOrderAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();

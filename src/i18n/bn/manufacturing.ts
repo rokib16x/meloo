@@ -76,4 +76,8 @@ export const manufacturing: Record<string, string> = {
   "All work centers": "সব ওয়ার্ক সেন্টার",
   "Nothing to do here right now.": "এখন এখানে করার মতো কিছু নেই।",
   "Waiting for an earlier step": "আগের ধাপের অপেক্ষায়",
+  "Unbuild": "খুলে ফেলুন",
+  "Unbuilt": "খোলা হয়েছে",
+  "Taken apart. The parts are back on the shelf.": "খুলে ফেলা হয়েছে। অংশগুলো আবার তাকে ফিরেছে।",
+  "This order was taken apart on {date}. The goods left the shelf and the parts came back.": "এই অর্ডার {date} তারিখে খুলে ফেলা হয়েছে। তৈরি পণ্য তাক থেকে গেছে, অংশগুলো ফিরেছে।",
 };
