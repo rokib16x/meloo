@@ -794,3 +794,37 @@ export async function scanLookup(ctx: Ctx, rawCode: string): Promise<ScanResult 
   const total = await withTenant(ctx.tenantId, async (tx) => (await tx.query("SELECT COALESCE(sum(x::numeric), 0)::text AS t FROM unnest($1::text[]) x", [stock.map((r) => r.qty)])).rows[0].t as string);
   return { kind: found.kind, product_id: found.id, sku: found.sku, name: found.name, barcode: found.barcode, uom: found.uom, lot_code: found.lot_code, expiry_date: found.expiry_date, stock, total };
 }
+
+export type MoveAnalysisBy = "product" | "month" | "source" | "location";
+export interface MoveAnalysisRow { key: string; label: string; received: string; issued: string; net: string; value_in: string | null; value_out: string | null }
+
+/**
+ * Stock coming in (from suppliers, production, customers returning or counts that found more) and going out (to customers, production or counts that found
+ * less), added up by product, month, kind of other side, or location. Moves between two internal locations are not counted. `days` limits to recent moves.
+ * Value columns (quantity times cost) show only to people who may see costs.
+ */
+export async function moveAnalysis(ctx: Ctx, f: { by: MoveAnalysisBy; days?: number }): Promise<MoveAnalysisRow[]> {
+  const expr = { product: "p.name", month: "to_char(m.moved_at, 'YYYY-MM')", source: "CASE WHEN fl.kind = 'internal' THEN tl.kind ELSE fl.kind END", location: "CASE WHEN fl.kind = 'internal' THEN fl.name ELSE tl.name END" }[f.by];
+  if (!expr) throw new UserError("Cannot group by that.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MOVE, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, MOVE, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `AND m.moved_at > now() - make_interval(days => $${params.push(f.days)}::int)` : "";
+    const showCost = await canActAt(tx, ctx, catalogue, MOVE, "view_cost", null);
+    const { rows } = await tx.query(
+      `WITH m AS (SELECT * FROM stock_move WHERE ${scope.sql})
+       SELECT ${expr} AS key, ${expr} AS label,
+              COALESCE(sum(m.qty) FILTER (WHERE tl.kind = 'internal' AND fl.kind <> 'internal'), 0)::text AS received,
+              COALESCE(sum(m.qty) FILTER (WHERE fl.kind = 'internal' AND tl.kind <> 'internal'), 0)::text AS issued,
+              (COALESCE(sum(m.qty) FILTER (WHERE tl.kind = 'internal' AND fl.kind <> 'internal'), 0) - COALESCE(sum(m.qty) FILTER (WHERE fl.kind = 'internal' AND tl.kind <> 'internal'), 0))::text AS net,
+              COALESCE(sum(round(m.qty * m.unit_cost, 2)) FILTER (WHERE tl.kind = 'internal' AND fl.kind <> 'internal'), 0)::numeric(20,2)::text AS value_in,
+              COALESCE(sum(round(m.qty * m.unit_cost, 2)) FILTER (WHERE fl.kind = 'internal' AND tl.kind <> 'internal'), 0)::numeric(20,2)::text AS value_out
+         FROM m JOIN product p ON p.id = m.product_id JOIN location fl ON fl.id = m.from_location_id JOIN location tl ON tl.id = m.to_location_id
+        WHERE (fl.kind = 'internal') <> (tl.kind = 'internal') ${recent}
+        GROUP BY 1 ORDER BY ${f.by === "month" ? "1 DESC" : "sum(m.qty) DESC, 1"}`,
+      params,
+    );
+    return rows.map((r) => (showCost ? r : { ...r, value_in: null, value_out: null })) as MoveAnalysisRow[];
+  });
+}

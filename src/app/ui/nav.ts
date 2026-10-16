@@ -114,7 +114,7 @@ export const APP_NAV: Record<string, AppNav> = {
       { heading: "Procurement", items: [{ label: "Replenishment", href: "/inventory/reorder" }] },
     ] },
     { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }, { label: "Lots / serial numbers", href: "/inventory/lots" }, { label: "Expiry", href: "/inventory/expiry" }] }] },
-    { label: "Reporting", groups: [{ items: [{ label: "Stock", href: "/inventory/stock" }, { label: "Moves history", href: "/inventory/history" }, { label: "Valuation", href: "/inventory/valuation" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "Stock", href: "/inventory/stock" }, { label: "Moves history", href: "/inventory/history" }, { label: "Valuation", href: "/inventory/valuation" }] }, { heading: "Moves analysis", items: [{ label: "By product", href: "/inventory/analysis/product" }, { label: "By month", href: "/inventory/analysis/month" }, { label: "By other side", href: "/inventory/analysis/source" }, { label: "By location", href: "/inventory/analysis/location" }] }] },
     { label: "Configuration", groups: [
       { heading: "Warehouse management", items: [{ label: "Locations", href: "/inventory/locations" }, { label: "Putaway rules", href: "/inventory/putaway" }] },
       { heading: "Products", items: [{ label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
