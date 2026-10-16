@@ -632,12 +632,12 @@ tr.ghead td { background: var(--fill); font-weight: 700; }
 .demo-hint h3 { margin: 0; font-size: 0.875rem; }
 .demo-hint p { margin: 0; }
 .demo-hint .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.auth-stage { position: relative; min-height: 600px; }
-.auth-pile { display: grid; grid-template-columns: repeat(3, 76px); gap: 20px; width: max-content; margin-left: 4%; }
+.auth-stage { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 40px; row-gap: 56px; align-items: center; align-content: start; }
+.auth-pile { display: grid; grid-template-columns: repeat(3, 76px); gap: 20px; width: max-content; }
 .auth-pile span { display: block; transform: rotate(calc((var(--i) % 3 - 1) * 3deg + (var(--i) / 3 - 1) * 1deg)) translateY(calc((var(--i) % 2) * 10px)); }
 .auth-pile .app-icon { border-radius: 18px; box-shadow: 0 3px 0 rgb(18 22 29 / .2), 0 14px 24px -12px rgb(18 22 29 / .4); }
-.auth-paper { left: 34%; top: 350px; width: 420px; max-width: 68%; padding-bottom: 36px; transform: rotate(-1.2deg); }
-.auth-tag { position: absolute; left: 4%; top: 300px; margin: 0; max-width: 16ch; font-family: "Familjen Grotesk", "Hind Siliguri", system-ui, sans-serif; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.auth-tag { margin: 0; max-width: 14ch; font-family: "Familjen Grotesk", "Hind Siliguri", system-ui, sans-serif; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
+.auth-paper { position: relative; grid-column: 1 / -1; grid-row: 2; left: auto; top: auto; width: min(100%, 460px); margin-left: 6%; padding-bottom: 38px; transform: rotate(-1.2deg); }
 .auth-back { font-weight: 600; color: var(--mute); }
 .auth-back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .auth .land-end { display: flex; align-items: center; gap: 20px; }

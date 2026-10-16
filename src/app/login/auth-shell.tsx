@@ -30,6 +30,7 @@ export async function AuthShell({ title, lead, children }: { title: string; lead
           <div className="auth-pile">
             {PILE.map((n, i) => <span key={n} style={{ ["--i" as string]: i }}><AppIcon name={n} size={76} /></span>)}
           </div>
+          <p className="auth-tag">{t("One company, one set of records, every app.")}</p>
           <article className="paper auth-paper">
             <h2>{t("Journal entry")} POS/2026-00117</h2>
             <table>
@@ -43,7 +44,6 @@ export async function AuthShell({ title, lead, children }: { title: string; lead
             </table>
             <span className="stamp" aria-hidden="true">{t("Posted")}</span>
           </article>
-          <p className="auth-tag">{t("One company, one set of records, every app.")}</p>
         </aside>
       </main>
     </div>
