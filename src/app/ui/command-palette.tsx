@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/i18n/client";
 import { APP_NAV, FALLBACK } from "./nav";
@@ -18,9 +18,17 @@ export function CommandPalette({ apps }: { apps: { label: string; route: string 
   const [hits, setHits] = useState<Hit[]>([]);
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const seed = useRef("");
+  const home = usePathname() === "/";
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // On the home screen, just start typing (like ERP): the palette opens with that first character.
+      if (home && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && e.key.length === 1 && e.key !== " ") {
+        const el = e.target as HTMLElement | null;
+        const typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+        if (!typing) { e.preventDefault(); seed.current = e.key; setOpen(true); return; }
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
       if (e.key === "Escape") setOpen(false);
     };
@@ -28,8 +36,8 @@ export function CommandPalette({ apps }: { apps: { label: string; route: string 
     window.addEventListener("keydown", key);
     window.addEventListener("meloo:palette", ask);
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("meloo:palette", ask); };
-  }, []);
-  useEffect(() => { if (open) { setQ(""); setHits([]); setAt(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
+  }, [home]);
+  useEffect(() => { if (open) { setQ(seed.current); seed.current = ""; setHits([]); setAt(0); setTimeout(() => input.current?.focus(), 0); } }, [open]);
 
   // The places you can go: every app, and each of its sections.
   const places = useMemo<Item[]>(() => apps.flatMap((a) => {

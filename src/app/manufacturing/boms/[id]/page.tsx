@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getBom } from "@modules/manufacturing/service";
+import { listOperations, listWorkCenters } from "@modules/manufacturing/routing";
 import { listProducts } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -8,7 +9,7 @@ import { userCan } from "../../../ui/can";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { BomForm } from "../../bom-form";
-import { deleteBomAction, saveBomAction, toggleBomAction } from "../../actions";
+import { deleteBomAction, saveBomAction, saveOperationsAction, toggleBomAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function BomPage({ params }: { params: Promise<{ id: string
   const s = await requireSession();
   const t = await getT();
   const bom = await getBom(s, id).catch(() => notFound());
-  const [{ rows }, canEdit, canDelete] = await Promise.all([listProducts(s, { pageSize: 500 }), userCan(s, "manufacturing.bom", "write"), userCan(s, "manufacturing.bom", "delete")]);
+  const [{ rows }, canEdit, canDelete, ops, centers] = await Promise.all([listProducts(s, { pageSize: 500 }), userCan(s, "manufacturing.bom", "write"), userCan(s, "manufacturing.bom", "delete"), listOperations(s, id), listWorkCenters(s)]);
   const goods = rows.filter((p) => p.kind === "goods").map((p) => ({ id: p.id, name: p.name, sku: p.sku }));
   const idField = <input type="hidden" name="id" value={bom.id} />;
   const right = { textAlign: "right" } as const;
@@ -33,6 +34,27 @@ export default async function BomPage({ params }: { params: Promise<{ id: string
       <p className="lead">{bom.number} · {t("makes {n} of {product}", { n: Number(bom.qty_produced), product: bom.product_name })}</p>
       {canEdit ? <div className="card"><BomForm action={saveBomAction} bom={bom} products={goods} submit={t("Save")} /></div> : (
         <div className="scroll"><table className="data"><thead><tr><th>{t("Part")}</th><th style={right}>{t("Quantity")}</th></tr></thead><tbody>{bom.lines_detail.map((l) => <tr key={l.id}><td>{l.product_name} <span className="muted">{l.sku}</span></td><td className="num" style={right}>{Number(l.qty)}</td></tr>)}</tbody></table></div>
+      )}
+      <h2>{t("Operations")}</h2>
+      {canEdit ? (
+        <div className="card"><Form action={saveOperationsAction} submit={t("Save operations")}>
+          <input type="hidden" name="id" value={bom.id} />
+          <div className="scroll"><table className="data">
+            <thead><tr><th>{t("Operation")}</th><th>{t("Work center")}</th><th style={right}>{t("Minutes for one batch")}</th></tr></thead>
+            <tbody>
+              {[...ops.map((o) => ({ name: o.name, center: o.work_center_id, minutes: Number(o.minutes) })), { name: "", center: "", minutes: 0 }, { name: "", center: "", minutes: 0 }].map((o, i) => (
+                <tr key={i}>
+                  <td><input name="opName" defaultValue={o.name} aria-label={t("Operation")} /></td>
+                  <td><select name="opCenter" defaultValue={o.center} aria-label={t("Work center")}><option value="">—</option>{centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
+                  <td><input name="opMinutes" defaultValue={o.minutes ? String(o.minutes) : ""} inputMode="decimal" aria-label={t("Minutes for one batch")} style={{ textAlign: "right", width: 100 }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          {centers.length === 0 && <p className="muted">{t("Add work centres first.")}</p>}
+        </Form></div>
+      ) : (
+        <div className="scroll"><table className="data"><thead><tr><th>{t("Operation")}</th><th>{t("Work center")}</th><th style={right}>{t("Minutes for one batch")}</th></tr></thead><tbody>{ops.map((o) => <tr key={o.id}><td>{o.seq}. {o.name}</td><td>{o.work_center_name}</td><td className="num" style={right}>{Number(o.minutes)}</td></tr>)}{ops.length === 0 && <tr><td colSpan={3} className="muted">{t("No operations.")}</td></tr>}</tbody></table></div>
       )}
     </main>
   );

@@ -9,6 +9,7 @@ import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/pl
 import { catalogue } from "../index";
 import { consumeStockTx, mapStockError, produceStockTx, type Location } from "../inventory/service";
 import type { Product } from "../catalog/service";
+import { assertWorkOrdersDoneTx, createWorkOrdersTx } from "./routing";
 
 const BOM = "manufacturing.bom";
 const ORDER = "manufacturing.order";
@@ -217,6 +218,7 @@ export async function confirmOrder(ctx: Ctx, id: string): Promise<Order> {
     if (!needs.length) throw new UserError("The bill of materials has no parts.");
     await tx.query("DELETE FROM mrp_order_line WHERE order_id = $1", [id]);
     for (const [i, n] of needs.entries()) await tx.query("INSERT INTO mrp_order_line (tenant_id, order_id, product_id, qty_needed, seq) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, id, n.product_id, n.qty_needed, i + 1]);
+    await createWorkOrdersTx(tx, ctx, o);
     return updateRow<Order>(tx, ctx, catalogue, ORDER, id, { state: "confirmed" });
   }).catch(friendly);
 }
@@ -231,6 +233,7 @@ export async function produceOrder(ctx: Ctx, id: string, extra: { lotCode?: stri
     const o = await getRow<Order>(tx, ctx, catalogue, ORDER, id);
     if (o.state !== "confirmed") throw new UserError("Only a confirmed order can be made.");
     await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`mrp:${id}`]);
+    await assertWorkOrdersDoneTx(tx, id);
     const needs = await needsTx(tx, id, true);
     const short = needs.filter((n) => Number(n.short) > 0);
     if (short.length) throw new UserError(`Not enough on the shelf: ${short.map((n) => `${n.product_name} (${n.short} short)`).join(", ")}.`);

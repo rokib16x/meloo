@@ -1,4 +1,5 @@
 import { defineResource } from "@/platform/api/resource";
+import { finishWorkOrder, saveWorkCenter, deleteWorkCenter, startWorkOrder } from "./routing";
 import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, getBom, produceOrder, setBomActive, updateBom, updateOrder, type BomInput, type OrderInput } from "./service";
 
 export const boms = defineResource({
@@ -57,5 +58,45 @@ export const manufacturingOrders = defineResource({
     confirm: { description: "Fix the parts list", from: ["draft"], run: (ctx, id) => confirmOrder(ctx, id) },
     produce: { description: "Make it: use up the parts and add the product to stock", from: ["confirmed"], input: { lotCode: { type: "text" }, expiryDate: { type: "date" } }, run: (ctx, id, b) => produceOrder(ctx, id, { lotCode: typeof b.lotCode === "string" ? b.lotCode : undefined, expiryDate: typeof b.expiryDate === "string" ? b.expiryDate : undefined }) },
     cancel: { description: "Cancel the order", from: ["draft", "confirmed"], run: (ctx, id) => cancelOrder(ctx, id) },
+  },
+});
+
+export const workCenters = defineResource({
+  name: "work-centers", singular: "work-center", title: "Work centers", entity: "manufacturing.work_center", table: "mrp_work_center", label: "name",
+  fields: {
+    name: { type: "text", required: true },
+    code: { type: "text" },
+    costPerHour: { type: "decimal", column: "cost_per_hour", description: "What an hour here costs" },
+    isActive: { type: "boolean", column: "is_active" },
+    createdAt: { type: "datetime", column: "created_at", readOnly: true },
+  },
+  search: ["r.name", "r.code"], defaultSort: "name", activeField: "is_active",
+  events: ["created", "updated", "deleted"],
+  create: (ctx, b) => saveWorkCenter(ctx, b as Parameters<typeof saveWorkCenter>[1]),
+  update: (ctx, id, b) => saveWorkCenter(ctx, { ...(b as Parameters<typeof saveWorkCenter>[1]), id }),
+  remove: (ctx, id) => deleteWorkCenter(ctx, id),
+});
+
+export const workOrders = defineResource({
+  name: "work-orders", singular: "work-order", title: "Work orders", entity: "manufacturing.work_order", table: "mrp_work_order", label: "name",
+  joins: "JOIN mrp_order o ON o.id = r.order_id JOIN mrp_work_center w ON w.id = r.work_center_id",
+  fields: {
+    orderId: { type: "ref", column: "order_id", ref: "manufacturing-orders", readOnly: true },
+    orderNumber: { type: "text", expr: "o.number" },
+    seq: { type: "integer", readOnly: true },
+    name: { type: "text", readOnly: true },
+    workCenterId: { type: "ref", column: "work_center_id", ref: "work-centers", readOnly: true },
+    workCenterName: { type: "text", expr: "w.name" },
+    plannedMinutes: { type: "decimal", column: "planned_minutes", readOnly: true },
+    actualMinutes: { type: "decimal", column: "actual_minutes", readOnly: true },
+    state: { type: "enum", enum: ["pending", "in_progress", "done"], readOnly: true },
+    startedAt: { type: "datetime", column: "started_at", readOnly: true },
+    finishedAt: { type: "datetime", column: "finished_at", readOnly: true },
+  },
+  search: ["r.name", "o.number"], defaultSort: "orderNumber", statusField: "state",
+  events: ["started", "finished"],
+  actions: {
+    start: { description: "Start the step", from: ["pending"], run: (ctx, id) => startWorkOrder(ctx, id) },
+    finish: { description: "Finish the step; minutes default to the time since it started", from: ["in_progress"], input: { minutes: { type: "text" } }, run: (ctx, id, b) => finishWorkOrder(ctx, id, typeof b.minutes === "string" ? b.minutes : undefined) },
   },
 });

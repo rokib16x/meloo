@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, produceOrder, setBomActive, updateBom } from "@modules/manufacturing/service";
+import { deleteWorkCenter, finishWorkOrder, saveOperations, saveWorkCenter, startWorkOrder } from "@modules/manufacturing/routing";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -78,4 +79,34 @@ export async function deleteOrderAction(_p: Result, f: FormData): Promise<Result
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteOrder(s, str(f, "id")), t("Deleted."), "/manufacturing");
+}
+
+export async function saveWorkCenterAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveWorkCenter(s, { id: str(f, "id") || undefined, name: str(f, "name"), code: str(f, "code"), costPerHour: str(f, "costPerHour") || "0", ...(f.has("isActiveField") ? { isActive: f.get("isActive") === "on" } : {}) }), t("Saved."));
+}
+export async function deleteWorkCenterAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteWorkCenter(s, str(f, "id")), t("Deleted."));
+}
+export async function saveOperationsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const names = f.getAll("opName").map(String);
+  const centers = f.getAll("opCenter").map(String);
+  const minutes = f.getAll("opMinutes").map(String);
+  const ops = names.map((name, i) => ({ name: name.trim(), workCenterId: centers[i] ?? "", minutes: (minutes[i] ?? "").trim() })).filter((o) => o.name || o.minutes);
+  return run(() => saveOperations(s, str(f, "id"), ops), t("Saved."));
+}
+export async function startWorkOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => startWorkOrder(s, str(f, "id")), t("Started."));
+}
+export async function finishWorkOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => finishWorkOrder(s, str(f, "id"), str(f, "minutes")), t("Finished."));
 }

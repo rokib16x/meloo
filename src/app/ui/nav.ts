@@ -71,8 +71,10 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/helpdesk/setup" }] }] },
   ]),
   "/manufacturing": withMenus("manufacturing", "#4d7c0f", [
-    { label: "Operations", groups: [{ items: [{ label: "Manufacturing orders", href: "/manufacturing" }, { label: "New order", href: "/manufacturing/orders/new" }] }] },
+    { label: "Operations", groups: [{ items: [{ label: "Manufacturing orders", href: "/manufacturing" }, { label: "Work orders", href: "/manufacturing/work-orders" }, { label: "New order", href: "/manufacturing/orders/new" }] }] },
     { label: "Products", groups: [{ items: [{ label: "Bills of materials", href: "/manufacturing/boms" }, { label: "Products", href: "/catalog/products" }, { label: "Lots / serial numbers", href: "/inventory/lots" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "Work center report", href: "/manufacturing/reports/work-centers" }, { label: "Production by product", href: "/manufacturing/reports/production-product" }, { label: "Production by month", href: "/manufacturing/reports/production-month" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Work centers", href: "/manufacturing/work-centers" }] }] },
   ]),
   "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
   "/inventory": withMenus("inventory", "#c9731a", [
