@@ -10,7 +10,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "helpdesk",
-  version: "0.3.0",
+  version: "0.4.0",
   label: "Helpdesk",
   category: "Services",
   application: true,
@@ -22,7 +22,7 @@ export default defineModule({
     "helpdesk.sla": { table: "helpdesk_sla", shared: true },
     "helpdesk.canned": { table: "helpdesk_canned", shared: true },
   },
-  ownedTables: ["helpdesk_rating", "helpdesk_canned", "helpdesk_ticket", "helpdesk_sla", "helpdesk_team_member", "helpdesk_team", "helpdesk_stage"],
+  ownedTables: ["helpdesk_hours", "helpdesk_calendar", "helpdesk_rating", "helpdesk_canned", "helpdesk_ticket", "helpdesk_sla", "helpdesk_team_member", "helpdesk_team", "helpdesk_stage"],
   groups: [
     { key: "helpdesk.reader", label: "Helpdesk: Read only", implies: ["base.user", "contacts.reader"], scopable: true },
     { key: "helpdesk.agent", label: "Helpdesk: Agent (work tickets)", implies: ["helpdesk.reader", "contacts.user"] },

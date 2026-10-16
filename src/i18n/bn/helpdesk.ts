@@ -99,4 +99,7 @@ export const helpdesk: Record<string, string> = {
   "Happy (4 or 5 stars)": "সন্তুষ্ট (৪ বা ৫ তারা)",
   "Unhappy (1 or 2 stars)": "অসন্তুষ্ট (১ বা ২ তারা)",
   "No ratings yet. Customers are asked when a ticket is closed.": "এখনো কোনো রেটিং নেই। টিকিট বন্ধ হলে গ্রাহককে জিজ্ঞাসা করা হয়।",
+  "Working hours": "কর্মঘণ্টা",
+  "When the helpdesk is open. Promised times count only these hours, so a ticket opened on Thursday evening is not late on Friday morning. Leave empty to count round the clock.": "হেল্পডেস্ক কখন খোলা। প্রতিশ্রুত সময় শুধু এই ঘণ্টাগুলো গোনে, তাই বৃহস্পতিবার সন্ধ্যায় খোলা টিকিট শুক্রবার সকালে দেরি হয় না। সারাক্ষণ গুনতে চাইলে ফাঁকা রাখুন।",
+  "Round the clock": "সারাক্ষণ",
 };

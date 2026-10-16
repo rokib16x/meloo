@@ -9,6 +9,7 @@ import { addNote } from "@/platform/records/chatter";
 import { assertCan, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import { requestRatingTx } from "./ratings";
+import { addWorkingHoursTx } from "./hours";
 
 const TICKET = "helpdesk.ticket";
 const TEAM = "helpdesk.team";
@@ -115,7 +116,8 @@ async function dueDatesTx(tx: Tx, teamId: string, priority: number, from: string
     [teamId, priority],
   );
   const hours = (k: string) => r.rows.find((x) => x.kind === k)?.h as string | undefined;
-  const at = async (h: string | undefined) => (h ? ((await tx.query("SELECT ($1::timestamptz + make_interval(secs => $2::numeric * 3600))::text AS d", [from, h])).rows[0].d as string) : null);
+  // Hours count only while the helpdesk is open, when working hours are set.
+  const at = async (h: string | undefined) => (h ? addWorkingHoursTx(tx, from, h) : null);
   return { first: await at(hours("first_response")), resolve: await at(hours("resolution")) };
 }
 

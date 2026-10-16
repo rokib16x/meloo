@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assignTicket, closeTicket, createTicket, deleteSla, deleteStage, deleteTeam, deleteTicket, moveTicket, reopenTicket, respondToTicket, saveSla, saveStage, saveTeam, updateTicket } from "@modules/helpdesk/service";
 import { deleteCanned, mergeTickets, saveCanned } from "@modules/helpdesk/replies";
+import { saveWorkingHours } from "@modules/helpdesk/hours";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -122,4 +123,23 @@ export async function dragTicketAction(id: string, stageId: string): Promise<{ o
   }
   revalidatePath("/helpdesk", "layout");
   return { ok: true };
+}
+
+/** Hours arrive as fields h-<weekday>-<n>-start and -end (two windows a day); empty pairs are skipped. */
+export async function saveHoursAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const windows: { weekday: number; start: string; end: string }[] = [];
+  for (let d = 0; d < 7; d++) for (let n = 0; n < 2; n++) {
+    const start = str(f, `h-${d}-${n}-start`);
+    const end = str(f, `h-${d}-${n}-end`);
+    if (start || end) windows.push({ weekday: d, start, end });
+  }
+  try {
+    await saveWorkingHours(s, { timezone: str(f, "timezone") || undefined, windows });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/helpdesk", "layout");
+  return { ok: true, message: t("Saved.") };
 }

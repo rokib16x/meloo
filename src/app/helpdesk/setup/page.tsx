@@ -1,18 +1,19 @@
 import { listAgents, listSlas, listStages, listTeams } from "@modules/helpdesk/service";
 import { listCanned } from "@modules/helpdesk/replies";
+import { getWorkingHours } from "@modules/helpdesk/hours";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
-import { deleteCannedAction, deleteSlaAction, deleteStageAction, deleteTeamAction, saveCannedAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
+import { saveHoursAction, deleteCannedAction, deleteSlaAction, deleteStageAction, deleteTeamAction, saveCannedAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function HelpdeskSetup() {
   const s = await requireSession();
   const t = await getT();
-  const [teams, stages, slas, agents, canned, canEdit] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), listCanned(s, true), userCan(s, "helpdesk.team", "write")]));
+  const [teams, stages, slas, agents, canned, canEdit, hours] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), listCanned(s, true), userCan(s, "helpdesk.team", "write"), getWorkingHours(s)]));
   const del = (action: (p: never, f: FormData) => never, id: string) => <Form action={action as never} submit={t("Delete")} className=""><input type="hidden" name="id" value={id} /></Form>;
   return (
     <main style={{ maxWidth: 860 }}>
@@ -48,6 +49,20 @@ export default async function HelpdeskSetup() {
         <label>{t("Team")}<select name="teamId"><option value="">{t("Every team")}</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label>{t("From priority")}<select name="minPriority"><option value="0">{t("Normal")}</option><option value="1">{t("Medium")}</option><option value="2">{t("High")}</option><option value="3">{t("Urgent")}</option></select></label>
       </Form></div>}
+
+      <h2>{t("Working hours")}</h2>
+      <p className="muted">{t("When the helpdesk is open. Promised times count only these hours, so a ticket opened on Thursday evening is not late on Friday morning. Leave empty to count round the clock.")}</p>
+      {canEdit ? (
+        <div className="card" style={{ maxWidth: 640 }}><Form action={saveHoursAction} submit={t("Save")}>
+          <label>{t("Time zone")}<input name="timezone" defaultValue={hours.timezone} /></label>
+          <table className="data"><tbody>
+            {[t("Sun"), t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat")].map((d, wd) => {
+              const mine = hours.windows.filter((w) => w.weekday === wd);
+              return <tr key={wd}><td>{d}</td>{[0, 1].map((n) => <td key={n}><input type="time" name={`h-${wd}-${n}-start`} defaultValue={mine[n]?.start ?? ""} aria-label={`${d} ${t("from")}`} /> – <input type="time" name={`h-${wd}-${n}-end`} defaultValue={mine[n]?.end ?? ""} aria-label={`${d} ${t("to")}`} /></td>)}</tr>;
+            })}
+          </tbody></table>
+        </Form></div>
+      ) : <p>{hours.windows.length ? hours.windows.map((w) => `${w.weekday} ${w.start}–${w.end}`).join(", ") : t("Round the clock")}</p>}
 
       <h2>{t("Saved replies")}</h2>
       <p className="muted">{t("Answers agents can drop into a reply. Use {customer}, {agent}, {number} and {subject} to fill in the ticket's details.")}</p>
