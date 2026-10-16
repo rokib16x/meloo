@@ -264,4 +264,11 @@ export const accounting: Record<string, string> = {
   "{n} to pay": "{n}টি পরিশোধ বাকি",
   "{n} to post": "{n}টি পোস্ট করা বাকি",
   "{n} unpaid": "{n}টি অপরিশোধিত",
+  "Partner reports": "অংশীদার প্রতিবেদন",
+  "Statement reports": "বিবরণী প্রতিবেদন",
+  "Ledgers": "খতিয়ান",
+  "Closing": "সমাপনী",
+  "Regularization entries": "সমন্বয় এন্ট্রি",
+  "Transactions": "লেনদেন",
+  "Vendors": "বিক্রেতা",
 };

@@ -73,6 +73,10 @@ describe("coverage of the screens that are translated", () => {
   it("every section and app name in the top bar has a Bangla translation", () => {
     const missing: string[] = [];
     for (const nav of Object.values(APP_NAV)) for (const s of nav.sections) if (!bn[s.label]) missing.push(s.label);
+    for (const nav of Object.values(APP_NAV)) for (const m of nav.menus ?? []) {
+      if (!bn[m.label]) missing.push(m.label);
+      for (const g of m.groups ?? []) if (g.heading && !bn[g.heading]) missing.push(g.heading);
+    }
     for (const m of catalogue.modules.values()) for (const menu of m.menus ?? []) if (menu.route && APP_NAV[menu.route] && !bn[menu.label]) missing.push(menu.label);
     expect([...new Set(missing)]).toEqual([]);
   });

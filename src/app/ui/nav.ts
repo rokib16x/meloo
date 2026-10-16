@@ -76,23 +76,32 @@ export const APP_NAV: Record<string, AppNav> = {
     ] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Quotation templates", href: "/sales/templates" }, { label: "Credit", href: "/sales/credit" }, { label: "Targets", href: "/sales/targets" }] }] },
   ]),
-  "/billing": {
-    icon: "billing",
-    color: "#7a4fd0",
-    sections: [
-      { label: "Customer invoices", href: "/billing?type=customer" }, { label: "Supplier bills", href: "/billing?type=supplier" }, { label: "Payments", href: "/billing/payments" },
-      { label: "Who owes whom", href: "/billing/reports/aged" }, { label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }, { label: "Follow-ups", href: "/billing/followups" }, { label: "Statements", href: "/billing/statements" }, { label: "FX revaluation", href: "/billing/revaluation" }, { label: "Taxes and terms", href: "/billing/settings" },
-    ],
-  },
-  "/accounting": {
-    icon: "accounting",
-    color: "#0e7a8a",
-    sections: [
-      { label: "Overview", href: "/accounting" }, { label: "Journal entries", href: "/accounting/entries" }, { label: "Accounts", href: "/accounting/accounts" },
-      { label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" },
-      { label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Ledger", href: "/accounting/reports/ledger" }, { label: "Bank", href: "/accounting/reconcile" }, { label: "Deferrals", href: "/accounting/deferrals" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }, { label: "Partner ledger", href: "/accounting/reports/partner" }, { label: "Budget", href: "/accounting/budget" }, { label: "Recurring", href: "/accounting/recurring" }, { label: "Year end", href: "/accounting/year-end" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Settings", href: "/accounting/settings" },
-    ],
-  },
+  "/billing": withMenus("billing", "#7a4fd0", [
+    { label: "Customers", groups: [{ items: [{ label: "Customer invoices", href: "/billing?type=customer" }, { label: "Payments", href: "/billing/payments" }, { label: "Statements", href: "/billing/statements" }, { label: "Customers", href: "/contacts" }] }] },
+    { label: "Vendors", groups: [{ items: [{ label: "Supplier bills", href: "/billing?type=supplier" }, { label: "Suppliers", href: "/contacts" }] }] },
+    { label: "Reporting", groups: [
+      { heading: "Partner reports", items: [{ label: "Who owes whom", href: "/billing/reports/aged" }, { label: "Follow-ups", href: "/billing/followups" }] },
+      { heading: "Taxes", items: [{ label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }] },
+    ] },
+    { label: "Configuration", groups: [{ items: [{ label: "Taxes and terms", href: "/billing/settings" }, { label: "FX revaluation", href: "/billing/revaluation" }] }] },
+  ]),
+  "/accounting": withMenus("accounting", "#0e7a8a", [
+    { label: "Overview", href: "/accounting" },
+    { label: "Accounting", groups: [
+      { heading: "Transactions", items: [{ label: "Journal entries", href: "/accounting/entries" }, { label: "Recurring", href: "/accounting/recurring" }] },
+      { heading: "Closing", items: [{ label: "Bank", href: "/accounting/reconcile" }, { label: "Year end", href: "/accounting/year-end" }] },
+      { heading: "Regularization entries", items: [{ label: "Deferrals", href: "/accounting/deferrals" }] },
+    ] },
+    { label: "Reporting", groups: [
+      { heading: "Statement reports", items: [{ label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }] },
+      { heading: "Ledgers", items: [{ label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Ledger", href: "/accounting/reports/ledger" }] },
+      { heading: "Partner reports", items: [{ label: "Partner ledger", href: "/accounting/reports/partner" }] },
+    ] },
+    { label: "Configuration", groups: [
+      { heading: "Accounting", items: [{ label: "Accounts", href: "/accounting/accounts" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Budget", href: "/accounting/budget" }] },
+      { items: [{ label: "Settings", href: "/accounting/settings" }] },
+    ] },
+  ]),
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },
   "/coldstorage": { icon: "coldstorage", color: "#3a8fd8", sections: [{ label: "Contracts", href: "/coldstorage" }, { label: "Income per client", href: "/coldstorage/income" }] },
   "/fleet": { icon: "fleet", color: "#b45309", sections: [{ label: "Vans and profit", href: "/fleet" }, { label: "Trips", href: "/fleet/trips" }, { label: "Crew pay", href: "/fleet/crew" }] },
