@@ -56,7 +56,16 @@ export const APP_NAV: Record<string, AppNav> = {
   "/interior": { icon: "interior", color: "#a0522d", sections: [{ label: "Projects", href: "/interior" }, { label: "Installments due", href: "/interior/due" }] },
   "/approvals": { icon: "approvals", color: "#2b8a3e", sections: [{ label: "Requests", href: "/approvals" }, { label: "Rules", href: "/approvals/rules" }] },
   "/portal": { icon: "billing", color: "#7a4fd0", sections: [{ label: "My invoices", href: "/portal" }] },
-  "/purchase": { icon: "purchase", color: "#1f5bb8", sections: [{ label: "Purchase orders", href: "/purchase" }, { label: "What to buy", href: "/purchase/suggestions" }, { label: "Supplier prices", href: "/purchase/prices" }, { label: "Price requests", href: "/purchase/rfq" }] },
+  "/purchase": withMenus("purchase", "#1f5bb8", [
+    { label: "Orders", groups: [{ items: [
+      { label: "All purchase orders", href: "/purchase" }, { label: "Requests for quotation", href: "/purchase?f=status:draft" }, { label: "Purchase orders", href: "/purchase?f=status:confirmed,status:received,status:done" }, { label: "Price requests", href: "/purchase/rfq" }, { label: "Suppliers", href: "/contacts" },
+    ] }] },
+    { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }, { label: "What to buy", href: "/purchase/suggestions" }] }] },
+    { label: "Reporting", groups: [{ items: [
+      { label: "Purchases", href: "/purchase/reports/month" }, { label: "Buyers", href: "/purchase/reports/buyer" }, { label: "Products", href: "/purchase/reports/product" }, { label: "Suppliers", href: "/purchase/reports/supplier" },
+    ] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Supplier prices", href: "/purchase/prices" }, { label: "Units", href: "/catalog/units" }] }] },
+  ]),
   "/sales": withMenus("sales", "#d6455d", [
     { label: "Orders", groups: [{ items: [
       { label: "All quotes and orders", href: "/sales" }, { label: "Quotations", href: "/sales?f=status:draft" }, { label: "Orders", href: "/sales?f=status:confirmed,status:delivered,status:done" }, { label: "Customers", href: "/contacts" },

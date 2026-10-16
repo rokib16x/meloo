@@ -373,4 +373,13 @@ export const billing: Record<string, string> = {
   "Sales by product": "পণ্য অনুযায়ী বিক্রয়",
   "Sales by salesperson": "বিক্রয়কর্মী অনুযায়ী বিক্রয়",
   "Salespersons": "বিক্রয়কর্মী",
+  "All purchase orders": "সব ক্রয় অর্ডার",
+  "Buyers": "ক্রেতা (ক্রয়কর্মী)",
+  "Purchases (before tax)": "ক্রয় (করের আগে)",
+  "Purchases by buyer": "ক্রয়কর্মী অনুযায়ী ক্রয়",
+  "Purchases by month": "মাস অনুযায়ী ক্রয়",
+  "Purchases by product": "পণ্য অনুযায়ী ক্রয়",
+  "Purchases by supplier": "সরবরাহকারী অনুযায়ী ক্রয়",
+  "Request for quotation": "কোটেশনের অনুরোধ",
+  "Requests for quotation": "কোটেশনের অনুরোধসমূহ",
 };

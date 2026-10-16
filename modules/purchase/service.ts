@@ -166,7 +166,7 @@ export interface PurchaseListRow extends PurchaseOrder {
 
 export async function listPurchaseOrders(
   ctx: Ctx,
-  f: { status?: PurchaseStatus; q?: string; page?: number; pageSize?: number } = {},
+  f: { status?: PurchaseStatus; statuses?: PurchaseStatus[]; q?: string; page?: number; pageSize?: number } = {},
 ): Promise<{ rows: PurchaseListRow[]; total: number }> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "read");
@@ -174,6 +174,7 @@ export async function listPurchaseOrders(
     const params: unknown[] = [...scope.params];
     const extra: string[] = [];
     if (f.status) extra.push(`o.status = $${params.push(f.status)}`);
+    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
     if (f.q?.trim()) {
       const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
       extra.push(`(o.number ILIKE ${p} OR s.name ILIKE ${p})`);
@@ -282,5 +283,36 @@ export async function listVendorPrices(ctx: Ctx, productId?: string): Promise<Ve
         [productId ?? null],
       )
     ).rows;
+  });
+}
+
+export type PurchaseReportBy = "month" | "buyer" | "product" | "supplier";
+export interface PurchaseReportRow { key: string; label: string; orders: number; qty: string | null; net: string }
+
+/** Firm orders (confirmed, received, done) added up by one dimension, biggest first (by month: newest first). `days` limits to recent orders. */
+export async function purchaseReport(ctx: Ctx, f: { by: PurchaseReportBy; days?: number }): Promise<PurchaseReportRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `AND o.order_date > current_date - $${params.push(f.days)}::int` : "";
+    const base = `FROM (SELECT * FROM purchase_order WHERE ${scope.sql}) o`;
+    const where = `WHERE o.status IN ('confirmed','received','done') ${recent}`;
+    let sql: string;
+    if (f.by === "product") {
+      sql = `SELECT p.id::text AS key, p.name AS label, count(DISTINCT o.id)::int AS orders, sum(pl.qty)::text AS qty, coalesce(sum(pl.line_subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN purchase_line pl ON pl.order_id = o.id JOIN product p ON p.id = pl.product_id ${where} GROUP BY p.id, p.name ORDER BY sum(pl.line_subtotal) DESC`;
+    } else if (f.by === "supplier") {
+      sql = `SELECT s.id::text AS key, s.name AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN party s ON s.id = o.supplier_id ${where} GROUP BY s.id, s.name ORDER BY sum(o.subtotal) DESC`;
+    } else if (f.by === "buyer") {
+      sql = `SELECT u.id::text AS key, u.name AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN app_user u ON u.id = o.created_by ${where} GROUP BY u.id, u.name ORDER BY sum(o.subtotal) DESC`;
+    } else {
+      sql = `SELECT to_char(o.order_date, 'YYYY-MM') AS key, to_char(o.order_date, 'YYYY-MM') AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} ${where} GROUP BY 1 ORDER BY 1 DESC`;
+    }
+    const { rows } = await tx.query(sql, params);
+    return rows as PurchaseReportRow[];
   });
 }

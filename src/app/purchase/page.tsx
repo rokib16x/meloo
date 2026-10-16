@@ -3,37 +3,33 @@ import { listPurchaseOrders, type PurchaseStatus } from "@modules/purchase/servi
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../ui/can";
+import { ControlPanel } from "../ui/kit/control-panel";
+import { filterValues, parseSearch, type SearchSpec } from "../ui/kit/search";
 
 export const dynamic = "force-dynamic";
 
 const STATUSES: PurchaseStatus[] = ["draft", "confirmed", "received", "done", "cancelled"];
 const TONE: Record<PurchaseStatus, string> = { draft: "info", confirmed: "warn", received: "ok", done: "ok", cancelled: "bad" };
+const PAGE = 25;
 
-export default async function PurchasePage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
-  const sp = await searchParams;
+export default async function PurchasePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requireSession();
   const t = await getT();
-  const LABEL: Record<PurchaseStatus, string> = { draft: t("Draft"), confirmed: t("Confirmed"), received: t("Received"), done: t("Done"), cancelled: t("Cancelled") };
-  const status = STATUSES.find((x) => x === sp.status);
-  const page = Math.max(Number(sp.page) || 1, 1);
-  const { rows, total } = await orNotFound(listPurchaseOrders(s, { q: sp.q, status, page }));
+  const LABEL: Record<PurchaseStatus, string> = { draft: t("Request for quotation"), confirmed: t("Purchase order"), received: t("Received"), done: t("Done"), cancelled: t("Cancelled") };
+  const spec: SearchSpec = { filters: STATUSES.map((x) => ({ key: `status:${x}`, label: LABEL[x], group: "status" })), groupBy: [], views: ["list"] };
+  const state = parseSearch(spec, await searchParams);
+  const statuses = filterValues(state, "status").filter((x): x is PurchaseStatus => (STATUSES as string[]).includes(x));
+  const { rows, total } = await orNotFound(listPurchaseOrders(s, { q: state.q, statuses, page: state.page, pageSize: PAGE }));
   const canAdd = await userCan(s, "purchase.order", "create");
-  const pages = Math.max(Math.ceil(total / 25), 1);
-  const link = (p: number) => `/purchase?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(status ? { status } : {}), page: String(p) })}`;
+  const base = "/purchase";
   return (
     <main>
-      <h1>{t("Purchase orders")}</h1>
-      <form className="toolbar" action="/purchase">
-        <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search number or supplier")} aria-label={t("Search")} style={{ minWidth: 240 }} />
-        <select name="status" defaultValue={status ?? ""} aria-label={t("Status")}>
-          <option value="">{t("All statuses")}</option>
-          {STATUSES.map((x) => (
-            <option key={x} value={x}>{LABEL[x]}</option>
-          ))}
-        </select>
-        <button className="btn ghost" type="submit">{t("Search")}</button>
-        {canAdd && <Link className="btn" href="/purchase/new">{t("New order")}</Link>}
-      </form>
+      <ControlPanel
+        crumbs={[{ label: t("Purchase orders") }]}
+        actions={canAdd && <Link className="btn" href="/purchase/new">{t("New order")}</Link>}
+        search={{ base, spec, state, placeholder: t("Search number or supplier") }}
+        pager={{ base, state, total, pageSize: PAGE }}
+      />
       <div className="scroll">
         <table className="data">
           <thead><tr><th>{t("Number")}</th><th>{t("Supplier")}</th><th>{t("Date")}</th><th>{t("Status")}</th><th style={{ textAlign: "right" }}>{t("Total")}</th></tr></thead>
@@ -51,9 +47,6 @@ export default async function PurchasePage({ searchParams }: { searchParams: Pro
           </tbody>
         </table>
       </div>
-      <p className="muted">
-        {total === 1 ? t("1 order") : t("{n} orders", { n: total })} · {t("page {page} of {pages}", { page, pages })} {page > 1 && <Link href={link(page - 1)}>← {t("Previous")}</Link>} {page < pages && <Link href={link(page + 1)}>{t("Next")} →</Link>}
-      </p>
     </main>
   );
 }
