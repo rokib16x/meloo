@@ -244,3 +244,35 @@ async function listAssetsTx(tx: Tx, ctx: Ctx): Promise<AssetRow[]> {
   );
   return r.rows;
 }
+
+export interface ScheduleRow { id: string; name: string; category: string; cost: string; opening: string; depreciation: string; closing: string; status: string }
+
+/**
+ * The depreciation schedule for a calendar year: for every asset bought by the end of the year, its book value at the start, what was
+ * depreciated during the year, and its book value at the end. Assets disposed of before the year began are left out. Money is added up in the database.
+ */
+export async function depreciationSchedule(ctx: Ctx, year: number): Promise<{ rows: ScheduleRow[]; totals: { cost: string; opening: string; depreciation: string; closing: string } }> {
+  if (!Number.isInteger(year) || year < 1990 || year > 2200) throw new UserError("Choose a year.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ASSET, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ASSET, "read");
+    const params: unknown[] = [...scope.params, `${year}-01-01`];
+    const from = `$${params.length}::date`;
+    const { rows } = await tx.query(
+      `SELECT a.id, a.name, a.category, a.cost::text AS cost, a.status,
+              (a.cost - COALESCE(sum(d.amount) FILTER (WHERE d.period_start < ${from}), 0))::numeric(20,2)::text AS opening,
+              COALESCE(sum(d.amount) FILTER (WHERE d.period_start >= ${from} AND d.period_start < ${from} + interval '1 year'), 0)::numeric(20,2)::text AS depreciation,
+              (a.cost - COALESCE(sum(d.amount) FILTER (WHERE d.period_start < ${from} + interval '1 year'), 0))::numeric(20,2)::text AS closing
+         FROM (SELECT * FROM asset WHERE ${scope.sql}) a LEFT JOIN asset_depreciation d ON d.asset_id = a.id
+        WHERE a.acquired_on < ${from} + interval '1 year' AND (a.disposed_on IS NULL OR a.disposed_on >= ${from})
+        GROUP BY a.id, a.name, a.category, a.cost, a.status, a.acquired_on ORDER BY a.category, a.acquired_on, a.name`,
+      params,
+    );
+    const t = (await tx.query(
+      `SELECT COALESCE(sum(c::numeric), 0)::numeric(20,2)::text AS cost, COALESCE(sum(o::numeric), 0)::numeric(20,2)::text AS opening, COALESCE(sum(d::numeric), 0)::numeric(20,2)::text AS depreciation, COALESCE(sum(e::numeric), 0)::numeric(20,2)::text AS closing
+         FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS x(c, o, d, e)`,
+      [rows.map((r) => r.cost), rows.map((r) => r.opening), rows.map((r) => r.depreciation), rows.map((r) => r.closing)],
+    )).rows[0];
+    return { rows: rows as ScheduleRow[], totals: t };
+  });
+}

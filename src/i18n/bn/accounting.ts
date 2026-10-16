@@ -281,4 +281,11 @@ export const accounting: Record<string, string> = {
   "This month": "এ মাস",
   "This year": "এ বছর",
   "Total of all {n} items": "সব {n}টি আইটেমের মোট",
+  "Depreciated in the year": "বছরে অবচয়",
+  "Depreciation schedule": "অবচয় তালিকা",
+  "Disposed": "বিক্রি/বাতিল",
+  "No assets that year.": "ওই বছরে কোনো সম্পদ নেই।",
+  "Value at the end": "শেষে মূল্য",
+  "Value at the start": "শুরুতে মূল্য",
+  "Year": "বছর",
 };

@@ -156,7 +156,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },
   "/coldstorage": { icon: "coldstorage", color: "#3a8fd8", sections: [{ label: "Contracts", href: "/coldstorage" }, { label: "Income per client", href: "/coldstorage/income" }] },
   "/fleet": { icon: "fleet", color: "#b45309", sections: [{ label: "Vans and profit", href: "/fleet" }, { label: "Trips", href: "/fleet/trips" }, { label: "Crew pay", href: "/fleet/crew" }] },
-  "/assets": { icon: "assets", color: "#6b6b2a", sections: [{ label: "Fixed assets", href: "/assets" }] },
+  "/assets": { icon: "assets", color: "#6b6b2a", sections: [{ label: "Fixed assets", href: "/assets" }, { label: "Depreciation schedule", href: "/assets/schedule" }] },
   "/coldchain": { icon: "coldchain", color: "#1b1740", sections: [{ label: "Reports", href: "/coldchain" }] },
   "/apps": { icon: "apps", color: "#5e5a75", sections: [{ label: "Apps", href: "/apps" }] },
   "/settings": {
