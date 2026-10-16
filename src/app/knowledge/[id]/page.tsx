@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { articleTree, getArticle } from "@modules/knowledge/service";
+import { listRevisions } from "@modules/knowledge/revisions";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
@@ -10,7 +11,7 @@ import { Chatter } from "../../ui/kit/chatter";
 import { Attachments } from "../../ui/attachments";
 import { ArticleForm } from "../article-form";
 import { ArticleView } from "../article-view";
-import { deleteArticleAction, favouriteAction, publishAction, saveArticleAction } from "../actions";
+import { deleteArticleAction, favouriteAction, publishAction, restoreRevisionAction, saveArticleAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
   const t = await getT();
   const a = await getArticle(s, id).catch(() => notFound());
   const [tree, canWrite, canDelete] = await Promise.all([articleTree(s), userCan(s, "knowledge.article", "write"), userCan(s, "knowledge.article", "delete")]);
+  const history = await listRevisions(s, id);
   const idField = <input type="hidden" name="id" value={a.id} />;
   const children = tree.filter((n) => n.parent_id === a.id);
   return (
@@ -39,6 +41,21 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
           <ArticleView body={a.body} />
           {children.length > 0 && <><h3>{t("In this article")}</h3><ul className="plain">{children.map((c) => <li key={c.id}><Link href={`/knowledge/${c.id}`}>{c.title}</Link></li>)}</ul></>}
           {canWrite && <><h2>{t("Edit")}</h2><div className="card"><ArticleForm action={saveArticleAction} article={a} tree={tree} submit={t("Save")} /></div></>}
+          {history.length > 0 && (
+            <>
+              <h2>{t("Earlier versions")}</h2>
+              <div className="scroll"><table className="data">
+                <thead><tr><th>{t("Replaced")}</th><th>{t("By")}</th><th>{t("Title")}</th><th>{t("Text")}</th><th /></tr></thead>
+                <tbody>{history.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.replaced_at.slice(0, 16)}</td><td>{r.replaced_by_name}</td><td>{r.title}</td>
+                    <td><details><summary>{r.body.slice(0, 60) || "—"}</summary><pre style={{ whiteSpace: "pre-wrap" }}>{r.body}</pre></details></td>
+                    <td>{canWrite && <Form action={restoreRevisionAction} submit={t("Restore")} className="">{idField}<input type="hidden" name="revisionId" value={r.id} /></Form>}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            </>
+          )}
           <Attachments session={s} entity="knowledge.article" recordId={id} />
         </div>
         <Chatter session={s} entity="knowledge.article" recordId={id} />

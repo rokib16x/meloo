@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createArticle, deleteArticle, setPublished, toggleFavourite, updateArticle } from "@modules/knowledge/service";
+import { restoreRevision } from "@modules/knowledge/revisions";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -53,4 +54,10 @@ export async function deleteArticleAction(_p: Result, f: FormData): Promise<Resu
   const r = await run(() => deleteArticle(s, str(f, "id")), "");
   if (r && !r.ok) return r;
   redirect("/knowledge");
+}
+
+export async function restoreRevisionAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => restoreRevision(s, str(f, "id"), str(f, "revisionId")), t("Version restored."));
 }

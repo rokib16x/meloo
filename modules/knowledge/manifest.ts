@@ -2,13 +2,13 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "knowledge",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Knowledge",
   category: "Productivity",
   application: true,
   depends: ["base"],
   entities: { "knowledge.article": { table: "kb_article", shared: true } },
-  ownedTables: ["kb_favourite", "kb_article"],
+  ownedTables: ["kb_revision", "kb_favourite", "kb_article"],
   groups: [
     { key: "knowledge.reader", label: "Knowledge: Reader (published articles)", implies: ["base.user"] },
     { key: "knowledge.author", label: "Knowledge: Author (drafts, write and publish)", implies: ["knowledge.reader"] },

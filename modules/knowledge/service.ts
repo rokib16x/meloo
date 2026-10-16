@@ -39,7 +39,14 @@ export async function updateArticle(ctx: Ctx, id: string, raw: Partial<ArticleIn
       const loop = await tx.query("WITH RECURSIVE below AS (SELECT id FROM kb_article WHERE id = $1 UNION ALL SELECT a.id FROM kb_article a JOIN below b ON a.parent_id = b.id) SELECT 1 FROM below WHERE id = $2", [id, d.parentId]);
       if (loop.rowCount) throw new UserError("An article can't be placed inside itself.");
     }
-    return updateRow<Article>(tx, ctx, catalogue, ART, id, cols(d));
+    const before = await getRow<Article>(tx, ctx, catalogue, ART, id);
+    const next = await updateRow<Article>(tx, ctx, catalogue, ART, id, cols(d));
+    // The version that was just replaced stays available, unless nothing about the text changed. Only the newest 50 are kept.
+    if (next.title !== before.title || next.body !== before.body) {
+      await tx.query("INSERT INTO kb_revision (tenant_id, article_id, title, body, saved_at, replaced_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, id, before.title, before.body, before.updated_at, ctx.userId]);
+      await tx.query("DELETE FROM kb_revision WHERE article_id = $1 AND id NOT IN (SELECT id FROM kb_revision WHERE article_id = $1 ORDER BY replaced_at DESC, id LIMIT 50)", [id]);
+    }
+    return next;
   });
 }
 

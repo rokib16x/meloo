@@ -21,4 +21,7 @@ export const knowledge: Record<string, string> = {
   "Add a sub-article": "উপ-নিবন্ধ যোগ করুন",
   "In this article": "এই নিবন্ধে",
   "Edit": "সম্পাদনা",
+  "Earlier versions": "আগের সংস্করণ",
+  "Replaced": "প্রতিস্থাপিত",
+  "Version restored.": "সংস্করণ ফিরিয়ে আনা হয়েছে।",
 };
