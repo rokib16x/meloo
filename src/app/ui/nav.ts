@@ -26,6 +26,10 @@ export const APP_NAV: Record<string, AppNav> = {
   "/surveys": withMenus("surveys", "#0891b2", [
     { label: "Surveys", href: "/surveys" },
   ]),
+  "/marketing": withMenus("marketing", "#db2777", [
+    { label: "Campaigns", href: "/marketing" },
+    { label: "Mailing lists", href: "/marketing/lists" },
+  ]),
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
   "/crm": withMenus("crm", "#8a3ffc", [
     { label: "Sales", groups: [{ items: [{ label: "Pipeline", href: "/crm" }, { label: "New lead", href: "/crm/new" }, { label: "Duplicates", href: "/crm/duplicates" }, { label: "Customers", href: "/contacts" }] }] },

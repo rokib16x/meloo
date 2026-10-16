@@ -254,6 +254,10 @@ def surveys(p):
             + rr(88, 134, 18, 14, 4, p.K) + rr(114, 136, 54, 10, 5, p.L) + rr(88, 164, 18, 14, 4, p.K) + rr(114, 166, 40, 10, 5, p.L))
 
 
+def marketing(p):
+    return (rr(54, 82, 148, 100, 14, p.F) + poly([(54, 90), (128, 140), (202, 90)], p.K, 4) + rr(54, 82, 148, 12, 0, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -293,6 +297,7 @@ ICONS = {
     "planning": ("Planning", "#4338ca", planning),
     "calendar": ("Calendar", "#a21caf", calendar),
     "surveys": ("Surveys", "#0891b2", surveys),
+    "marketing": ("Email Marketing", "#db2777", marketing),
 }
 
 

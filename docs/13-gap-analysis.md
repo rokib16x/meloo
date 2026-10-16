@@ -39,7 +39,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
 | **Calendar** (`calendar`, `google_calendar`, `microsoft_calendar`) | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
 | **Discuss and mail** (`mail`, `mail_bot`, `mail_group`, `mail_tracking`) | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
-| **Email marketing** (`mass_mailing*`, `link_tracker`, `utm`) | Missing | Campaigns, lists, templates, drag-and-drop builder, A/B test, UTM and link tracking, unsubscribe | P2 |
+| **Email marketing** (`mass_mailing*`, `link_tracker`, `utm`) | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
 | **SMS** (`sms`, `sms_twilio`, `*_sms`) | Missing | Gateway and templates, marketing SMS | P2 |
 | **Events** (`event*`, `website_event*`) | Missing | Events, tickets, registration, booths, tracks, badges, check-in | P3 |

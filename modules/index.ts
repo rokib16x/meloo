@@ -42,6 +42,7 @@ import payroll from "./payroll/manifest";
 import planning from "./planning/manifest";
 import calendar from "./calendar/manifest";
 import surveys from "./surveys/manifest";
+import marketing from "./marketing/manifest";
 import payroll_accounting from "./payroll_accounting/manifest";
 import manufacturing from "./manufacturing/manifest";
 import subscriptions from "./subscriptions/manifest";
@@ -81,4 +82,4 @@ import "./base/reports";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys, marketing]);
