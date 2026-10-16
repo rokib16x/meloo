@@ -22,6 +22,12 @@ export default async function WebsitePage() {
       {canLive && <div className="card"><h3>{t("Site settings")}</h3><Form action={saveSettingsAction} submit={t("Save")}>
         <label>{t("Site name")}<input name="siteTitle" required maxLength={100} defaultValue={settings.site_title} /></label>
         <label>{t("Email contact messages to (optional)")}<input name="contactEmail" type="email" maxLength={200} defaultValue={settings.contact_email ?? ""} /></label>
+        <label>{t("A contact message also becomes")}<select name="contactDestination" defaultValue={settings.contact_destination}>
+          <option value="messages">{t("Nothing: it stays in Messages")}</option>
+          <option value="lead">{t("A lead in the CRM")}</option>
+          <option value="ticket">{t("A helpdesk ticket")}</option>
+          <option value="both">{t("A lead and a ticket")}</option>
+        </select></label>
         <label className="inline"><input type="checkbox" name="isLive" defaultChecked={settings.is_live} /> {t("The site is live")}</label>
       </Form></div>}
       <h2>{t("Pages")}</h2>

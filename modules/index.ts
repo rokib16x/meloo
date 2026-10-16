@@ -19,6 +19,7 @@ import dashboards from "./dashboards/manifest";
 import appointments from "./appointments/manifest";
 import todo from "./todo/manifest";
 import discuss from "./discuss/manifest";
+import website_helpdesk from "./website_helpdesk/manifest";
 import purchase_billing from "./purchase_billing/manifest";
 import stock_account from "./stock_account/manifest";
 import landed_cost from "./landed_cost/manifest";
@@ -70,6 +71,7 @@ import "./fleet_assets/hooks";
 // Event handlers register themselves when imported.
 import "./sales_billing/hooks";
 import "./website_crm/hooks";
+import "./website_helpdesk/hooks";
 import "./purchase_billing/hooks";
 import "./stock_account/hooks";
 import "./pos_stock/hooks";
@@ -96,4 +98,4 @@ import "./base/reports";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, payments_online, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys, marketing, events, maintenance, sign, website, website_crm, dashboards, appointments, todo, discuss]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, payments_online, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys, marketing, events, maintenance, sign, website, website_crm, dashboards, appointments, todo, discuss, website_helpdesk]);

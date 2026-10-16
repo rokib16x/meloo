@@ -45,7 +45,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Events** | Partial: events, public registration, ticket codes, check-in | Paid tickets, booths, tracks, badges | P3 |
 | **Surveys** | Partial: questions, public link, results | Scoring, certification, branching | P3 |
 | **Social marketing** | Missing | Posting and statistics | P3 |
-| **Website** | Partial: pages, blog, contact form | Page builder, forum, forms to lead or ticket, SEO, custom domains | P2 |
+| **Website** | Partial: pages, blog, contact form | Page builder, forum, SEO, custom domains (the contact form can make a CRM lead, a helpdesk ticket, or both) | P2 |
 | **eCommerce** | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
 | **eLearning** | Missing | Courses, quizzes, certificates | P3 |
 | **Live chat** | Missing | Visitor chat, operators, chatbot, rating | P2 |

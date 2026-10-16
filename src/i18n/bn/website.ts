@@ -35,4 +35,9 @@ export const website: Record<string, string> = {
   "Website": "ওয়েবসাইট",
   "Your site is live at": "আপনার সাইট চালু আছে এখানে",
   "Your site is switched off. Visitors see nothing until you switch it on.": "আপনার সাইট বন্ধ আছে। চালু না করা পর্যন্ত দর্শকরা কিছু দেখবেন না।",
+  "A contact message also becomes": "যোগাযোগের বার্তা এর সঙ্গে আরও হয়ে যায়",
+  "Nothing: it stays in Messages": "কিছু না: বার্তার তালিকাতেই থাকে",
+  "A lead in the CRM": "সিআরএমে একটি লিড",
+  "A helpdesk ticket": "একটি হেল্পডেস্ক টিকিট",
+  "A lead and a ticket": "একটি লিড ও একটি টিকিট",
 };

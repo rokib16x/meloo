@@ -15,7 +15,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface Page { id: string; slug: string; title: string; body: string; is_published: boolean; in_menu: boolean; seq: number; updated_at: string }
 export interface Post { id: string; slug: string; title: string; summary: string | null; body: string; author_id: string; author_name: string; published_at: string | null; created_at: string }
-export interface Settings { site_title: string; contact_email: string | null; is_live: boolean }
+export type ContactDestination = "messages" | "lead" | "ticket" | "both";
+export interface Settings { site_title: string; contact_email: string | null; is_live: boolean; contact_destination: ContactDestination }
 export interface Message { id: string; name: string; email: string; message: string; created_at: string; handled_at: string | null }
 
 /** A web address part from a title: lower case, letters and digits, single dashes. */
@@ -33,18 +34,18 @@ const friendly = (e: unknown): never => {
 export async function getSettings(ctx: Ctx): Promise<Settings> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, PAGE, "read");
-    return ((await tx.query("SELECT site_title, contact_email, is_live FROM web_setting")).rows[0] ?? { site_title: "Our company", contact_email: null, is_live: false }) as Settings;
+    return ((await tx.query("SELECT site_title, contact_email, is_live, contact_destination FROM web_setting")).rows[0] ?? { site_title: "Our company", contact_email: null, is_live: false, contact_destination: "lead" }) as Settings;
   });
 }
 
 /** Name the site, say where messages are emailed, and switch it on or off. Needs the "live" permission. */
-export async function saveSettings(ctx: Ctx, input: { siteTitle: string; contactEmail?: string; isLive: boolean }): Promise<void> {
-  const d = check(z.object({ siteTitle: z.string().trim().min(1, "Give the site a name.").max(100), contactEmail: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => v === null || EMAIL.test(v), "Enter a valid email address."), isLive: z.boolean() }), input, UserError);
+export async function saveSettings(ctx: Ctx, input: { siteTitle: string; contactEmail?: string; isLive: boolean; contactDestination?: ContactDestination }): Promise<void> {
+  const d = check(z.object({ siteTitle: z.string().trim().min(1, "Give the site a name.").max(100), contactEmail: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => v === null || EMAIL.test(v), "Enter a valid email address."), isLive: z.boolean(), contactDestination: z.enum(["messages", "lead", "ticket", "both"]).optional() }), input, UserError);
   await withTenant(ctx.tenantId, async (tx) => {
     await assertCanActAt(tx, ctx, catalogue, PAGE, "live", null);
     await tx.query(
-      "INSERT INTO web_setting (tenant_id, site_title, contact_email, is_live) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id) DO UPDATE SET site_title = EXCLUDED.site_title, contact_email = EXCLUDED.contact_email, is_live = EXCLUDED.is_live",
-      [ctx.tenantId, d.siteTitle, d.contactEmail ?? null, d.isLive],
+      "INSERT INTO web_setting (tenant_id, site_title, contact_email, is_live, contact_destination) VALUES ($1,$2,$3,$4,COALESCE($5,'lead')) ON CONFLICT (tenant_id) DO UPDATE SET site_title = EXCLUDED.site_title, contact_email = EXCLUDED.contact_email, is_live = EXCLUDED.is_live, contact_destination = COALESCE($5, web_setting.contact_destination)",
+      [ctx.tenantId, d.siteTitle, d.contactEmail ?? null, d.isLive, d.contactDestination ?? null],
     );
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'website.settings',$3,$4,$5)", [ctx.tenantId, ctx.userId, PAGE, ctx.tenantId, JSON.stringify({ live: d.isLive })]);
   });
@@ -168,12 +169,12 @@ export async function publicPost(tenantId: string, slug: string): Promise<{ titl
 export async function sendContactMessage(tenantId: string, input: { name: string; email: string; message: string }): Promise<void> {
   const d = check(z.object({ name: z.string().trim().min(1, "Enter your name.").max(120), email: z.string().trim().max(200).refine((v) => EMAIL.test(v), "Enter a valid email address."), message: z.string().trim().min(1, "Write your message.").max(4000) }), input, UserError);
   await withTenant(tenantId, async (tx) => {
-    const s = (await tx.query("SELECT contact_email FROM web_setting WHERE is_live")).rows[0];
+    const s = (await tx.query("SELECT contact_email, contact_destination FROM web_setting WHERE is_live")).rows[0];
     if (!s) throw new UserError("This site isn't available.");
     const msg = (await tx.query("INSERT INTO web_message (tenant_id, name, email, message) VALUES ($1,$2,$3,$4) RETURNING id", [tenantId, d.name, d.email, d.message])).rows[0];
     // Nobody is signed in, so apps that react (a lead in the CRM) act as the company's first user.
     const first = (await tx.query("SELECT id FROM app_user WHERE is_active ORDER BY created_at, id LIMIT 1")).rows[0];
-    if (first) await emit(tx, { tenantId, userId: first.id as string }, "website.message", { messageId: msg.id as string, name: d.name, email: d.email, message: d.message });
+    if (first) await emit(tx, { tenantId, userId: first.id as string }, "website.message", { messageId: msg.id as string, name: d.name, email: d.email, message: d.message, destination: (s.contact_destination as ContactDestination | undefined) ?? "lead" });
     if (s.contact_email) await queueMail(tx, tenantId, { to: s.contact_email as string, subject: `Message from ${d.name} on your website`, text: `${d.name} (${d.email}) wrote:\n\n${d.message}\n` });
   });
 }

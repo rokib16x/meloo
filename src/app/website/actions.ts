@@ -24,7 +24,7 @@ async function run(work: () => Promise<unknown>, ok: string): Promise<Result> {
 export async function saveSettingsAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveSettings(s, { siteTitle: str(f, "siteTitle"), contactEmail: str(f, "contactEmail"), isLive: f.get("isLive") === "on" }), t("Saved."));
+  return run(() => saveSettings(s, { siteTitle: str(f, "siteTitle"), contactEmail: str(f, "contactEmail"), isLive: f.get("isLive") === "on", contactDestination: (str(f, "contactDestination") || undefined) as "lead" | undefined }), t("Saved."));
 }
 export async function savePageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();

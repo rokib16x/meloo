@@ -110,7 +110,7 @@ const ticketInput = z.object({
 export type TicketInput = z.input<typeof ticketInput>;
 
 /** The promised times for a ticket: the tightest first-response and resolution targets of the service levels that apply to its team and priority. */
-async function dueDatesTx(tx: Tx, teamId: string, priority: number, from: string): Promise<{ first: string | null; resolve: string | null }> {
+export async function dueDatesTx(tx: Tx, teamId: string, priority: number, from: string): Promise<{ first: string | null; resolve: string | null }> {
   const r = await tx.query(
     `SELECT kind, min(target_hours) AS h FROM helpdesk_sla WHERE is_active AND (team_id IS NULL OR team_id = $1) AND min_priority <= $2 GROUP BY kind`,
     [teamId, priority],
@@ -121,7 +121,7 @@ async function dueDatesTx(tx: Tx, teamId: string, priority: number, from: string
   return { first: await at(hours("first_response")), resolve: await at(hours("resolution")) };
 }
 
-async function pickAssigneeTx(tx: Tx, teamId: string): Promise<string | null> {
+export async function pickAssigneeTx(tx: Tx, teamId: string): Promise<string | null> {
   const team = (await tx.query("SELECT assignment FROM helpdesk_team WHERE id = $1", [teamId])).rows[0];
   if (team?.assignment !== "balanced") return null;
   const r = await tx.query(

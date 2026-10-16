@@ -38,7 +38,7 @@ describe("the site", () => {
     expect(await publicPage(t, "about-us")).toBeNull(); // site not live
     await expect(saveSettings(editor, { siteTitle: "Demo Bakery", isLive: true })).rejects.toBeInstanceOf(ForbiddenError);
     await saveSettings(boss, { siteTitle: "Demo Bakery", contactEmail: "hello@bakery.test", isLive: true });
-    expect(await getSettings(editor)).toEqual({ site_title: "Demo Bakery", contact_email: "hello@bakery.test", is_live: true });
+    expect(await getSettings(editor)).toEqual({ site_title: "Demo Bakery", contact_email: "hello@bakery.test", is_live: true, contact_destination: "lead" });
     expect(await publicSite(t)).toEqual({ tenantId: t, title: "Demo Bakery", menu: [{ slug: "about-us", title: "About us" }] });
     expect(await publicPage(t, "about-us")).toMatchObject({ title: "About us" });
     expect(await publicPage(t, "secret-plans")).toBeNull();

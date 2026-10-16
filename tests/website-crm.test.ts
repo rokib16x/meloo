@@ -45,3 +45,28 @@ describe("website messages become leads", () => {
     expect(lead).toMatchObject({ owner_id: rep.userId, team_id: team.id, score: 10 });
   });
 });
+
+describe("where a message goes", () => {
+  it("honours the contact setting: nothing extra, a lead, a ticket, or both", async () => {
+    const { listTickets } = await import("../modules/helpdesk/service");
+    await installModules(t, catalogue, ["helpdesk"]);
+    await setUserRoles(boss, boss.userId, (await listRoles(boss)).filter((r) => ["Owner", "Website Manager", "CRM Manager", "Helpdesk Manager"].includes(r.name)).map((r) => r.id));
+    const leads = async () => (await listLeads(boss, {})).rows.length;
+    const tickets = async () => (await listTickets(boss, {})).rows.length;
+    const l0 = await leads();
+    await saveSettings(boss, { siteTitle: "Demo Bakery", isLive: true, contactDestination: "messages" });
+    await sendContactMessage(t, { name: "Only a message", email: "a@x.test", message: "hello" });
+    expect([await leads(), await tickets()]).toEqual([l0, 0]);
+    await saveSettings(boss, { siteTitle: "Demo Bakery", isLive: true, contactDestination: "ticket" });
+    await sendContactMessage(t, { name: "Needs help", email: "help@x.test", message: "My order is late" });
+    expect([await leads(), await tickets()]).toEqual([l0, 1]);
+    const tk = (await listTickets(boss, {})).rows[0]!;
+    expect(tk).toMatchObject({ subject: "Website message from Needs help", customer_email: "help@x.test", channel: "portal", stage_name: "New" });
+    await saveSettings(boss, { siteTitle: "Demo Bakery", isLive: true, contactDestination: "both" });
+    await sendContactMessage(t, { name: "Both", email: "both@x.test", message: "Quote please" });
+    expect([await leads(), await tickets()]).toEqual([l0 + 1, 2]);
+    await saveSettings(boss, { siteTitle: "Demo Bakery", isLive: true, contactDestination: "lead" });
+    await sendContactMessage(t, { name: "Lead only", email: "lead@x.test", message: "Prices?" });
+    expect([await leads(), await tickets()]).toEqual([l0 + 2, 2]);
+  });
+});
