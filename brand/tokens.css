@@ -8,14 +8,14 @@
   --meloo-melon-100: #ffe9e5;
   --meloo-ink: #1b1740;         /* text, dark surfaces, logo lens */
 
-  /* Neutrals (warm) */
+  /* Neutrals (cool, business-like) */
   --n-0: #ffffff;
-  --n-50: #f5f5f7;
-  --n-100: #ececf0;
-  --n-200: #d9d9e0;
-  --n-400: #8e8e99;
-  --n-600: #55555f;
-  --n-900: #1d1d1f;
+  --n-50: #f3f4f7;
+  --n-100: #eceef2;
+  --n-200: #dcdfe6;
+  --n-400: #8b93a3;
+  --n-600: #586072;
+  --n-900: #1a2030;
 
   /* Status */
   --ok: #11704c;   --ok-100: #e1f5ec;
@@ -26,10 +26,12 @@
   /* Semantic (light) */
   --bg: var(--n-50);
   --surface: var(--n-0);
+  --surface-2: #f8f9fb;        /* table headers, bars, read-only areas */
+  --border-strong: #c3c8d2;
   --border: var(--n-200);
   --text: var(--n-900);
   --text-muted: var(--n-600);
-  --fill: rgb(0 0 0 / .04);
+  --fill: rgb(20 30 60 / .05);
   --glass: rgb(255 255 255 / .72);
   --glass-border: rgb(0 0 0 / .08);
   --scrim: rgb(0 0 0 / .28);
@@ -47,23 +49,26 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Shape and space */
-  --radius-sm: 8px; --radius: 10px; --radius-lg: 16px; --radius-pill: 999px;
+  --radius-sm: 4px; --radius: 6px; --radius-lg: 8px; --radius-pill: 999px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-6: 24px; --space-8: 32px; --space-12: 48px;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / .04), 0 0 0 .5px rgb(0 0 0 / .06);
-  --shadow-2: 0 18px 48px rgb(0 0 0 / .18), 0 0 0 .5px rgb(0 0 0 / .08);
+  --shadow-1: 0 1px 2px rgb(16 24 40 / .05);
+  --shadow-2: 0 10px 28px rgb(16 24 40 / .16), 0 0 0 1px rgb(16 24 40 / .06);
+  --topbar-h: 48px;
 }
 
 :root[data-theme="dark"] {
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --border: #38383a;
-  --text: #f5f5f7;
-  --text-muted: #b4b4bd;
-  --fill: rgb(255 255 255 / .07);
-  --glass: rgb(28 28 30 / .72);
+  --bg: #0f1218;
+  --surface: #171b23;
+  --surface-2: #1c212b;
+  --border: #2a303c;
+  --border-strong: #3a4252;
+  --text: #e8eaf0;
+  --text-muted: #9aa3b5;
+  --fill: rgb(255 255 255 / .06);
+  --glass: rgb(23 27 35 / .92);
   --glass-border: rgb(255 255 255 / .1);
-  --scrim: rgb(0 0 0 / .5);
+  --scrim: rgb(0 0 0 / .55);
   --primary: #8f83ff;
   --primary-hover: #a69cff;
   --on-primary: #0b0a1f;
@@ -76,9 +81,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #000000; --surface: #1c1c1e; --border: #38383a;
-    --text: #f5f5f7; --text-muted: #b4b4bd;
-    --fill: rgb(255 255 255 / .07); --glass: rgb(28 28 30 / .72); --glass-border: rgb(255 255 255 / .1); --scrim: rgb(0 0 0 / .5);
+    --bg: #0f1218; --surface: #171b23; --surface-2: #1c212b; --border: #2a303c; --border-strong: #3a4252;
+    --text: #e8eaf0; --text-muted: #9aa3b5;
+    --fill: rgb(255 255 255 / .06); --glass: rgb(23 27 35 / .92); --glass-border: rgb(255 255 255 / .1); --scrim: rgb(0 0 0 / .55);
     --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #0b0a1f;
     --accent: #ff7f6d; --on-accent: #12102b; --focus: #a69cff;
     --ok: #4fd1a0; --warn: #f2b45a; --bad: #ff7c70; --info: #7db0ff;

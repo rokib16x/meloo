@@ -7,6 +7,8 @@ import { APP_NAV, FALLBACK, appForPath } from "./nav";
 import { Icon, AppIcon } from "./icons";
 import { useT } from "@/i18n/client";
 import { LanguageSwitch } from "./language-switch";
+import { CommandPalette } from "./command-palette";
+import { ThemeSwitch } from "./theme-switch";
 
 export interface NavApp {
   key: string;
@@ -65,6 +67,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
           </nav>
         )}
         <div className="topbar-end">
+          {user && <CommandPalette apps={apps.map((a) => ({ label: a.label, route: a.route })).filter((a) => APP_NAV[a.route])} />}
           {user ? (
             <div className="menu-wrap">
               <button className="user-btn" aria-expanded={open === "user"} onClick={() => setOpen(open === "user" ? null : "user")}>
@@ -78,6 +81,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
                   <Link href="/account/reports" role="menuitem">{t("Reports by email")}</Link>
                   <Link href="/account/password" role="menuitem">{t("Change password")}</Link>
                   <LanguageSwitch className="in-menu" />
+                  <ThemeSwitch className="in-menu" />
                   <form action={signOut}><button type="submit" role="menuitem">{t("Sign out")}</button></form>
                 </div>
               )}

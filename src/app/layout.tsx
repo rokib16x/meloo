@@ -8,6 +8,7 @@ import { catalogFor } from "@/i18n";
 import { I18nProvider } from "@/i18n/client";
 import { getLocale } from "@/i18n/server";
 import { RegisterSw } from "./ui/register-sw";
+import { THEME_BOOT } from "./ui/theme-switch";
 import { APP_NAV } from "./ui/nav";
 import { Navbar, type NavApp } from "./ui/navbar";
 import "./globals.css";
@@ -24,8 +25,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const menus = signedIn ? await withTenant(session.tenantId, (tx) => visibleMenus(tx, session)) : [];
   const apps: NavApp[] = menus.filter((m) => m.route && APP_NAV[m.route]).map((m) => ({ key: m.key, label: m.label, route: m.route! }));
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <link rel="preconnect" href="https://api.fontshare.com" />
         <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
         <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" />

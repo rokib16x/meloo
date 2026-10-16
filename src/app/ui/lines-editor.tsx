@@ -68,7 +68,7 @@ export function LinesEditor({
               <th style={{ width: 100 }}>{t("Quantity")}</th>
               <th style={{ width: 120 }}>{priceLabel}</th>
               {withDiscount && <th style={{ width: 90 }}>{t("Discount %")}</th>}
-              <th style={{ width: 80 }}>{t("Tax %")}</th>
+              <th style={{ width: 128 }}>{t("Tax %")}</th>
               {withOptional && <th style={{ width: 70 }}>{t("Optional")}</th>}
               {!readOnly && <th style={{ width: 60 }} />}
             </tr>
