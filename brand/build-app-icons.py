@@ -182,6 +182,11 @@ def crm(p):
     return poly(funnel, p.F, 10) + rr(70, 52, 116, 14, 7, p.L) + circ(128, 100, 9, p.K)
 
 
+def dashboards(p):
+    return (rr(62, 62, 132, 132, 18, p.F) + rr(80, 142, 22, 34, 5, p.L) + rr(117, 114, 22, 62, 5, p.K) + rr(154, 92, 22, 84, 5, p.L)
+            + rr(80, 80, 96, 9, 4.5, p.M))
+
+
 def projects(p):
     return (rr(66, 62, 124, 138, 16, p.F) + rr(104, 50, 48, 26, 10, p.L)
             + line("M88 118L100 130L122 104", p.K, 12) + rr(130, 112, 40, 11, 5.5, p.K)
@@ -322,6 +327,7 @@ ICONS = {
     "maintenance": ("Maintenance", "#475569", maintenance),
     "sign": ("Sign", "#4f46e5", sign),
     "website": ("Website", "#0d9488", website),
+    "dashboards": ("Dashboards", "#6d28d9", dashboards),
 }
 
 

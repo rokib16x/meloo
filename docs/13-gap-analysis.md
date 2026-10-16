@@ -50,7 +50,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **eLearning** | Missing | Courses, quizzes, certificates | P3 |
 | **Live chat** | Missing | Visitor chat, operators, chatbot, rating | P2 |
 | **Point of sale** | Done (large), including paying a restaurant tab in parts by item | Refund to gift card, self-order kiosk, more payment terminals | P2 |
-| **Dashboards and spreadsheet** | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
+| **Dashboards and spreadsheet** | Partial: pivot, favourites, graph view, boards you put together from live tiles (a measure from any app, read as the viewer) | More measures, drill-down from a tile, spreadsheet | P2 |
 | **Data tools** | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
 | **Auth and security** | Partial: 2FA, reset, password policy, session timeout | OAuth login (Google, Microsoft), LDAP, passkeys | P1 |
 | **IoT and printers** | Missing | Scale, printers, scanners boxes | P3 |
@@ -115,7 +115,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 10. Finance depth: tax groups, dimensions, cash rounding, bank feeds, per-line deferral, e-invoicing, Bangladesh country pack.
 11. Projects depth: ~~dependencies, milestones~~ done; still to do: recurring tasks, profitability; timesheet timer and approval.
 12. Helpdesk depth: ~~canned responses, merge~~ done; still to do: working-hours calendar, escalation, ratings; live chat.
-13. Report and dashboard builder, graph view; custom objects and record types.
+13. ~~Report and dashboard builder, graph view~~ boards with live tiles done; still to do: more measures, drill-down; custom objects and record types.
 14. ~~Share links for documents, sign~~ done; ~~knowledge revisions~~ done, templates still to do.
 15. ~~Website, blog, contact form~~ done; eCommerce on top of payments and delivery still to do.
 16. Email marketing, SMS, surveys; then events, rental, maintenance, lunch, eLearning.

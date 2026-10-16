@@ -30,12 +30,12 @@ The command line manages companies, users and apps: `npm run meloo -- modules li
 |---|---|
 | Sales | Contacts, CRM (pipeline, forecast, lead scoring, duplicates), Sales (quotes, credit limits, targets, commissions), Subscriptions |
 | Point of sale | Registers, Restaurant, Retail, Pharmacy, restaurant chains |
-| Finance | Accounting (ledger, reconciliation, budgets, deferrals), Invoicing, Fixed assets, Import and landed costs |
-| Supply chain | Inventory (lots, serials, putaway, counts, barcode scan), Purchase, Manufacturing (work centres, work orders, by-products), Quality, Maintenance, Fleet, Cold storage |
+| Finance | Accounting (ledger, reconciliation, budgets, deferrals), Invoicing (with online payment links), Fixed assets, Import and landed costs |
+| Supply chain | Inventory (lots, serials, putaway, counts, barcode scan), Purchase, Manufacturing (work centres, work orders, shop floor screen, by-products), Quality, Maintenance, Fleet, Cold storage |
 | People | People (time off, accruals, attendance), Payroll, Recruitment, Planning, Expenses |
 | Services | Projects and timesheets, Helpdesk, Calendar |
 | Marketing | Email Marketing, Surveys, Events, Website |
-| Documents | Documents (versions, share links), Knowledge (articles with history), Sign |
+| Documents | Documents (versions, share links), Knowledge (articles with history), Sign, Dashboards (boards of live tiles from any app) |
 
 Every app has its own menu with Reporting and Configuration entries, search and filters on lists, status bars and conversation threads on records, and permissions down to single fields. [docs/15-feature-status.md](docs/15-feature-status.md) lists every feature, where its code lives and what is not built.
 
