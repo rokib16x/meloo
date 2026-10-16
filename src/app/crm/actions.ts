@@ -103,6 +103,31 @@ export async function dragStageAction(id: string, stageId: string): Promise<{ ok
   return { ok: true };
 }
 
+/** The one-line form under a column's "+". */
+export async function quickDealAction(f: FormData): Promise<{ ok: boolean; message?: string }> {
+  const s = await requireSession();
+  try {
+    await createLead(s, { name: str(f, "name"), kind: "opportunity", stageId: str(f, "stageId"), expectedRevenue: str(f, "expectedRevenue") || "0", contactName: str(f, "contactName") });
+  } catch (e) {
+    const r = failure(e);
+    return { ok: false, message: r && !r.ok ? r.message : "" };
+  }
+  revalidatePath("/crm", "layout");
+  return { ok: true };
+}
+
+/** The stars on a board card. */
+export async function setPriorityAction(id: string, priority: number): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await updateLead(s, id, { priority });
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/crm", "layout");
+  return { ok: true };
+}
+
 export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();

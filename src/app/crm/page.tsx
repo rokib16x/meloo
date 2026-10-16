@@ -7,12 +7,20 @@ import { ControlPanel } from "../ui/kit/control-panel";
 import { ListBanner } from "../ui/kit/dashboard";
 import { parseSearch, searchHref, type SearchSpec } from "../ui/kit/search";
 import { KanbanDnd } from "../ui/kit/kanban-dnd";
-import { dragStageAction, moveStageAction } from "./actions";
+import { QuickAdd, StarPick } from "../ui/kit/quick-add";
+import { dragStageAction, moveStageAction, quickDealAction, setPriorityAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
 
-const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
+/** How the open deals in a column stand against their expected close date: late, due within a week, later, or no date. */
+function dueMix(leads: LeadRow[]) {
+  const today = new Date().toISOString().slice(0, 10);
+  const week = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const n = { bad: 0, warn: 0, ok: 0, none: 0 };
+  for (const l of leads) n[!l.expected_close ? "none" : l.expected_close < today ? "bad" : l.expected_close <= week ? "warn" : "ok"]++;
+  return n;
+}
 
 export default async function CrmPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requireSession();
@@ -50,7 +58,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         <Link href={`/crm/leads/${l.id}`}><b>{l.name}</b></Link>
         {l.contact_display && <span>{l.contact_display}</span>}
         <span className="amt">{l.expected_revenue}</span>
-        <span className="muted">{l.probability}% · {stars(l.priority)}</span>
+        <span className="muted">{l.probability}% · <StarPick id={l.id} value={l.priority} action={setPriorityAction} disabled={!canAdd} /></span>
         {l.tags.length > 0 && <span className="tags">{l.tags.map((x) => <i className="chip" key={x}>{x}</i>)}</span>}
         <span className="muted">{l.owner_name ?? t("Unassigned")}{l.expected_close ? ` · ${l.expected_close}` : ""}</span>
         {canAdd && (
@@ -91,7 +99,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         <KanbanDnd move={dragStageAction}>
           {board.filter((c) => !state.filters.some((f) => f.startsWith("state:")) || true).map((c) => (
             <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id}>
-              <header><b>{c.stage.name}</b><span>{c.count} · {c.revenue}</span></header>
+              <header><b>{c.stage.name}</b><span>{c.count} · {c.revenue}</span>{canAdd && <QuickAdd action={quickDealAction} fields={{ stageId: c.stage.id }} placeholder={t("Deal name")} extra={<input name="contactName" placeholder={t("Contact")} aria-label={t("Contact")} />} />}</header>
+              {c.count > 0 && (() => { const m = dueMix(c.leads); return <div className="kprog" title={t("{late} late, {soon} due this week", { late: m.bad, soon: m.warn })}>{(["ok", "warn", "bad"] as const).map((k) => m[k] > 0 && <i key={k} className={k} style={{ width: `${(m[k] / c.leads.length) * 100}%` }} />)}</div>; })()}
               {c.leads.map((l, i) => card(l, i, board))}
               {c.count === 0 && <p className="muted">{t("Nothing here.")}</p>}
               {c.count > 0 && <span className="muted">{t("Forecast")}: {c.weighted}</span>}

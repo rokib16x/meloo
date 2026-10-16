@@ -741,3 +741,25 @@ label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0
 .kanban [data-card].dragging { opacity: 0.4; }
 .kcol.over { outline: 2px dashed var(--primary); outline-offset: -2px; }
 .kanban [data-card].moving { opacity: 0.5; }
+
+/* Drag and drop on boards (src/app/ui/kit/kanban-dnd.tsx) */
+.kanban [data-card] { cursor: grab; }
+.kanban [data-card].dragging { opacity: 0.4; }
+.kcol.over { outline: 2px dashed var(--primary); outline-offset: -2px; }
+.kanban [data-card].moving { opacity: 0.5; }
+
+/* Board columns: quick add, clickable stars, progress bar */
+.kplus { border: 1px solid var(--border); background: var(--surface); width: 24px; height: 24px; border-radius: var(--radius); cursor: pointer; color: var(--text-muted); font-size: 1rem; line-height: 1; }
+.kplus:hover { color: var(--primary); border-color: var(--primary); }
+.kquick { display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--primary); border-radius: var(--radius); padding: 8px; }
+.kquick input { width: 100%; }
+.kquick-row { display: flex; gap: 6px; }
+.stars button { border: 0; background: none; padding: 0 1px; cursor: pointer; color: var(--text-muted); font-size: 0.9rem; }
+.stars button.on { color: #e0a100; }
+.stars button:disabled { cursor: default; }
+.kprog { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--border); margin: 2px 4px 6px; }
+.kprog i { display: block; height: 100%; }
+.kprog .ok { background: var(--success, #2e7d32); } .kprog .warn { background: #e0a100; } .kprog .bad { background: var(--danger, #b3261e); }
+.kcol > header { align-items: center; flex-wrap: wrap; gap: 4px; }
+.kcol > header .kquick { flex: 0 0 100%; order: 3; }
+.kcol > header b { flex: 1; }

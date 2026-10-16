@@ -95,4 +95,8 @@ export const kit: Record<string, string> = {
   "Filters": "ফিল্টার",
   "One company, one set of records, every app.": "একটি কোম্পানি, একসেট রেকর্ড, সব অ্যাপ।",
   "Back to the front page": "প্রথম পাতায় ফিরুন",
+  "Quick add": "দ্রুত যোগ করুন",
+  "Could not add.": "যোগ করা যায়নি।",
+  "Deal name": "ডিলের নাম",
+  "{late} late, {soon} due this week": "{late}টি দেরি, {soon}টি এই সপ্তাহে শেষ",
 };
