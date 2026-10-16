@@ -3,7 +3,8 @@ import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
-import { assignPositionAction, createPositionAction, saveTaxAction, saveTermAction, saveWithholdingAction, toggleTaxAction, toggleTermAction, toggleWithholdingAction } from "../actions";
+import { getCompany } from "@modules/billing/mushak";
+import { saveCompanyAction, assignPositionAction, createPositionAction, saveTaxAction, saveTermAction, saveWithholdingAction, toggleTaxAction, toggleTermAction, toggleWithholdingAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -13,6 +14,7 @@ export default async function BillingSettings() {
   const t = await getT();
   const [taxes, terms, positions, people, withholding] = await orNotFound(Promise.all([listTaxes(s, { includeInactive: true }), listTerms(s, true), listFiscalPositions(s), partyPositions(s), listWithholding(s, { includeInactive: true })]));
   const canEdit = await userCan(s, "billing.setup", "create");
+  const company = await getCompany(s).catch(() => null);
   const toggle = (action: (f: FormData) => Promise<void>, id: string, on: boolean) => (
     <form action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="active" value={on ? "no" : "yes"} /><button className="btn ghost" type="submit">{on ? t("Turn off") : t("Turn on")}</button></form>
   );
@@ -20,6 +22,21 @@ export default async function BillingSettings() {
     <main>
       <h1>{t("Taxes and payment terms")}</h1>
       <p className="lead">{t("Invoices and bills pick from these. Turning one off hides it from new documents; old documents keep what they used.")}</p>
+      {company && (
+        <>
+          <h2>{t("Your company")}</h2>
+          <p className="muted">{t("These details are printed on VAT challans (Mushak 6.3).")}</p>
+          {canEdit ? (
+            <div className="card" style={{ maxWidth: 620, marginBottom: 16 }}><Form action={saveCompanyAction} submit={t("Save")}>
+              <label>{t("Legal name")}<input name="legalName" defaultValue={company.legal_name ?? ""} placeholder={company.trade_name} maxLength={160} /></label>
+              <label>{t("BIN (13 digits)")}<input name="bin" defaultValue={company.bin ?? ""} inputMode="numeric" maxLength={20} /></label>
+              <label>{t("Address")}<input name="address" defaultValue={company.address ?? ""} maxLength={300} /></label>
+              <label>{t("Phone")}<input name="phone" defaultValue={company.phone ?? ""} maxLength={40} /></label>
+              <label>{t("Email")}<input name="email" type="email" defaultValue={company.email ?? ""} maxLength={200} /></label>
+            </Form></div>
+          ) : <p>{company.legal_name ?? company.trade_name} · BIN {company.bin ?? "—"}</p>}
+        </>
+      )}
       <div className="grid">
         <div>
           <h2>{t("Taxes")}</h2>

@@ -63,6 +63,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {draft && <Form action={deleteInvoiceAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={inv.id} /></Form>}
         {inv.status === "posted" && canCancel && <Form action={cancelInvoiceAction} submit={t("Cancel (reverse in the books)")} className=""><input type="hidden" name="id" value={inv.id} /></Form>}
         {inv.move_id && <Link href={`/accounting/entries/${inv.move_id}`}>{t("See the accounting entry")}</Link>}
+        {inv.kind === "out_invoice" && inv.status === "posted" && <Link href={`/billing/${inv.id}/mushak`}>{t("VAT challan (Mushak 6.3)")}</Link>}
       </div>
 
       {inv.status === "posted" && (schedule.length > 1 || offer?.available || offer?.taken || (offer && Number(offer.pct) > 0)) && (

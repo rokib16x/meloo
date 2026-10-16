@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, takeEarlyDiscount, saveWithholding, setWithholdingActive, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { saveCompany } from "@modules/billing/mushak";
 import { sendAllStatements, sendStatement } from "@modules/billing/statement";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
@@ -247,4 +248,10 @@ export async function sendAllStatementsAction(_p: Result, f: FormData): Promise<
   } catch (e) {
     return failure(e);
   }
+}
+
+export async function saveCompanyAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveCompany(s, { legalName: str(f, "legalName"), bin: str(f, "bin"), address: str(f, "address"), phone: str(f, "phone"), email: str(f, "email") }), t("Saved."));
 }
