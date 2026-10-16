@@ -12,7 +12,7 @@ import { Chatter } from "../../../ui/kit/chatter";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { Attachments } from "../../../ui/attachments";
 import { TaskForm } from "../../task-form";
-import { addDependencyAction, cancelTaskAction, deleteTaskAction, deleteTimeAction, logTimeAction, removeDependencyAction, reopenTaskAction, saveTaskAction, setTaskMilestoneAction } from "../../actions";
+import { addDependencyAction, cancelTaskAction, deleteTaskAction, deleteTimeAction, logTimeAction, removeDependencyAction, reopenTaskAction, saveTaskAction, setTaskMilestoneAction, startTimerAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +65,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           {canLog && task.state !== "cancelled" && (
             <>
               <h2>{t("Log your hours")}</h2>
+              <div className="card"><Form action={startTimerAction} submit={t("Start timer")} className="inline-row"><input type="hidden" name="projectId" value={task.project_id} /><input type="hidden" name="taskId" value={task.id} /><span className="muted">{t("Count the time as you work; stop it on your timesheet.")}</span></Form></div>
               <div className="card"><Form action={logTimeAction} submit={t("Log hours")}>
                 <input type="hidden" name="projectId" value={task.project_id} /><input type="hidden" name="taskId" value={task.id} />
                 <label>{t("Date")}<input name="workDate" type="date" defaultValue={today} required /></label>

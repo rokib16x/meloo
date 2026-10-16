@@ -7,6 +7,7 @@ import {
   type ProjectInput, type TaskInput,
 } from "@modules/projects/service";
 import { invoiceProjectTime } from "@modules/projects_billing/service";
+import { discardTimer, startTimer, stopTimer } from "@modules/projects/timer";
 import { addDependency, deleteMilestone, removeDependency, saveMilestone, setMilestoneReached, setTaskMilestone } from "@modules/projects/planning";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -164,4 +165,20 @@ export async function dragTaskAction(id: string, stageId: string): Promise<{ ok:
   }
   revalidatePath("/projects", "layout");
   return { ok: true };
+}
+
+export async function startTimerAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => startTimer(s, { projectId: str(f, "projectId"), taskId: str(f, "taskId") || undefined, description: str(f, "description") }), t("Timer started."));
+}
+export async function stopTimerAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await stopTimer(s).catch(() => undefined);
+  revalidatePath("/projects", "layout");
+}
+export async function discardTimerAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await discardTimer(s).catch(() => undefined);
+  revalidatePath("/projects", "layout");
 }

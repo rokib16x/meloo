@@ -91,4 +91,11 @@ export const projects: Record<string, string> = {
   "Reached": "অর্জিত",
   "Tasks done": "সম্পন্ন কাজ",
   "Waits for": "অপেক্ষা করছে",
+  "Timer": "টাইমার",
+  "Stop and log": "থামান ও লগ করুন",
+  "Discard": "বাতিল করুন",
+  "Start timer": "টাইমার চালু করুন",
+  "Timer started.": "টাইমার চালু হয়েছে।",
+  "Choose a project below, then start the timer.": "নিচে একটি প্রকল্প বেছে নিন, তারপর টাইমার চালু করুন।",
+  "Count the time as you work; stop it on your timesheet.": "কাজ করার সময় গুনুন; আপনার টাইমশিটে এসে থামান।",
 };

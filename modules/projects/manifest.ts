@@ -9,7 +9,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "projects",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "Projects",
   category: "Services",
   application: true,
@@ -21,7 +21,7 @@ export default defineModule({
     "projects.timesheet": { table: "timesheet_line", shared: true },
     "projects.milestone": { table: "project_milestone", shared: true },
   },
-  ownedTables: ["timesheet_line", "project_task_dep", "project_task", "project_milestone", "project", "project_stage"],
+  ownedTables: ["timesheet_timer", "timesheet_line", "project_task_dep", "project_task", "project_milestone", "project", "project_stage"],
   groups: [
     { key: "projects.reader", label: "Projects: Read only", implies: ["base.user", "contacts.reader"], scopable: true },
     { key: "projects.user", label: "Projects: Team member (tasks, own hours)", implies: ["projects.reader"] },

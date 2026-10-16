@@ -5,7 +5,9 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
-import { logTimeAction, deleteTimeAction } from "../actions";
+import { currentTimer } from "@modules/projects/timer";
+import { Elapsed } from "../../ui/kit/elapsed";
+import { logTimeAction, deleteTimeAction, discardTimerAction, startTimerAction, stopTimerAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   const start = /^\d{4}-\d{2}-\d{2}$/.test(sp.week ?? "") ? iso(mondayOf(new Date(sp.week + "T00:00:00Z"))) : iso(mondayOf(new Date()));
   const shift = (n: number) => { const d = new Date(start + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
   const [grid, projects, canLog] = await orNotFound(Promise.all([weekGrid(s, start), listProjects(s, { state: "active", pageSize: 200 }), userCan(s, "projects.timesheet", "create")]));
+  const timer = canLog ? await currentTimer(s) : null;
   const mine = await listTime(s, { mine: true, from: start, to: shift(6), pageSize: 100 });
   const tasks = sp.project ? (await listTasks(s, { projectId: sp.project, states: ["open", "done"], pageSize: 200 })).rows : [];
   const today = iso(new Date());
@@ -37,6 +40,25 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
           <tr className="ghead"><td colSpan={2}>{t("Total")}</td>{grid.dayTotals.map((h, i) => <td key={i} className="num" style={right}>{Number(h) ? h : ""}</td>)}<td className="num" style={right}>{grid.total}</td></tr>
         </tbody>
       </table></div>
+      {canLog && (
+        <div className={`card timer${timer ? " live" : ""}`} style={{ maxWidth: 620, marginTop: 12 }}>
+          <h3>{t("Timer")}</h3>
+          {timer ? (
+            <div className="timer-row">
+              <span className="shop-clock"><Elapsed since={timer.started_at} /></span>
+              <span>{timer.project_name}{timer.task_title ? ` · ${timer.task_title}` : ""}{timer.description ? ` · ${timer.description}` : ""}</span>
+              <form action={stopTimerAction}><button className="btn" type="submit">{t("Stop and log")}</button></form>
+              <form action={discardTimerAction}><button className="btn ghost" type="submit">{t("Discard")}</button></form>
+            </div>
+          ) : sp.project ? (
+            <Form action={startTimerAction} submit={t("Start timer")}>
+              <input type="hidden" name="projectId" value={sp.project} />
+              <label>{t("Task (optional)")}<select name="taskId" defaultValue={sp.task ?? ""}><option value="">{t("General work")}</option>{tasks.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
+              <label>{t("What did you do?")}<input name="description" /></label>
+            </Form>
+          ) : <p className="muted">{t("Choose a project below, then start the timer.")}</p>}
+        </div>
+      )}
       {canLog && (
         <div className="card" style={{ maxWidth: 620, marginTop: 12 }}>
           <h3>{t("Log hours")}</h3>
