@@ -14,7 +14,7 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 | Multi-currency: documents and payments in a foreign currency, daily rates, exchange gain or loss when paid, period-end revaluation | Done |
 | Aged receivables and payables, VAT report, partner ledger, cash flow, trial balance, P&L, balance sheet, general ledger | Done |
 | Analytic accounting (tags per business line, vehicle, project) | Done |
-| Bank statement import (CSV) and reconciliation: exact matches, automatic matching, one bank line to several entries | Done (no bank feeds, no one entry to several bank lines) |
+| Bank statement import (CSV) and reconciliation: exact matches, automatic matching, one bank line to several entries, rules that book a line to an account (bank charges, interest) | Done (no bank feeds, no one entry to several bank lines) |
 | Recurring entries, budgets against actual, year-end closing, period lock | Done |
 | Customer follow-ups (overdue reminders) with editable wording | Done |
 | Customer statements (opening balance, documents, running balance, emailed singly or to everyone who owes) | Done (no schedule yet) |

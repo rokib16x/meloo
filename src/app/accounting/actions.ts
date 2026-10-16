@@ -8,6 +8,7 @@ import {
 import { addCurrency, setCurrencyActive, setRate } from "@modules/accounting/currency";
 import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, matchMany, unmatchLine } from "@modules/accounting/bank";
+import { applyBankRules, bookStatementLine, bookWithRule, deleteBankRule, saveBankRule, setBankRuleActive } from "@modules/accounting/bankrules";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { UserError } from "@/platform/errors";
@@ -231,4 +232,48 @@ export async function toggleCurrencyAction(f: FormData): Promise<void> {
   const s = await requireSession();
   await setCurrencyActive(s, str(f, "code"), str(f, "active") === "yes");
   revalidatePath("/accounting/currencies");
+}
+
+/** The buttons on the bank reconciliation screen that book a line straight to an account. A failure is shown at the top of the page. */
+async function back(work: () => Promise<unknown>, account: string): Promise<void> {
+  const s = await requireSession();
+  void s;
+  let error = "";
+  try {
+    await work();
+  } catch (e) {
+    error = failure(e)?.message ?? "";
+  }
+  revalidatePath("/accounting/reconcile");
+  redirect(`/accounting/reconcile?account=${encodeURIComponent(account)}${error ? `&error=${encodeURIComponent(error)}` : ""}`);
+}
+export async function bookLineAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await back(() => bookStatementLine(s, str(f, "statementLineId"), { accountId: str(f, "bookAccountId"), label: str(f, "label") }), str(f, "accountId"));
+}
+export async function bookWithRuleAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await back(() => bookWithRule(s, str(f, "statementLineId"), str(f, "ruleId")), str(f, "accountId"));
+}
+export async function applyRulesAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await back(() => applyBankRules(s, str(f, "accountId")), str(f, "accountId"));
+}
+export async function saveBankRuleAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(
+    () => saveBankRule(s, { name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : 10, direction: (["in", "out"].includes(str(f, "direction")) ? str(f, "direction") : "any") as "in" | "out" | "any", contains: str(f, "contains"), amountMin: str(f, "amountMin"), amountMax: str(f, "amountMax"), accountId: str(f, "accountId"), label: str(f, "label"), isAuto: f.get("isAuto") === "on" }),
+    t("Rule added."),
+  );
+}
+export async function toggleBankRuleAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setBankRuleActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/accounting/reconcile/rules");
+}
+export async function deleteBankRuleAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await deleteBankRule(s, str(f, "id"));
+  revalidatePath("/accounting/reconcile/rules");
 }
