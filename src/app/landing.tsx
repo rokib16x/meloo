@@ -2,8 +2,10 @@ import Link from "next/link";
 import { BUNDLES } from "../bundles";
 import { getT } from "@/i18n/server";
 import { LanguageSwitch } from "./ui/language-switch";
+import { AppIcon } from "./ui/icons";
 
 /** What the apps cover, grouped the way a shop thinks about its day. Each line says what the app is for. */
+const ICON: Record<string, string> = {"Sales": "sales", "Point of sale": "pos", "Restaurant": "restaurant", "Retail": "retail", "Pharmacy": "pharmacy", "Chain": "chain", "Products": "catalog", "Inventory": "inventory", "Purchasing": "purchase", "Imports": "imports", "Cold storage": "coldstorage", "Fleet": "fleet", "Invoicing": "billing", "Accounting": "accounting", "Contacts": "contacts", "Assets": "assets", "Approvals": "approvals", "Cold chain reports": "coldchain"};
 const INDEX: { title: string; apps: [string, string][] }[] = [
   {
     title: "Selling",
@@ -130,7 +132,7 @@ export async function Landing() {
               <h3>{t(g.title)}</h3>
               <ul>
                 {g.apps.map(([name, text]) => (
-                  <li key={name}><span>{t(name)}</span><i aria-hidden="true" /><span className="what">{t(text)}</span></li>
+                  <li key={name}><AppIcon name={ICON[name] ?? "apps"} size={52} /><span className="nm">{t(name)}</span><span className="what">{t(text)}</span></li>
                 ))}
               </ul>
             </div>
