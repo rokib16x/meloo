@@ -75,3 +75,31 @@ describe("repeating meetings", () => {
     expect(days(await all(ann, "Daily huddle"))).toEqual(["2030-06-03"]);
   });
 });
+
+describe("reminders", () => {
+  it("mail the people who have not declined, once, when the meeting comes within its reminder time", async () => {
+    const { sendDueReminders } = await import("../modules/calendar/service");
+    const soon = new Date(Date.now() + 40 * 60_000).toISOString();
+    const later = new Date(Date.now() + 5 * 3600_000).toISOString();
+    const end = (iso: string) => new Date(Date.parse(iso) + 3600_000).toISOString();
+    const a = await createEvent(ann, { title: "Supplier call", startsAt: soon, endsAt: end(soon), attendeeIds: [bob.userId], reminderMinutes: 60 });
+    await createEvent(ann, { title: "Quarterly review", startsAt: later, endsAt: end(later), attendeeIds: [bob.userId], reminderMinutes: 60 }); // not yet within an hour
+    await createEvent(ann, { title: "No reminder asked", startsAt: soon, endsAt: end(soon), attendeeIds: [bob.userId] });
+    const { respond } = await import("../modules/calendar/service");
+    await respond(bob, a.id, "declined");
+    expect(await sendDueReminders(t)).toBe(1);
+    const mail = await withTenant(t, async (tx) => (await tx.query("SELECT to_email FROM outbox WHERE subject = 'Reminder: Supplier call'")).rows.map((r) => r.to_email));
+    expect(mail).toHaveLength(1); // ann only: bob declined
+    expect(await sendDueReminders(t)).toBe(0); // once
+    // Moving the meeting earns it a new reminder.
+    const moved = new Date(Date.now() + 50 * 60_000).toISOString();
+    await updateEvent(ann, a.id, { startsAt: moved, endsAt: end(moved) });
+    expect(await sendDueReminders(t)).toBe(1);
+  });
+
+  it("refuse a silly reminder time", async () => {
+    const s = at("2030-09-02", 9);
+    await expect(createEvent(ann, { title: "x", startsAt: s, endsAt: at("2030-09-02", 10), reminderMinutes: 1 })).rejects.toBeInstanceOf(UserError);
+    await expect(createEvent(ann, { title: "x", startsAt: s, endsAt: at("2030-09-02", 10), reminderMinutes: 20000 })).rejects.toBeInstanceOf(UserError);
+  });
+});

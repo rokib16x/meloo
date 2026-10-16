@@ -14,7 +14,7 @@ export type Repeat = "daily" | "weekly" | "biweekly" | "monthly";
 export type Attendance = "invited" | "accepted" | "declined" | "tentative";
 export interface Event {
   id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; location: string | null; description: string | null; organizer_id: string;
-  visibility: "everyone" | "private"; entity: string | null; record_id: string | null; series_id: string | null; repeat: Repeat | null; created_at: string; updated_at: string;
+  visibility: "everyone" | "private"; entity: string | null; record_id: string | null; series_id: string | null; repeat: Repeat | null; reminder_minutes: number | null; created_at: string; updated_at: string;
 }
 export interface Attendee { user_id: string; name: string; status: Attendance }
 export interface EventView extends Event { organizer_name: string; attendees: Attendee[] }
@@ -36,6 +36,8 @@ const eventInput = z.object({
   attendeeIds: z.array(uuid()).max(100).optional(),
   entity: z.string().trim().max(80).optional().transform((v) => v || null),
   recordId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
+  /** Mail the people this many minutes before it starts (5 minutes to a week). Empty: no reminder. */
+  reminderMinutes: z.union([z.literal(""), z.null(), z.coerce.number().int().min(5, "A reminder is at least 5 minutes before.").max(10080, "A reminder is at most a week before.")]).transform((v) => (v === "" || v === null ? null : v)).optional(),
   /** Make the meeting repeat. It ends on the date given, or after the number of times, whichever comes first (at most 60 meetings). */
   repeat: z.object({
     every: z.enum(["daily", "weekly", "biweekly", "monthly"], { message: "Choose how often it repeats." }),
@@ -82,7 +84,7 @@ export async function createEvent(ctx: Ctx, raw: EventInput): Promise<Event> {
   return withTenant(ctx.tenantId, async (tx) => {
     const base = {
       title: d.title, all_day: d.allDay ?? false, location: d.location ?? null, description: d.description ?? null,
-      organizer_id: ctx.userId, visibility: d.visibility ?? "everyone", entity: d.entity ?? null, record_id: d.recordId ?? null,
+      organizer_id: ctx.userId, visibility: d.visibility ?? "everyone", entity: d.entity ?? null, record_id: d.recordId ?? null, reminder_minutes: d.reminderMinutes ?? null,
     };
     if (!d.repeat) {
       const ev = await insertRow<Event>(tx, ctx, catalogue, EVENT, { ...base, starts_at: d.startsAt, ends_at: d.endsAt });
@@ -135,6 +137,9 @@ export async function updateEvent(ctx: Ctx, id: string, raw: Partial<EventInput>
       if (d.location !== undefined) patch.location = d.location;
       if (d.description !== undefined) patch.description = d.description;
       if (d.visibility !== undefined) patch.visibility = d.visibility;
+      if (d.reminderMinutes !== undefined) { patch.reminder_minutes = d.reminderMinutes; patch.reminded_at = null; }
+      // A moved meeting is reminded about again at its new time.
+      if (startShift !== null && startShift !== "00:00:00") patch.reminded_at = null;
       const ev = Object.keys(patch).length ? await updateRow<Event>(tx, ctx, catalogue, EVENT, t.id, patch) : t;
       if (d.attendeeIds) await setAttendeesTx(tx, ctx, ev, d.attendeeIds, i === 0);
       if (i === 0) result = ev;
@@ -163,7 +168,7 @@ export async function respond(ctx: Ctx, eventId: string, status: Exclude<Attenda
   });
 }
 
-const SELECT = `SELECT e.id, e.title, e.starts_at::text, e.ends_at::text, e.all_day, e.location, e.description, e.organizer_id, e.visibility, e.entity, e.record_id, e.series_id, e.repeat, e.created_at::text, e.updated_at::text, o.name AS organizer_name`;
+const SELECT = `SELECT e.id, e.title, e.starts_at::text, e.ends_at::text, e.all_day, e.location, e.description, e.organizer_id, e.visibility, e.entity, e.record_id, e.series_id, e.repeat, e.reminder_minutes, e.created_at::text, e.updated_at::text, o.name AS organizer_name`;
 
 async function attendeesOf(tx: Tx, ids: string[]): Promise<Map<string, Attendee[]>> {
   const out = new Map<string, Attendee[]>();
@@ -220,5 +225,24 @@ export async function listColleagues(ctx: Ctx): Promise<{ id: string; name: stri
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, EVENT, "read");
     return (await tx.query("SELECT id, name FROM app_user WHERE is_active ORDER BY name")).rows as { id: string; name: string }[];
+  });
+}
+
+/**
+ * Mail everyone who has not declined a meeting that is within its reminder time, once. A meeting that already started more than an hour ago
+ * is skipped (a reminder that late is noise), so switching the job on late does not mail about the past.
+ */
+export async function sendDueReminders(tenantId: string): Promise<number> {
+  return withTenant(tenantId, async (tx) => {
+    const due = (await tx.query(
+      `UPDATE cal_event SET reminded_at = now()
+        WHERE reminder_minutes IS NOT NULL AND reminded_at IS NULL AND starts_at - make_interval(mins => reminder_minutes) <= now() AND starts_at > now()
+        RETURNING id, title, starts_at::text, all_day, location`,
+    )).rows as { id: string; title: string; starts_at: string; all_day: boolean; location: string | null }[];
+    for (const ev of due) {
+      const people = (await tx.query("SELECT u.email FROM cal_attendee a JOIN app_user u ON u.id = a.user_id AND u.is_active WHERE a.event_id = $1 AND a.status <> 'declined'", [ev.id])).rows as { email: string }[];
+      for (const p of people) if (p.email) await queueMail(tx, tenantId, { to: p.email, subject: `Reminder: ${ev.title}`, text: `"${ev.title}" starts on ${when(ev.starts_at, ev.all_day)}${ev.location ? ` at ${ev.location}` : ""}.` });
+    }
+    return due.length;
   });
 }

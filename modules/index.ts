@@ -80,6 +80,7 @@ import "./approvals/hooks";
 import "./projects_billing/hooks";
 import "./expenses_accounting/hooks";
 import "./subscriptions/jobs";
+import "./calendar/jobs";
 import "./maintenance/jobs";
 import "./hr/jobs";
 import "./documents/jobs";

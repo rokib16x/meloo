@@ -43,4 +43,9 @@ export const calendar: Record<string, string> = {
   "Apply the change to": "পরিবর্তন প্রযোজ্য হবে",
   "This meeting only": "শুধু এই মিটিং",
   "This and the following meetings": "এটি ও পরের মিটিংগুলো",
+  "Remind people": "মানুষকে মনে করিয়ে দিন",
+  "No reminder": "কোনো রিমাইন্ডার নেই",
+  "15 minutes before": "১৫ মিনিট আগে",
+  "1 hour before": "১ ঘণ্টা আগে",
+  "1 day before": "১ দিন আগে",
 };

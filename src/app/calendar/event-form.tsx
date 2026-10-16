@@ -27,6 +27,7 @@ export async function EventForm({ action, event, colleagues, me, submit, default
       <label>{t("Location")}<input name="location" maxLength={200} defaultValue={event?.location ?? ""} /></label>
       <label>{t("Description")}<textarea name="description" rows={3} maxLength={2000} defaultValue={event?.description ?? ""} /></label>
       <label>{t("Who can see it")}<select name="visibility" defaultValue={event?.visibility ?? "everyone"}><option value="everyone">{t("Everyone with the calendar")}</option><option value="private">{t("Only the people invited")}</option></select></label>
+      <label>{t("Remind people")}<select name="reminderMinutes" defaultValue={event?.reminder_minutes ? String(event.reminder_minutes) : ""}><option value="">{t("No reminder")}</option><option value="15">{t("15 minutes before")}</option><option value="60">{t("1 hour before")}</option><option value="1440">{t("1 day before")}</option></select></label>
       {!event && (
         <fieldset><legend>{t("Repeat")}</legend>
           <label>{t("Repeats")}<select name="repeat" defaultValue=""><option value="">{t("Does not repeat")}</option><option value="daily">{t("Every day")}</option><option value="weekly">{t("Every week")}</option><option value="biweekly">{t("Every two weeks")}</option><option value="monthly">{t("Every month")}</option></select></label>

@@ -20,6 +20,7 @@ function fields(f: FormData) {
     title: str(f, "title"), allDay, startsAt: utc(allDay ? start.slice(0, 10) : start), endsAt: utc(allDay ? end.slice(0, 10) : end),
     location: str(f, "location"), description: str(f, "description"), visibility: str(f, "visibility") === "private" ? ("private" as const) : ("everyone" as const),
     attendeeIds: f.getAll("attendeeIds").map(String),
+    reminderMinutes: str(f, "reminderMinutes"),
   };
 }
 
