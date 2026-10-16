@@ -3,7 +3,7 @@ import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
 import { queueMail } from "../mail/outbox";
 import { renderMail } from "../mail/templates";
-import { checkPasswordPolicy } from "./password";
+import { checkPasswordPolicy, PasswordPolicyError } from "./password";
 import { setPasswordTx } from "./session";
 
 export const RESET_TTL_MS = 60 * 60 * 1000;
@@ -71,12 +71,18 @@ export async function completePasswordReset(token: string, newPassword: string):
   if (!p) return "invalid";
   const problem = checkPasswordPolicy(newPassword);
   if (problem) return problem;
-  return withTenant(p[0], async (tx) => {
-    const row = await findToken(tx, p[1]);
-    if (!row) return "invalid";
-    await tx.query("UPDATE password_reset SET used_at = now() WHERE id = $1", [row.id]);
-    await setPasswordTx(tx, p[0], row.user_id, newPassword, false);
-    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'password.reset_done','user',$3)", [p[0], row.user_id, row.user_id]);
-    return "ok";
-  });
+  try {
+    return await withTenant(p[0], async (tx) => {
+      const row = await findToken(tx, p[1]);
+      if (!row) return "invalid";
+      await tx.query("UPDATE password_reset SET used_at = now() WHERE id = $1", [row.id]);
+      await setPasswordTx(tx, p[0], row.user_id, newPassword, false);
+      await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id) VALUES ($1,$2,'password.reset_done','user',$3)", [p[0], row.user_id, row.user_id]);
+      return "ok";
+    });
+  } catch (e) {
+    // The link is not used up: the person can try again with a stronger password.
+    if (e instanceof PasswordPolicyError) return e.message;
+    throw e;
+  }
 }

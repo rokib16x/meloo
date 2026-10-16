@@ -24,7 +24,7 @@ Built so far (v1): the declared-resource engine (sections 3 to 6 and 9, without 
 | Owner | Each token acts as one user (a service user is the usual choice). Deactivating the user kills the token at once (exists). |
 | Expiry and rotation | Optional `expiresAt`; `POST /api/v1/api-tokens/{id}/rotate` returns a new secret and keeps the old valid for a grace period (default 24 h). |
 | Network | Optional IP allowlist per token. |
-| OAuth 2 | For third-party apps: client-credentials grant (`POST /api/oauth/token`) for server-to-server; authorization-code with PKCE later, so a person can grant an app limited scopes without sharing a password. |
+| OAuth 2 | Client-credentials grant is built: `POST /api/oauth/token` (form-encoded, client id and secret in the body or an HTTP Basic header) returns a bearer token that lasts an hour, narrower scopes allowed, never wider; a client acts as the administrator who made it. Clients are made and revoked under Settings, API and webhooks; revoking ends the tokens it issued. Token requests are rate limited per client. Authorization-code with PKCE comes later, so a person can grant an app limited scopes without sharing a password. |
 | Rate limit | 600 requests per minute per person (exists) with `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `Retry-After`. Heavy endpoints (reports, exports) have their own lower limit. |
 | CORS | Off by default; per-company list of allowed origins for browser integrations. |
 | Tenancy | The company id is inside the token. There is no way to name another company in a request. |

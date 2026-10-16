@@ -13,8 +13,10 @@ import { createOutlet, updateOutlet } from "@/platform/org/outlets";
 import { OrgError } from "@/platform/org/outlets";
 import { resetTemplate, saveTemplate } from "@/platform/mail/templates";
 import { createApiToken, revokeApiToken } from "@/platform/api/tokens";
+import { createApiClient, revokeApiClient } from "@/platform/api/oauth";
 import { createWebhook, deleteWebhook, setWebhookActive } from "@/platform/webhooks";
 import { deleteRule, saveRule, type Condition } from "@/platform/automation/service";
+import { setPolicy } from "@/platform/auth/policy";
 import { failure, type Result } from "../ui/result";
 import { getT } from "@/i18n/server";
 
@@ -295,4 +297,34 @@ export async function deleteRuleAction(_p: Result, form: FormData): Promise<Resu
   }
   revalidatePath("/settings/automation");
   return { ok: true, message: t("Deleted.") };
+}
+
+export async function savePolicyAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
+  const s = await requireGroup("base.security_admin");
+  const idle = str(form, "idleMinutes").trim();
+  try {
+    await setPolicy(s, { minLength: Number(str(form, "minLength") || 10), requireMixedCase: form.get("requireMixedCase") === "on", requireDigit: form.get("requireDigit") === "on", requireSymbol: form.get("requireSymbol") === "on", idleMinutes: idle === "" ? null : Number(idle) });
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/settings/policy");
+  return { ok: true, message: t("Saved.") };
+}
+
+export async function createClientAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
+  const a = await actor();
+  try {
+    const c = await createApiClient(a, str(form, "name"), str(form, "scope") === "write" ? "write" : "read", ids(form, "areas"));
+    revalidatePath("/settings/api");
+    return { ok: true, message: t("Copy these now, the secret is not shown again. Client id: {id} Secret: {secret}", { id: c.clientId, secret: c.clientSecret }) };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+export async function revokeClientAction(form: FormData): Promise<void> {
+  await revokeApiClient(await actor(), str(form, "id"));
+  revalidatePath("/settings/api");
 }

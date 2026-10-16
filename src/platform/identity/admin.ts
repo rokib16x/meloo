@@ -1,6 +1,6 @@
 import type { Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
-import { checkPasswordPolicy } from "../auth/password";
+import { checkPasswordPolicy, PasswordPolicyError } from "../auth/password";
 import { setPasswordTx } from "../auth/session";
 import { INVITE_TTL_MS, issueLinkTx } from "../auth/reset";
 import { queueMail } from "../mail/outbox";
@@ -53,9 +53,14 @@ async function asAdmin<T>(actor: Ctx, fn: (tx: Tx) => Promise<T>, opts: { mutate
   return withTenant(actor.tenantId, async (tx) => {
     await assertGroup(tx, actor.userId, SECURITY_ADMIN);
     if (opts.mutates) await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`identity:${actor.tenantId}`]);
-    const result = await fn(tx);
-    if (opts.mutates) await assertAdminsRemain(tx);
-    return result;
+    try {
+      const result = await fn(tx);
+      if (opts.mutates) await assertAdminsRemain(tx);
+      return result;
+    } catch (e) {
+      if (e instanceof PasswordPolicyError) throw new IdentityError(e.message);
+      throw e;
+    }
   });
 }
 

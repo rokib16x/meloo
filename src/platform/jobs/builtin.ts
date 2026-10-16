@@ -26,6 +26,7 @@ defineJob({
       await tx.query("DELETE FROM outbox WHERE status = 'sent' AND sent_at < now() - interval '30 days'");
       await tx.query("DELETE FROM job WHERE status = 'done' AND finished_at < now() - interval '14 days'");
       await tx.query("DELETE FROM api_event WHERE at < now() - interval '30 days'");
+      await tx.query("DELETE FROM api_token WHERE expires_at IS NOT NULL AND expires_at < now() - interval '1 day'");
     });
     await purgeRemovedFiles(tenantId);
     await withAdmin((tx) => tx.query("DELETE FROM rate_limit WHERE window_start < now() - interval '2 days'"));

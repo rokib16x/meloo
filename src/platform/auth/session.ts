@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { appPool, type Tx } from "../db/pool";
 import { withTenant } from "../db/tx";
-import { checkPasswordPolicy, hashPassword, verifyPassword } from "./password";
+import { checkPasswordPolicy, hashPassword, PasswordPolicyError, verifyPassword } from "./password";
+import { loadPolicyTx } from "./policy";
 import { sign, unsign } from "./secrets";
 import { hasTwoFactorTx, verifySecondFactorTx } from "./twofactor";
 import { rateKey, rateLimit } from "../security/ratelimit";
@@ -29,8 +30,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Set a user's password inside an existing transaction (also ends all their sessions). */
 export async function setPasswordTx(tx: Tx, tenantId: string, userId: string, password: string, mustChange = false): Promise<void> {
-  const problem = checkPasswordPolicy(password);
-  if (problem) throw new Error(problem);
+  const problem = checkPasswordPolicy(password, await loadPolicyTx(tx));
+  if (problem) throw new PasswordPolicyError(problem);
   const hash = await hashPassword(password);
   {
     const r = await tx.query(
@@ -52,12 +53,17 @@ export async function setPassword(tenantId: string, userId: string, password: st
 export async function changeOwnPassword(user: SessionUser, current: string, next: string): Promise<"ok" | "wrong_password" | string> {
   const problem = checkPasswordPolicy(next);
   if (problem) return problem;
-  return withTenant(user.tenantId, async (tx) => {
-    const r = await tx.query("SELECT password_hash FROM app_user WHERE id = $1 FOR UPDATE", [user.userId]);
-    if (!(await verifyPassword(current, r.rows[0]?.password_hash ?? null))) return "wrong_password";
-    await setPasswordTx(tx, user.tenantId, user.userId, next, false);
-    return "ok";
-  });
+  try {
+    return await withTenant(user.tenantId, async (tx) => {
+      const r = await tx.query("SELECT password_hash FROM app_user WHERE id = $1 FOR UPDATE", [user.userId]);
+      if (!(await verifyPassword(current, r.rows[0]?.password_hash ?? null))) return "wrong_password";
+      await setPasswordTx(tx, user.tenantId, user.userId, next, false);
+      return "ok";
+    });
+  } catch (e) {
+    if (e instanceof PasswordPolicyError) return e.message;
+    throw e;
+  }
 }
 
 export type LoginResult = { kind: "session"; login: Login } | { kind: "second_factor"; challenge: string };
@@ -149,11 +155,13 @@ export async function resolveSession(token: string | undefined): Promise<Session
   if (!tenantId || !secret || !UUID.test(tenantId)) return null;
   return withTenant(tenantId, async (tx) => {
     const r = await tx.query(
-      `SELECT u.id, u.name, u.email, u.must_change_password FROM session s JOIN app_user u ON u.id = s.user_id
-        WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active`,
+      `SELECT u.id, u.name, u.email, u.must_change_password FROM session s JOIN app_user u ON u.id = s.user_id LEFT JOIN auth_policy p ON p.tenant_id = s.tenant_id
+        WHERE s.token_hash = $1 AND s.expires_at > now() AND u.is_active AND (p.idle_minutes IS NULL OR s.last_seen_at > now() - make_interval(mins => p.idle_minutes))`,
       [sha256(secret)],
     );
     const u = r.rows[0];
+    // Using the system keeps a session alive: note it, at most once a minute.
+    if (u) await tx.query("UPDATE session SET last_seen_at = now() WHERE token_hash = $1 AND last_seen_at < now() - interval '1 minute'", [sha256(secret)]);
     return u ? { tenantId, userId: u.id as string, name: u.name as string, email: u.email as string, mustChangePassword: u.must_change_password as boolean } : null;
   });
 }

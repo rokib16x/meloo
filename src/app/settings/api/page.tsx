@@ -2,11 +2,12 @@ import Link from "next/link";
 import { allResources } from "@/platform/api/registry";
 import { areaOf } from "@/platform/api/events";
 import { listApiTokens } from "@/platform/api/tokens";
+import { listApiClients } from "@/platform/api/oauth";
 import { requireGroup } from "@/platform/auth/next";
 import { listWebhooks, WEBHOOK_EVENTS } from "@/platform/webhooks";
 import { Form } from "../../ui/form";
 import { when } from "../../ui/time";
-import { createTokenAction, createWebhookAction, deleteWebhookAction, revokeTokenAction, toggleWebhookAction } from "../actions";
+import { createClientAction, createTokenAction, createWebhookAction, deleteWebhookAction, revokeClientAction, revokeTokenAction, toggleWebhookAction } from "../actions";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function ApiPage() {
   const s = await requireGroup("base.security_admin");
   const a = { tenantId: s.tenantId, userId: s.userId };
   const areas = [...new Set(allResources().map((r) => areaOf(r.entity)))].sort();
-  const [tokens, hooks] = await Promise.all([listApiTokens(a), listWebhooks(a)]);
+  const [tokens, hooks, clients] = await Promise.all([listApiTokens(a), listWebhooks(a), listApiClients(a)]);
   return (
     <main>
       <p><Link href="/settings">← {t("Settings")}</Link></p>
@@ -38,6 +39,25 @@ export default async function ApiPage() {
       </table></div>
       <div className="card" style={{ maxWidth: 520 }}>
         <Form action={createTokenAction} submit={t("Create token")}><label>{t("Name")}<input name="name" required placeholder={t("Accounting export")} /></label><label>{t("Access")}<select name="scope"><option value="read">{t("Read only")}</option><option value="write">{t("Read and write (create products and contacts)")}</option></select></label>
+          <fieldset><legend>{t("Limit to these areas (none ticked: everything you can use)")}</legend><div className="checks">{areas.map((x) => <label key={x}><span><input type="checkbox" name="areas" value={x} /> {x}</span></label>)}</div></fieldset></Form>
+      </div>
+
+      <h2>{t("OAuth clients")}</h2>
+      <p className="muted">{t("For a server that signs in by itself: it posts grant_type=client_credentials with its client id and secret to /api/oauth/token and gets a token that lasts an hour. It acts as you, with your permissions, and can be limited to read access or some areas.")}</p>
+      <div className="scroll"><table className="data">
+        <thead><tr><th>{t("Name")}</th><th>{t("Access")}</th><th>{t("Areas")}</th><th>{t("Acts as")}</th><th>{t("Created")}</th><th>{t("Last used")}</th><th /></tr></thead>
+        <tbody>
+          {clients.map((k) => (
+            <tr key={k.id}>
+              <td>{k.name}</td><td>{k.scope === "write" ? t("Read and write") : t("Read only")}</td><td>{k.areas.length ? k.areas.join(", ") : t("Everything you can use")}</td><td>{k.user_name}</td><td>{when(k.created_at)}</td><td>{k.last_used_at ? when(k.last_used_at) : t("Never")}</td>
+              <td>{k.revoked_at ? <span className="badge bad">{t("Revoked")}</span> : <form action={revokeClientAction}><input type="hidden" name="id" value={k.id} /><button className="btn ghost" type="submit">{t("Revoke")}</button></form>}</td>
+            </tr>
+          ))}
+          {clients.length === 0 && <tr><td colSpan={7} className="muted">{t("No OAuth clients yet.")}</td></tr>}
+        </tbody>
+      </table></div>
+      <div className="card" style={{ maxWidth: 520 }}>
+        <Form action={createClientAction} submit={t("Create client")}><label>{t("Name")}<input name="name" required placeholder={t("Warehouse scanner")} /></label><label>{t("Access")}<select name="scope"><option value="read">{t("Read only")}</option><option value="write">{t("Read and write (create products and contacts)")}</option></select></label>
           <fieldset><legend>{t("Limit to these areas (none ticked: everything you can use)")}</legend><div className="checks">{areas.map((x) => <label key={x}><span><input type="checkbox" name="areas" value={x} /> {x}</span></label>)}</div></fieldset></Form>
       </div>
 

@@ -47,7 +47,7 @@ export async function resolveApiToken(header: string | null): Promise<(SessionUs
   return withTenant(tenantId, async (tx) => {
     const r = await tx.query(
       `UPDATE api_token t SET last_used_at = now() FROM app_user u
-        WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND u.id = t.user_id AND u.is_active
+        WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now()) AND u.id = t.user_id AND u.is_active
         RETURNING u.id, u.name, u.email, t.scope, t.areas`,
       [sha256(m[2]!)],
     );

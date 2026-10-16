@@ -52,7 +52,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Point of sale** (`point_of_sale`, `pos_*`, 31 addons) | Done (large) | Bill splitting by item, refund to gift card, self-order kiosk (`pos_self_order`), more payment terminals | P2 |
 | **Dashboards and spreadsheet** (`spreadsheet*`, `board`) | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
 | **Data tools** (`base_import`, `data_recycle`, `base_automation`) | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
-| **Auth and security** (`auth_totp`, `auth_oauth`, `auth_ldap`, `auth_passkey`, `auth_password_policy`, `auth_timeout`) | Partial: 2FA, reset | OAuth login (Google, Microsoft), LDAP, passkeys, password policy, session timeout | P1 |
+| **Auth and security** (`auth_totp`, `auth_oauth`, `auth_ldap`, `auth_passkey`, `auth_password_policy`, `auth_timeout`) | Partial: 2FA, reset, password policy, session timeout | OAuth login (Google, Microsoft), LDAP, passkeys | P1 |
 | **IoT and printers** (`iot_*`, `printer`) | Missing | Scale, printers, scanners boxes | P3 |
 | **Studio-style customisation** (Enterprise Studio) | Partial: custom fields | Custom views, custom models, report editor | P3 |
 | **Multi-company and outlets** | Done | Inter-company rules | P3 |
@@ -107,7 +107,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
 3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
 4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.
-5. SSO (OIDC, SAML), OAuth for the API, atomic batch endpoint, password policy and session timeout.
+5. ~~OAuth client credentials for the API, password policy and session timeout~~ done; still to do: SSO (OIDC, SAML), authorization-code with PKCE, atomic batch endpoint.
 6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; still to do: lead conversion into account plus contact plus opportunity in one step, web-to-lead form, email-to-lead.
 7. Sales depth: ~~commissions~~ done; still to do: kits, delivery methods and carriers, volume discounts.
 8. Inventory depth: multi-step routes, removal rules, packages, FIFO and standard costing, barcode screens, dropship.

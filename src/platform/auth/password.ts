@@ -14,9 +14,18 @@ const derive = (password: string, salt: Buffer, n: number, r: number, p: number)
     scryptCb(password.normalize("NFKC"), salt, KEYLEN, opts, (err, key) => (err ? reject(err) : resolve(key)));
   });
 
-export function checkPasswordPolicy(password: string): string | null {
-  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+/** What a company asks of passwords on top of the baseline. */
+export interface PasswordPolicy { minLength: number; requireMixedCase: boolean; requireDigit: boolean; requireSymbol: boolean }
+export const DEFAULT_POLICY: PasswordPolicy = { minLength: MIN_PASSWORD_LENGTH, requireMixedCase: false, requireDigit: false, requireSymbol: false };
+/** A password that breaks the company's policy; the message says how. */
+export class PasswordPolicyError extends Error {}
+
+export function checkPasswordPolicy(password: string, policy: PasswordPolicy = DEFAULT_POLICY): string | null {
+  if (password.length < Math.max(policy.minLength, MIN_PASSWORD_LENGTH)) return `Use at least ${Math.max(policy.minLength, MIN_PASSWORD_LENGTH)} characters.`;
   if (Buffer.byteLength(password) > 1024) return "Password is too long.";
+  if (policy.requireMixedCase && !(/\p{Ll}/u.test(password) && /\p{Lu}/u.test(password))) return "Use both capital and small letters.";
+  if (policy.requireDigit && !/\d/.test(password)) return "Include at least one digit.";
+  if (policy.requireSymbol && !/[^\p{L}\p{N}\s]/u.test(password)) return "Include at least one symbol, such as ! or #.";
   return null;
 }
 
