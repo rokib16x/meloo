@@ -11,6 +11,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/projects": { icon: "projects", color: "#0d9488", sections: [{ label: "Projects", href: "/projects" }, { label: "Tasks", href: "/projects/tasks" }, { label: "Timesheet", href: "/projects/time" }, { label: "Setup", href: "/projects/setup" }] },
   "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Attendance", href: "/hr/attendance" }, { label: "Setup", href: "/hr/setup" }] },
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
+  "/planning": { icon: "planning", color: "#4338ca", sections: [{ label: "Schedule", href: "/planning" }, { label: "Setup", href: "/planning/setup" }] },
   "/payroll": { icon: "payroll", color: "#9a3412", sections: [{ label: "Payslips", href: "/payroll" }, { label: "Pay runs", href: "/payroll/runs" }, { label: "Contracts", href: "/payroll/contracts" }, { label: "Setup", href: "/payroll/setup" }] },
   "/quality": { icon: "quality", color: "#15803d", sections: [{ label: "Checks", href: "/quality" }, { label: "What to check", href: "/quality/points" }] },
   "/knowledge": { icon: "knowledge", color: "#0f766e", sections: [{ label: "Articles", href: "/knowledge" }] },

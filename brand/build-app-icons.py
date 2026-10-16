@@ -239,6 +239,11 @@ def payroll(p):
     return (rr(60, 88, 136, 92, 12, p.F) + rr(60, 112, 136, 14, 0, p.K) + circ(128, 152, 18, p.L) + rr(76, 66, 104, 14, 7, p.L))
 
 
+def planning(p):
+    return (rr(58, 72, 140, 124, 14, p.F) + rr(58, 72, 140, 28, 0, p.K) + rr(80, 118, 26, 20, 5, p.L) + rr(115, 118, 26, 20, 5, p.L) + rr(150, 118, 26, 20, 5, p.L)
+            + rr(80, 150, 26, 20, 5, p.L) + rr(115, 150, 26, 20, 5, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -275,6 +280,7 @@ ICONS = {
     "knowledge": ("Knowledge", "#0f766e", knowledge),
     "quality": ("Quality", "#15803d", quality),
     "payroll": ("Payroll", "#9a3412", payroll),
+    "planning": ("Planning", "#4338ca", planning),
 }
 
 

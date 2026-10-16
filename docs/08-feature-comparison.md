@@ -36,6 +36,10 @@ Done: bills of materials with cost roll-up, manufacturing orders (draft, confirm
 
 Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
 
+## Planning
+
+Done: weekly shifts, roles, publish, open shifts and claiming, clash and time-off checks, copy week, planned hours. Missing: templates, swap requests, availability, planning by project or resource.
+
 ## Payroll
 
 Done: contracts, components, pay runs and payslips with unpaid leave, accounting entries on confirm and payment, own-payslip access. Missing: tax tables and slabs, overtime pay, loans and advances, payslip email, bank transfer files, end-of-service.
