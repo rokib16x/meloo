@@ -184,4 +184,8 @@ export const hr: Record<string, string> = {
   "Time off reports": "ছুটির প্রতিবেদন",
   "Time off type": "ছুটির ধরন",
   "Waiting days": "অপেক্ষমাণ দিন",
+  "By pay component": "বেতনের উপাদান অনুযায়ী",
+  "Earning": "আয়",
+  "Pay component": "বেতনের উপাদান",
+  "Payslip analysis": "পে-স্লিপ বিশ্লেষণ",
 };
