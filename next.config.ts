@@ -19,6 +19,8 @@ const config: NextConfig = {
   // The platform reads module migration files from disk and uses `pg`; keep them out of the bundler.
   serverExternalPackages: ["pg", "nodemailer"],
   poweredByHeader: false,
+  // Checking a build (MELOO_DIST_DIR=.next-check next build) must not overwrite the folder a running dev server uses.
+  distDir: process.env.MELOO_DIST_DIR || ".next",
   async headers() {
     return [
       {

@@ -11,6 +11,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/projects": { icon: "projects", color: "#0d9488", sections: [{ label: "Projects", href: "/projects" }, { label: "Tasks", href: "/projects/tasks" }, { label: "Timesheet", href: "/projects/time" }, { label: "Setup", href: "/projects/setup" }] },
   "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Attendance", href: "/hr/attendance" }, { label: "Setup", href: "/hr/setup" }] },
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
+  "/recruitment": { icon: "recruitment", color: "#be185d", sections: [{ label: "Applicants", href: "/recruitment" }, { label: "Openings", href: "/recruitment/openings" }, { label: "Setup", href: "/recruitment/setup" }] },
   "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Plans", href: "/subscriptions/plans" }] },
   "/helpdesk": { icon: "helpdesk", color: "#0369a1", sections: [{ label: "Overview", href: "/helpdesk" }, { label: "Tickets", href: "/helpdesk/tickets" }, { label: "Setup", href: "/helpdesk/setup" }] },
   "/manufacturing": { icon: "manufacturing", color: "#4d7c0f", sections: [{ label: "Orders", href: "/manufacturing" }, { label: "Bills of materials", href: "/manufacturing/boms" }] },

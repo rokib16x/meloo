@@ -7,7 +7,7 @@ Modular business platform (see README and `docs/`). TypeScript, Next.js, direct 
 - `npm run db:migrate`: apply all module migrations (idempotent, checksummed).
 - `npm run meloo -- <cmd>`: tenant, user and module CLI. `npm run seed:dev` makes a demo company with logins (see `scripts/seed-dev.ts`).
 - `npm test`: vitest; DB tests need `db:up`. They run in a separate `meloo_test` database (made by `tests/global-setup.ts`) and TRUNCATE its `tenant` table, so the demo company in `meloo` survives.
-- `npm run typecheck`, `npm run build`.
+- `npm run typecheck`, `npm run build`. To check a build while the dev server runs, use `MELOO_DIST_DIR=.next-check npx next build` (a plain build overwrites the dev server's `.next` and breaks its server actions).
 
 ## Rules that matter
 - Every tenant table has `tenant_id`, RLS enabled and FORCED, policy `tenant_id = app_tenant()`. New tables copy `modules/notes/migrations/0001_note.sql`.

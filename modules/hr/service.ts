@@ -93,13 +93,16 @@ function employeeColumns(d: Partial<z.output<typeof employeeInput>>): Record<str
   return c;
 }
 
-export async function createEmployee(ctx: Ctx, raw: EmployeeInput): Promise<Employee> {
+/** Inside the caller's transaction, so a hire elsewhere (recruitment) and the new employee record commit together. */
+export async function createEmployeeTx(tx: Tx, ctx: Ctx, raw: EmployeeInput): Promise<Employee> {
   const d = check(employeeInput, raw, UserError);
-  return withTenant(ctx.tenantId, async (tx) => {
-    const emp = await insertRow<Employee>(tx, ctx, catalogue, EMP, { ...employeeColumns(d), number: await nextNumber(tx, ctx.tenantId, "hr.employee", "E"), created_by: ctx.userId });
-    await tx.query("INSERT INTO hr_employee_private (tenant_id, employee_id, user_id) VALUES ($1,$2,$3)", [ctx.tenantId, emp.id, emp.user_id]);
-    return emp;
-  }).catch((e) => {
+  const emp = await insertRow<Employee>(tx, ctx, catalogue, EMP, { ...employeeColumns(d), number: await nextNumber(tx, ctx.tenantId, "hr.employee", "E"), created_by: ctx.userId });
+  await tx.query("INSERT INTO hr_employee_private (tenant_id, employee_id, user_id) VALUES ($1,$2,$3)", [ctx.tenantId, emp.id, emp.user_id]);
+  return emp;
+}
+
+export async function createEmployee(ctx: Ctx, raw: EmployeeInput): Promise<Employee> {
+  return withTenant(ctx.tenantId, (tx) => createEmployeeTx(tx, ctx, raw)).catch((e) => {
     if (uniqueViolation(e)?.includes("user_id")) throw new UserError("That sign-in account already belongs to another employee.");
     return friendly(e);
   });

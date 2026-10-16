@@ -32,6 +32,10 @@ Missing: putaway and removal rules, packages and pallets, barcode scanning scree
 
 Done: bills of materials with cost roll-up, manufacturing orders (draft, confirmed, done), parts availability, consumption by earliest expiry, finished goods valued at the parts' cost, work-in-progress account. Missing: work centres and operations, routings, by-products, partial production, unbuild, planning boards, shop-floor screen.
 
+## Recruitment
+
+Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
+
 ## Subscriptions
 
 Done: plans, subscriptions with lines, start, pause, resume, close, scheduled invoicing with catch-up (draft or automatic posting), bill now, end dates, monthly recurring revenue. Missing: renewal and upsell quotes, charging by payment token, retention and cohort reports, close reasons list.

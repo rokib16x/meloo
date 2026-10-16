@@ -215,6 +215,11 @@ def subscriptions(p):
             + circ(128, 128, 14, p.L))
 
 
+def recruitment(p):
+    return (circ(112, 90, 26, p.F) + path("M62 182C64 146 86 130 112 130C138 130 160 146 162 182Z", p.F, 8)
+            + circ(176, 150, 28, p.L) + line("M164 150L173 159L190 140", p.K, 9))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -246,6 +251,7 @@ ICONS = {
     "helpdesk": ("Helpdesk", "#0369a1", helpdesk),
     "manufacturing": ("Manufacturing", "#4d7c0f", manufacturing),
     "subscriptions": ("Subscriptions", "#7c3aed", subscriptions),
+    "recruitment": ("Recruitment", "#be185d", recruitment),
 }
 
 
