@@ -40,4 +40,12 @@ export const recruitment: Record<string, string> = {
   "Department": "বিভাগ",
   "Open": "খোলা",
   "Closed": "বন্ধ",
+  "Applicant analysis": "আবেদনকারী বিশ্লেষণ",
+  "By opening": "পদ অনুযায়ী",
+  "By refusal reason": "প্রত্যাখ্যানের কারণ অনুযায়ী",
+  "By source": "উৎস অনুযায়ী",
+  "Days to hire": "নিয়োগে দিন",
+  "Hire rate %": "নিয়োগের হার %",
+  "Opening": "পদ",
+  "Reason for refusing": "প্রত্যাখ্যানের কারণ",
 };

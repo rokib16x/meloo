@@ -60,6 +60,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/documents": { icon: "documents", color: "#475569", sections: [{ label: "Documents", href: "/documents" }, { label: "Trash", href: "/documents/trash" }, { label: "Setup", href: "/documents/setup" }] },
   "/recruitment": withMenus("recruitment", "#be185d", [
     { label: "Applications", groups: [{ items: [{ label: "Applicants", href: "/recruitment" }, { label: "Openings", href: "/recruitment/openings" }] }] },
+    { label: "Reporting", groups: [{ heading: "Applicant analysis", items: [{ label: "By opening", href: "/recruitment/reports/opening" }, { label: "By stage", href: "/recruitment/reports/stage" }, { label: "By month", href: "/recruitment/reports/month" }, { label: "By source", href: "/recruitment/reports/source" }, { label: "By refusal reason", href: "/recruitment/reports/refusal" }] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/recruitment/setup" }] }] },
   ]),
   "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Plans", href: "/subscriptions/plans" }] },
