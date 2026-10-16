@@ -69,4 +69,9 @@ export const crm: Record<string, string> = {
   "expected {amount}": "প্রত্যাশিত {amount}",
   "no reason given": "কারণ দেওয়া হয়নি",
   "website, referral, event…": "ওয়েবসাইট, রেফারেল, ইভেন্ট…",
+  "Deals": "ডিল",
+  "Not set": "নির্ধারিত নয়",
+  "Pipeline report": "পাইপলাইন প্রতিবেদন",
+  "Weighted": "সম্ভাব্যতা অনুযায়ী",
+  "Won and lost": "জেতা ও হারানো",
 };

@@ -21,8 +21,10 @@ function withMenus(icon: string, color: string, menus: NavMenu[]): AppNav {
 export const APP_NAV: Record<string, AppNav> = {
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
   "/crm": withMenus("crm", "#8a3ffc", [
-    { label: "Sales", groups: [{ items: [{ label: "Pipeline", href: "/crm" }, { label: "New lead", href: "/crm/new" }] }] },
-    { label: "Customers", groups: [{ items: [{ label: "Customers", href: "/contacts" }] }] },
+    { label: "Sales", groups: [{ items: [{ label: "Pipeline", href: "/crm" }, { label: "New lead", href: "/crm/new" }, { label: "Customers", href: "/contacts" }] }] },
+    { label: "Reporting", groups: [{ items: [
+      { label: "Forecast", href: "/crm/reports/forecast" }, { label: "Pipeline report", href: "/crm/reports/pipeline" }, { label: "Leads", href: "/crm/reports/leads" }, { label: "Salespersons", href: "/crm/reports/salespersons" }, { label: "Won and lost", href: "/crm/reports/outcome" },
+    ] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Stages, tags and lost reasons", href: "/crm/setup" }] }] },
   ]),
   "/projects": withMenus("projects", "#0d9488", [
