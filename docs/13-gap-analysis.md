@@ -37,7 +37,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Sign** (Enterprise) | Partial: requests, drawn or typed signatures, certificate with file fingerprint | Templates, signing order, fields placed on pages | P3 |
 | **Subscriptions** | Done, with close reasons and a churn report (revenue won and lost per month, and why customers leave) | Renewal and upsell, payment tokens | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
-| **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
+| **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Reminders, appointment booking, availability pages, Google and Outlook sync (repeating meetings done: daily, weekly, every two weeks, monthly; change or remove this one or the following) | P2 |
 | **Discuss and mail** | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
 | **Email marketing** | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
@@ -105,7 +105,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 
 1. ~~Automation actions (field update, email, webhook)~~ done; still to do: create-record action and mail templates by model.
 2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
-3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
+3. ~~Calendar and meetings~~ done, with repeating meetings; still to do: reminders, appointments.
 4. ~~Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment~~ done; still to do: payment tokens, refunds, more gateways.
 5. ~~OAuth client credentials for the API, password policy and session timeout~~ done; still to do: SSO (OIDC, SAML), authorization-code with PKCE, atomic batch endpoint.
 6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; website contact form to lead done; still to do: lead conversion into account plus contact plus opportunity in one step, email-to-lead.

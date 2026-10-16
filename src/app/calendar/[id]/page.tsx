@@ -40,7 +40,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
         <>
           <h2>{t("Change this meeting")}</h2>
           <div className="card"><EventForm action={updateEventAction} event={ev} colleagues={colleagues} me={s.userId} submit={t("Save")} /></div>
-          <Form action={deleteEventAction} submit={t("Delete meeting")} className=""><input type="hidden" name="id" value={ev.id} /></Form>
+          <Form action={deleteEventAction} submit={t("Delete meeting")} className="inline-row"><input type="hidden" name="id" value={ev.id} />{ev.series_id && <select name="scope" defaultValue="one" aria-label={t("Delete")}><option value="one">{t("This meeting only")}</option><option value="following">{t("This and the following meetings")}</option></select>}</Form>
         </>
       )}
     </main>

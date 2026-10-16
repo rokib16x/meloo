@@ -10,10 +10,11 @@ import { catalogue } from "../index";
 
 const EVENT = "calendar.event";
 
+export type Repeat = "daily" | "weekly" | "biweekly" | "monthly";
 export type Attendance = "invited" | "accepted" | "declined" | "tentative";
 export interface Event {
   id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; location: string | null; description: string | null; organizer_id: string;
-  visibility: "everyone" | "private"; entity: string | null; record_id: string | null; created_at: string; updated_at: string;
+  visibility: "everyone" | "private"; entity: string | null; record_id: string | null; series_id: string | null; repeat: Repeat | null; created_at: string; updated_at: string;
 }
 export interface Attendee { user_id: string; name: string; status: Attendance }
 export interface EventView extends Event { organizer_name: string; attendees: Attendee[] }
@@ -35,13 +36,19 @@ const eventInput = z.object({
   attendeeIds: z.array(uuid()).max(100).optional(),
   entity: z.string().trim().max(80).optional().transform((v) => v || null),
   recordId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
+  /** Make the meeting repeat. It ends on the date given, or after the number of times, whichever comes first (at most 60 meetings). */
+  repeat: z.object({
+    every: z.enum(["daily", "weekly", "biweekly", "monthly"], { message: "Choose how often it repeats." }),
+    until: z.union([z.literal(""), z.null(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the last day as a date.")]).transform((v) => v || null).optional(),
+    count: z.union([z.literal(""), z.null(), z.coerce.number().int().min(2, "A repeating meeting happens at least twice.").max(60, "A series holds at most 60 meetings.")]).transform((v) => v || null).optional(),
+  }).optional(),
 });
 export type EventInput = z.input<typeof eventInput>;
 
 const when = (iso: string, allDay: boolean) => (allDay ? iso.slice(0, 10) : new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC");
 
 /** People invited get a message; the organiser is always on the list and has already said yes. */
-async function setAttendeesTx(tx: Tx, ctx: Ctx, ev: Event, ids: string[], notify: boolean): Promise<void> {
+async function setAttendeesTx(tx: Tx, ctx: Ctx, ev: Event, ids: string[], notify: boolean, series?: { every: Repeat; count: number }): Promise<void> {
   const wanted = [...new Set([ev.organizer_id, ...ids])];
   const valid = (await tx.query("SELECT id, email, name FROM app_user WHERE id = ANY($1::uuid[]) AND is_active", [wanted])).rows as { id: string; email: string; name: string }[];
   if (valid.length !== wanted.length) throw new UserError("One of the people invited isn't available.");
@@ -51,42 +58,100 @@ async function setAttendeesTx(tx: Tx, ctx: Ctx, ev: Event, ids: string[], notify
     if (existing.has(u.id)) continue;
     await tx.query("INSERT INTO cal_attendee (tenant_id, event_id, user_id, status) VALUES ($1,$2,$3,$4)", [ctx.tenantId, ev.id, u.id, u.id === ev.organizer_id ? "accepted" : "invited"]);
     if (notify && u.id !== ev.organizer_id && u.email) {
-      await queueMail(tx, ctx.tenantId, { to: u.email, subject: `Invitation: ${ev.title}`, text: `You are invited to "${ev.title}" on ${when(ev.starts_at, ev.all_day)}${ev.location ? ` at ${ev.location}` : ""}.\n\nOpen the calendar to accept or decline.` });
+      await queueMail(tx, ctx.tenantId, { to: u.email, subject: `Invitation: ${ev.title}`, text: `You are invited to "${ev.title}" on ${when(ev.starts_at, ev.all_day)}${ev.location ? ` at ${ev.location}` : ""}.${series ? ` It repeats ${series.every} (${series.count} meetings).` : ""}\n\nOpen the calendar to accept or decline.` });
     }
   }
+}
+
+const STEP: Record<Repeat, string> = { daily: "make_interval(days => n.n)", weekly: "make_interval(weeks => n.n)", biweekly: "make_interval(weeks => 2 * n.n)", monthly: "make_interval(months => n.n)" };
+
+/** The start times of a series: the first, then every step until the end date or the count runs out. Never more than 60. */
+async function occurrencesTx(tx: Tx, startsAt: string, every: Repeat, until: string | null, count: number | null): Promise<string[]> {
+  if (!until && !count) throw new UserError("Say when the repeating ends: a last day or a number of meetings.");
+  const max = Math.min(count ?? 60, 60);
+  const { rows } = await tx.query(
+    `SELECT ($1::timestamptz + ${STEP[every]})::text AS at FROM generate_series(0, $2::int - 1) AS n(n)
+      WHERE $3::date IS NULL OR ($1::timestamptz + ${STEP[every]})::date <= $3::date ORDER BY n.n`,
+    [startsAt, max, until],
+  );
+  return rows.map((r) => r.at as string);
 }
 
 export async function createEvent(ctx: Ctx, raw: EventInput): Promise<Event> {
   const d = check(eventInput, raw, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
-    const ev = await insertRow<Event>(tx, ctx, catalogue, EVENT, {
-      title: d.title, starts_at: d.startsAt, ends_at: d.endsAt, all_day: d.allDay ?? false, location: d.location ?? null, description: d.description ?? null,
+    const base = {
+      title: d.title, all_day: d.allDay ?? false, location: d.location ?? null, description: d.description ?? null,
       organizer_id: ctx.userId, visibility: d.visibility ?? "everyone", entity: d.entity ?? null, record_id: d.recordId ?? null,
-    });
-    await setAttendeesTx(tx, ctx, ev, d.attendeeIds ?? [], true);
-    return ev;
+    };
+    if (!d.repeat) {
+      const ev = await insertRow<Event>(tx, ctx, catalogue, EVENT, { ...base, starts_at: d.startsAt, ends_at: d.endsAt });
+      await setAttendeesTx(tx, ctx, ev, d.attendeeIds ?? [], true);
+      return ev;
+    }
+    const starts = await occurrencesTx(tx, d.startsAt, d.repeat.every, d.repeat.until ?? null, d.repeat.count ?? null);
+    if (starts.length < 2) throw new UserError("That makes only one meeting. Pick a later last day, or don't repeat it.");
+    const length = (await tx.query("SELECT ($2::timestamptz - $1::timestamptz)::text AS d", [d.startsAt, d.endsAt])).rows[0].d as string;
+    const series = (await tx.query("SELECT gen_random_uuid() AS id")).rows[0].id as string;
+    let first: Event | undefined;
+    for (const [i, at] of starts.entries()) {
+      const end = (await tx.query("SELECT ($1::timestamptz + $2::interval)::text AS e", [at, length])).rows[0].e as string;
+      const ev = await insertRow<Event>(tx, ctx, catalogue, EVENT, { ...base, starts_at: at, ends_at: end, series_id: series, repeat: d.repeat.every });
+      // One invitation for the whole series, not one per meeting.
+      await setAttendeesTx(tx, ctx, ev, d.attendeeIds ?? [], i === 0, i === 0 ? { every: d.repeat.every, count: starts.length } : undefined);
+      first ??= ev;
+    }
+    return first!;
   }).catch(friendly);
 }
 
-export async function updateEvent(ctx: Ctx, id: string, raw: Partial<EventInput>): Promise<Event> {
-  const d = check(eventInput.partial(), raw, UserError);
+/** `following` reaches this meeting and every later one of its series; `one` (the default) only this one. */
+export type Scope = "one" | "following";
+
+async function targetsTx(tx: Tx, ctx: Ctx, before: Event, scope: Scope): Promise<Event[]> {
+  if (scope === "one" || !before.series_id) return [before];
+  const ids = (await tx.query("SELECT id FROM cal_event WHERE series_id = $1 AND starts_at >= $2::timestamptz ORDER BY starts_at", [before.series_id, before.starts_at])).rows.map((r) => r.id as string);
+  const out: Event[] = [];
+  for (const id of ids) out.push(await getRow<Event>(tx, ctx, catalogue, EVENT, id)); // each one is checked for access as well
+  return out;
+}
+
+export async function updateEvent(ctx: Ctx, id: string, raw: Partial<EventInput>, scope: Scope = "one"): Promise<Event> {
+  const d = check(eventInput.partial().omit({ repeat: true }), raw, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
     const before = await getRow<Event>(tx, ctx, catalogue, EVENT, id);
-    const patch: Record<string, unknown> = {};
-    if (d.title !== undefined) patch.title = d.title;
-    if (d.startsAt !== undefined) patch.starts_at = d.startsAt;
-    if (d.endsAt !== undefined) patch.ends_at = d.endsAt;
-    if (d.allDay !== undefined) patch.all_day = d.allDay;
-    if (d.location !== undefined) patch.location = d.location;
-    if (d.description !== undefined) patch.description = d.description;
-    if (d.visibility !== undefined) patch.visibility = d.visibility;
-    const ev = Object.keys(patch).length ? await updateRow<Event>(tx, ctx, catalogue, EVENT, id, patch) : before;
-    if (d.attendeeIds) await setAttendeesTx(tx, ctx, ev, d.attendeeIds, true);
-    return ev;
+    const targets = await targetsTx(tx, ctx, before, scope);
+    // Moving the first meeting moves the later ones by the same amount, so a weekly meeting stays weekly.
+    const shift = async (at: string | undefined, was: string): Promise<string | null> => (at === undefined ? null : ((await tx.query("SELECT ($1::timestamptz - $2::timestamptz)::text AS d", [at, was])).rows[0].d as string));
+    const startShift = await shift(d.startsAt, before.starts_at);
+    const endShift = await shift(d.endsAt, before.ends_at);
+    let result = before;
+    for (const [i, t] of targets.entries()) {
+      const patch: Record<string, unknown> = {};
+      if (d.title !== undefined) patch.title = d.title;
+      if (startShift !== null) patch.starts_at = (await tx.query("SELECT ($1::timestamptz + $2::interval)::text AS at", [t.starts_at, startShift])).rows[0].at;
+      if (endShift !== null) patch.ends_at = (await tx.query("SELECT ($1::timestamptz + $2::interval)::text AS at", [t.ends_at, endShift])).rows[0].at;
+      if (d.allDay !== undefined) patch.all_day = d.allDay;
+      if (d.location !== undefined) patch.location = d.location;
+      if (d.description !== undefined) patch.description = d.description;
+      if (d.visibility !== undefined) patch.visibility = d.visibility;
+      const ev = Object.keys(patch).length ? await updateRow<Event>(tx, ctx, catalogue, EVENT, t.id, patch) : t;
+      if (d.attendeeIds) await setAttendeesTx(tx, ctx, ev, d.attendeeIds, i === 0);
+      if (i === 0) result = ev;
+    }
+    return result;
   }).catch(friendly);
 }
 
-export const deleteEvent = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, EVENT, id));
+/** Remove a meeting, or (`following`) this one and the rest of its series. */
+export async function deleteEvent(ctx: Ctx, id: string, scope: Scope = "one"): Promise<number> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const before = await getRow<Event>(tx, ctx, catalogue, EVENT, id);
+    const targets = await targetsTx(tx, ctx, before, scope);
+    for (const t of targets) await deleteRow(tx, ctx, catalogue, EVENT, t.id);
+    return targets.length;
+  });
+}
 
 /** An invited person answers. Only people on the list can answer, and only for themselves. */
 export async function respond(ctx: Ctx, eventId: string, status: Exclude<Attendance, "invited">): Promise<void> {
@@ -98,7 +163,7 @@ export async function respond(ctx: Ctx, eventId: string, status: Exclude<Attenda
   });
 }
 
-const SELECT = `SELECT e.id, e.title, e.starts_at::text, e.ends_at::text, e.all_day, e.location, e.description, e.organizer_id, e.visibility, e.entity, e.record_id, e.created_at::text, e.updated_at::text, o.name AS organizer_name`;
+const SELECT = `SELECT e.id, e.title, e.starts_at::text, e.ends_at::text, e.all_day, e.location, e.description, e.organizer_id, e.visibility, e.entity, e.record_id, e.series_id, e.repeat, e.created_at::text, e.updated_at::text, o.name AS organizer_name`;
 
 async function attendeesOf(tx: Tx, ids: string[]): Promise<Map<string, Attendee[]>> {
   const out = new Map<string, Attendee[]>();

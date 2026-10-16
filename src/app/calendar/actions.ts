@@ -28,7 +28,9 @@ export async function createEventAction(_p: Result, f: FormData): Promise<Result
   let id = "";
   try {
     const d = fields(f);
-    id = (await createEvent(s, { ...d, entity: str(f, "entity"), recordId: str(f, "recordId") })).id;
+    const every = str(f, "repeat");
+    const repeat = every ? { every: every as "daily", until: str(f, "repeatUntil"), count: str(f, "repeatCount") } : undefined;
+    id = (await createEvent(s, { ...d, entity: str(f, "entity"), recordId: str(f, "recordId"), repeat })).id;
     const busy = await busyPeople(s, d.attendeeIds, d.startsAt, d.endsAt, id).catch(() => []);
     revalidatePath("/calendar", "layout");
     redirect(`/calendar/${id}${busy.length ? `?busy=${encodeURIComponent(busy.map((b) => b.name).join(", "))}` : ""}`);
@@ -42,7 +44,7 @@ export async function updateEventAction(_p: Result, f: FormData): Promise<Result
   const s = await requireSession();
   const t = await getT();
   try {
-    await updateEvent(s, str(f, "id"), fields(f));
+    await updateEvent(s, str(f, "id"), fields(f), str(f, "scope") === "following" ? "following" : "one");
   } catch (e) {
     return failure(e);
   }
@@ -53,7 +55,7 @@ export async function updateEventAction(_p: Result, f: FormData): Promise<Result
 export async function deleteEventAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   try {
-    await deleteEvent(s, str(f, "id"));
+    await deleteEvent(s, str(f, "id"), str(f, "scope") === "following" ? "following" : "one");
     revalidatePath("/calendar", "layout");
     redirect("/calendar");
   } catch (e) {

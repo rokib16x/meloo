@@ -34,4 +34,13 @@ export const calendar: Record<string, string> = {
   "Wed": "বুধ",
   "organised by {name}": "আয়োজক {name}",
   "private": "ব্যক্তিগত",
+  "Repeat": "পুনরাবৃত্তি",
+  "Does not repeat": "পুনরাবৃত্ত হয় না",
+  "Every two weeks": "প্রতি দুই সপ্তাহে",
+  "Every month": "প্রতি মাসে",
+  "Until (last day)": "শেষ দিন",
+  "or after this many meetings": "অথবা এতগুলো মিটিংয়ের পর",
+  "Apply the change to": "পরিবর্তন প্রযোজ্য হবে",
+  "This meeting only": "শুধু এই মিটিং",
+  "This and the following meetings": "এটি ও পরের মিটিংগুলো",
 };

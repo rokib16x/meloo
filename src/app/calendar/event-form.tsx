@@ -27,6 +27,16 @@ export async function EventForm({ action, event, colleagues, me, submit, default
       <label>{t("Location")}<input name="location" maxLength={200} defaultValue={event?.location ?? ""} /></label>
       <label>{t("Description")}<textarea name="description" rows={3} maxLength={2000} defaultValue={event?.description ?? ""} /></label>
       <label>{t("Who can see it")}<select name="visibility" defaultValue={event?.visibility ?? "everyone"}><option value="everyone">{t("Everyone with the calendar")}</option><option value="private">{t("Only the people invited")}</option></select></label>
+      {!event && (
+        <fieldset><legend>{t("Repeat")}</legend>
+          <label>{t("Repeats")}<select name="repeat" defaultValue=""><option value="">{t("Does not repeat")}</option><option value="daily">{t("Every day")}</option><option value="weekly">{t("Every week")}</option><option value="biweekly">{t("Every two weeks")}</option><option value="monthly">{t("Every month")}</option></select></label>
+          <label>{t("Until (last day)")}<input type="date" name="repeatUntil" /></label>
+          <label>{t("or after this many meetings")}<input type="number" name="repeatCount" min={2} max={60} /></label>
+        </fieldset>
+      )}
+      {event?.series_id && (
+        <label>{t("Apply the change to")}<select name="scope" defaultValue="one"><option value="one">{t("This meeting only")}</option><option value="following">{t("This and the following meetings")}</option></select></label>
+      )}
       <fieldset><legend>{t("Invite")}</legend>
         {colleagues.filter((c) => c.id !== me).map((c) => <label key={c.id} className="inline"><input type="checkbox" name="attendeeIds" value={c.id} defaultChecked={invited.has(c.id)} /> {c.name}</label>)}
       </fieldset>
