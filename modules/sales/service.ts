@@ -9,6 +9,7 @@ import { UserError, pgCode } from "@/platform/errors";
 import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { redactRows } from "@/platform/security/fields";
 import { catalogue } from "../index";
+import { checkCreditTx } from "./credit";
 import type { Party } from "../contacts/service";
 import type { Product } from "../catalog/service";
 
@@ -222,12 +223,36 @@ export async function confirmSalesOrder(ctx: Ctx, id: string): Promise<SalesOrde
     const n = await tx.query("SELECT count(*)::int AS n FROM sales_line WHERE order_id = $1", [id]);
     if (n.rows[0].n === 0) throw new UserError("Add at least one line first.");
     await loadCustomer(tx, ctx, o.customer_id);
+    const fresh = await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, id);
+    const creditNote = await checkCreditTx(tx, o.customer_id, fresh.total);
+    // Remember what each line cost now, while the order is still a draft, so margins stay true when costs change later.
+    await tx.query("UPDATE sales_line l SET unit_cost = p.cost FROM product p WHERE l.order_id = $1 AND p.id = l.product_id", [id]);
     await emit(tx, ctx, "approval.check", { entity: "sales.order", recordId: id, action: "confirm", amount: o.total, summary: `Sales order ${o.number}` });
     await tx.query("UPDATE sales_order SET status = 'confirmed', confirmed_at = now(), updated_at = now() WHERE id = $1", [id]);
     await tx.query("UPDATE sales_line l SET qty_delivered = l.qty FROM product p WHERE l.order_id = $1 AND p.id = l.product_id AND p.kind = 'service'", [id]);
     await refreshSalesStatus(tx, id);
+    if (creditNote) await tx.query("INSERT INTO record_note (tenant_id, entity, record_id, body, author_id) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, ORDER, id, `Over the credit limit: ${creditNote}`, ctx.userId]);
     return getRow<SalesOrder>(tx, ctx, catalogue, ORDER, id);
   }).catch(friendly);
+}
+
+export interface OrderMargin { cost: string; revenue: string; margin: string; marginPct: string | null }
+
+/** What an order earned over what its goods cost when it was confirmed. Only for people who may see costs; everyone else gets nothing. */
+export async function orderMargin(ctx: Ctx, id: string): Promise<OrderMargin | null> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await getRow<SalesOrder>(tx, ctx, catalogue, ORDER, id);
+    if (!(await canActAt(tx, ctx, catalogue, "inventory.move", "view_cost", null))) return null;
+    const r = await tx.query(
+      `SELECT COALESCE(sum(round(l.qty * l.unit_cost, 2)), 0)::numeric(20,2)::text AS cost, COALESCE(sum(l.line_subtotal), 0)::numeric(20,2)::text AS revenue,
+              (COALESCE(sum(l.line_subtotal), 0) - COALESCE(sum(round(l.qty * l.unit_cost, 2)), 0))::numeric(20,2)::text AS margin,
+              CASE WHEN COALESCE(sum(l.line_subtotal), 0) > 0 THEN round((COALESCE(sum(l.line_subtotal), 0) - COALESCE(sum(round(l.qty * l.unit_cost, 2)), 0)) * 100 / sum(l.line_subtotal), 1)::text END AS pct
+         FROM sales_line l WHERE l.order_id = $1 AND NOT l.is_optional AND l.unit_cost IS NOT NULL`,
+      [id],
+    );
+    const x = r.rows[0];
+    return { cost: x.cost, revenue: x.revenue, margin: x.margin, marginPct: x.pct };
+  });
 }
 
 export async function cancelSalesOrder(ctx: Ctx, id: string): Promise<SalesOrder> {

@@ -132,10 +132,10 @@ Build one reusable `DashboardCard` and `KpiStrip` and give each app a `dashboard
 | Quotations to orders, templates, optional lines, shareable accept link | Done | P1 | Drawn signature, online deposit payment |
 | Price lists and promotions | Done | P1 | Rules by quantity breaks, customer group, date, brand |
 | Discount approval | Done | P2 | |
-| Sales teams, targets, commissions | Missing | P2 | Teams, per-person and per-territory targets, commission on invoice or on payment, target variance reports |
-| Customer credit limit | Missing | P1 | Block or warn on orders over limit, per company and per customer group |
+| Sales teams, targets, commissions | Partial | P2 | Per-person monthly targets with progress done; teams, per-territory targets, commission on invoice or on payment still missing |
+| Customer credit limit | Done | P1 | Per customer group |
 | Product bundles (kits) | Partial | P2 | Kits that explode at delivery with stock of the parts |
-| Margins on lines and orders | Missing | P2 | Cost at time of sale, margin amount and percent |
+| Margins on lines and orders | Partial | P2 | Order margin from cost at confirmation done; per-line margin and margin reports missing |
 | Delivery methods and shipping rules | Missing | P2 | Rules by weight, country, amount; carrier integration later |
 | Sales order status tracker | Partial | P1 | Delivered %, billed %, payment terms status |
 | Blanket orders | Missing | P3 | |

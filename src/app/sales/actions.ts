@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelSalesOrder, chooseOptionalLine, confirmSalesOrder, deleteSalesOrder, deleteSalesTemplate, quoteFromTemplate, saveSalesOrder, saveTemplateFromQuote } from "@modules/sales/service";
 import { createDelivery, deleteDraftDelivery, validateDelivery } from "@modules/sales_stock/service";
+import { setCreditLimit, setCreditSettings } from "@modules/sales/credit";
+import { setSalesTarget } from "@modules/sales/targets";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -138,4 +140,40 @@ export async function shareQuoteAction(_p: Result, f: FormData): Promise<Result>
   } catch (e) {
     return failure(e);
   }
+}
+
+// ---------------------------------------------------------------- credit and targets
+
+export async function setCreditLimitAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await setCreditLimit(s, { customerId: str(f, "customerId"), limit: str(f, "limit"), mode: str(f, "mode") as "block" | "warn" | "" });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: t("Saved.") };
+}
+export async function setCreditSettingsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await setCreditSettings(s, { defaultLimit: str(f, "defaultLimit"), mode: str(f, "mode") === "warn" ? "warn" : "block" });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: t("Saved.") };
+}
+export async function setTargetAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await setSalesTarget(s, { userId: str(f, "userId"), month: str(f, "month"), amount: str(f, "amount") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: t("Saved.") };
 }

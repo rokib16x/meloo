@@ -12,7 +12,8 @@ import { listDimensions } from "@modules/accounting/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { listLocations } from "@modules/inventory/service";
-import { getSalesOrder } from "@modules/sales/service";
+import { getSalesOrder, orderMargin } from "@modules/sales/service";
+import { creditStatus } from "@modules/sales/credit";
 import { listDeliveries } from "@modules/sales_stock/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -38,6 +39,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const canTemplate = await userCan(s, "sales.template", "create");
   const [canConfirm, canCancel, canDiscount] = await Promise.all([userCan(s, "sales.order", "confirm"), userCan(s, "sales.order", "cancel"), userCan(s, "sales.order", "discount")]);
   const isDraft = order.status === "draft";
+  const [margin, credit] = await Promise.all([orderMargin(s, id).catch(() => null), creditStatus(s, order.customer_id).catch(() => null)]);
   const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'sales_billing' AND state = 'installed'")).rowCount)) === 1;
   const canInvoice = billing && (await userCan(s, "billing.invoice", "create")) && (order.status === "confirmed" || order.status === "delivered" || order.status === "done");
   const deliveries = glue ? await listDeliveries(s, id).catch(() => []) : [];
@@ -64,6 +66,13 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
       </ControlPanel>
       <StatButtons stats={[{ label: t("Deliveries"), count: deliveries.length, href: "#deliveries" }, { label: t("Optional extras"), count: order.lines.filter((l) => l.is_optional).length, href: "#extras" }]} />
       <p className="lead">{order.customer_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</p>
+
+      {credit && credit.limit !== null && (
+        <p className={`badge ${Number(credit.available) < 0 ? "bad" : Number(credit.available) < Number(credit.limit) * 0.2 ? "warn" : "ok"}`} role="status">
+          {t("Credit: limit {limit}, owes {exposure}, available {available}", { limit: credit.limit, exposure: credit.exposure, available: credit.available ?? "" })}
+        </p>
+      )}
+      {margin && !isDraft && <p className="muted">{t("Margin {margin} on {revenue} ({pct}%), cost {cost}", { margin: margin.margin, revenue: margin.revenue, pct: margin.marginPct ?? "—", cost: margin.cost })}</p>}
 
       <div className="rec">
       <div>

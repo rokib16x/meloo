@@ -1,6 +1,7 @@
 import { onEvent } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
 import { refreshSalesStatus } from "../sales/service";
+import { registerCreditExposure } from "../sales/credit";
 
 interface Payload {
   invoiceId: string;
@@ -30,4 +31,13 @@ onEvent<Payload>("invoice.cancelled", "sales_billing", async (tx, _ctx, p) => {
     if (l.sourceLineId) await tx.query("UPDATE sales_line SET qty_invoiced = qty_invoiced - $2 WHERE id = $1", [l.sourceLineId, l.qty]);
   }
   await refreshSalesStatus(tx, p.sourceId);
+});
+
+// Unpaid invoices count against a customer's credit limit.
+registerCreditExposure("sales_billing", async (tx, customerId) => {
+  const r = await tx.query(
+    "SELECT COALESCE(sum(d.residual), 0)::numeric(20,2)::text AS n FROM invoice_due_open d JOIN invoice i ON i.id = d.invoice_id WHERE i.party_id = $1 AND i.kind = 'out_invoice' AND i.status = 'posted'",
+    [customerId],
+  );
+  return r.rows[0].n as string;
 });

@@ -35,7 +35,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/approvals": { icon: "approvals", color: "#2b8a3e", sections: [{ label: "Requests", href: "/approvals" }, { label: "Rules", href: "/approvals/rules" }] },
   "/portal": { icon: "billing", color: "#7a4fd0", sections: [{ label: "My invoices", href: "/portal" }] },
   "/purchase": { icon: "purchase", color: "#1f5bb8", sections: [{ label: "Purchase orders", href: "/purchase" }, { label: "What to buy", href: "/purchase/suggestions" }, { label: "Supplier prices", href: "/purchase/prices" }, { label: "Price requests", href: "/purchase/rfq" }] },
-  "/sales": { icon: "sales", color: "#d6455d", sections: [{ label: "Sales orders", href: "/sales" }] },
+  "/sales": { icon: "sales", color: "#d6455d", sections: [{ label: "Sales orders", href: "/sales" }, { label: "Targets", href: "/sales/targets" }, { label: "Credit", href: "/sales/credit" }] },
   "/billing": {
     icon: "billing",
     color: "#7a4fd0",
