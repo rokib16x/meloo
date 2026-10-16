@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTask, listAssignees, listStages, listTasks, listTime } from "@modules/projects/service";
+import { listDependencies, listMilestones } from "@modules/projects/planning";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { Form } from "../../../ui/form";
@@ -11,7 +12,7 @@ import { Chatter } from "../../../ui/kit/chatter";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { Attachments } from "../../../ui/attachments";
 import { TaskForm } from "../../task-form";
-import { cancelTaskAction, deleteTaskAction, deleteTimeAction, logTimeAction, reopenTaskAction, saveTaskAction } from "../../actions";
+import { addDependencyAction, cancelTaskAction, deleteTaskAction, deleteTimeAction, logTimeAction, removeDependencyAction, reopenTaskAction, saveTaskAction, setTaskMilestoneAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     listStages(s), listAssignees(s), listTasks(s, { parentId: id, pageSize: 50 }), listTime(s, { taskId: id, pageSize: 50 }).catch(() => null),
     userCan(s, "projects.task", "write"), userCan(s, "projects.task", "delete"), userCan(s, "projects.timesheet", "create"),
   ]);
+  const [deps, milestones, siblings] = await Promise.all([listDependencies(s, id), listMilestones(s, task.project_id), listTasks(s, { projectId: task.project_id, states: ["open", "done"], pageSize: 200 })]);
+  const waitingIds = new Set(deps.waitingFor.map((x) => x.id));
+  const candidates = siblings.rows.filter((x) => x.id !== id && !waitingIds.has(x.id));
+  const stateLabel = { open: t("Open"), done: t("Done"), cancelled: t("Cancelled") };
   const idField = <input type="hidden" name="id" value={task.id} />;
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -41,6 +46,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <div className="rec">
         <div>
           {canWrite && task.state !== "cancelled" ? <div className="card"><TaskForm action={saveTaskAction} task={task} stages={stages} people={people} submit={t("Save")} /></div> : <p className="muted">{task.description}</p>}
+          <h2>{t("Planning")}</h2>
+          <div className="card">
+            <p><b>{t("Waits for")}</b></p>
+            <ul className="plain">{deps.waitingFor.map((d) => (
+              <li key={d.id}><Link href={`/projects/tasks/${d.id}`}>{d.number} {d.title}</Link> <span className={`badge ${d.state === "done" ? "ok" : "warn"}`}>{stateLabel[d.state]}</span>
+                {canWrite && <Form action={removeDependencyAction} submit={t("Remove")} className=""><input type="hidden" name="id" value={task.id} /><input type="hidden" name="waitsForId" value={d.id} /></Form>}</li>
+            ))}{deps.waitingFor.length === 0 && <li className="muted">{t("Nothing. It can be started and finished any time.")}</li>}</ul>
+            {canWrite && candidates.length > 0 && task.state !== "cancelled" && (
+              <Form action={addDependencyAction} submit={t("Add")} className="inline-row">{idField}<select name="waitsForId" aria-label={t("Waits for")}>{candidates.map((x) => <option key={x.id} value={x.id}>{x.number} {x.title}</option>)}</select></Form>
+            )}
+            {deps.blocking.length > 0 && <p className="muted">{t("Others waiting for this task: {list}", { list: deps.blocking.map((x) => x.number).join(", ") })}</p>}
+            <p><b>{t("Milestone")}</b></p>
+            {canWrite && milestones.length > 0 ? (
+              <Form action={setTaskMilestoneAction} submit={t("Save")} className="inline-row">{idField}<select name="milestoneId" defaultValue={task.milestone_id ?? ""} aria-label={t("Milestone")}><option value="">—</option>{milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Form>
+            ) : <p>{task.milestone_name ?? "—"}</p>}
+          </div>
           {canLog && task.state !== "cancelled" && (
             <>
               <h2>{t("Log your hours")}</h2>

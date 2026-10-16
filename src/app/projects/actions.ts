@@ -7,6 +7,7 @@ import {
   type ProjectInput, type TaskInput,
 } from "@modules/projects/service";
 import { invoiceProjectTime } from "@modules/projects_billing/service";
+import { addDependency, deleteMilestone, removeDependency, saveMilestone, setMilestoneReached, setTaskMilestone } from "@modules/projects/planning";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -120,4 +121,35 @@ export async function deleteStageAction(_p: Result, f: FormData): Promise<Result
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteStage(s, str(f, "id")), t("Deleted."));
+}
+
+export async function addDependencyAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => addDependency(s, str(f, "id"), str(f, "waitsForId")), t("Saved."));
+}
+export async function removeDependencyAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => removeDependency(s, str(f, "id"), str(f, "waitsForId")), t("Removed."));
+}
+export async function setTaskMilestoneAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setTaskMilestone(s, str(f, "id"), str(f, "milestoneId") || null), t("Saved."));
+}
+export async function saveMilestoneAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveMilestone(s, { id: str(f, "id") || undefined, projectId: str(f, "projectId"), name: str(f, "name"), dueDate: str(f, "dueDate") }), t("Saved."));
+}
+export async function reachMilestoneAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setMilestoneReached(s, str(f, "id"), str(f, "reached") === "yes"), t("Saved."));
+}
+export async function deleteMilestoneAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteMilestone(s, str(f, "id")), t("Deleted."));
 }

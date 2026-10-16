@@ -20,7 +20,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Manufacturing** (`mrp`, `mrp_account`, `mrp_subcontracting`, `mrp_repair`) | Partial: BOM, orders, availability, WIP | Work centres, routings and operations, by-products, partial production, unbuild, planning board, shop-floor screen, subcontracting, OEE | P1 |
 | **Maintenance** (`maintenance`, `stock_maintenance`, `hr_maintenance`) | Partial: assets and fleet exist | Equipment, preventive schedules, maintenance requests and kanban | P2 |
 | **Quality** (Enterprise in ERP) | Partial | Checks on production and delivery, sampling, quality alerts and teams | P3 |
-| **Projects** (`project`, `project_todo`, `project_account`, `project_purchase`, `project_stock`, `sale_project`) | Done: projects, tasks, stages, billing from time | Task dependencies, recurring tasks, sub-tasks, milestones, project updates, burndown and profitability, to-do app, task from sale line (`sale_project`) | P1 |
+| **Projects** (`project`, `project_todo`, `project_account`, `project_purchase`, `project_stock`, `sale_project`) | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line (`sale_project`) | P2 |
 | **Timesheets** (`hr_timesheet`, `hr_timesheet_attendance`, `project_timesheet_holidays`) | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
 | **Planning** (Enterprise) | Done | Templates, swap requests, availability, planning by project | P3 |
 | **HR** (`hr`, `hr_skills`, `hr_work_entry`, `hr_calendar`, `hr_presence`) | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
@@ -113,7 +113,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 8. Inventory depth: multi-step routes, removal rules, packages, FIFO and standard costing, barcode screens, dropship.
 9. Manufacturing depth: work centres, routings, by-products, partial production, unbuild, shop floor, subcontracting.
 10. Finance depth: tax groups, dimensions, cash rounding, bank feeds, per-line deferral, e-invoicing, Bangladesh country pack.
-11. Projects depth: dependencies, recurring tasks, milestones, profitability; timesheet timer and approval.
+11. Projects depth: ~~dependencies, milestones~~ done; still to do: recurring tasks, profitability; timesheet timer and approval.
 12. Helpdesk depth: ~~canned responses, merge~~ done; still to do: working-hours calendar, escalation, ratings; live chat.
 13. Report and dashboard builder, graph view; custom objects and record types.
 14. Sign and share links for documents; knowledge revisions and templates.

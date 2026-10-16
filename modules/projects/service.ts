@@ -7,6 +7,7 @@ import { check, decimal, isoDate, uuid } from "@/platform/data/validate";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertRowAccess, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
+import { openBlockersTx } from "./planning";
 
 const PROJECT = "projects.project";
 const TASK = "projects.task";
@@ -20,9 +21,9 @@ export interface Project {
 }
 export interface Task {
   id: string; project_id: string; number: string; title: string; description: string | null; stage_id: string; priority: number; assignee_id: string | null; deadline: string | null;
-  planned_hours: string | null; state: "open" | "done" | "cancelled"; parent_id: string | null; created_by: string; created_at: string; updated_at: string;
+  planned_hours: string | null; state: "open" | "done" | "cancelled"; parent_id: string | null; milestone_id: string | null; created_by: string; created_at: string; updated_at: string;
 }
-export interface TaskRow extends Task { project_name: string; stage_name: string; assignee_name: string | null; hours_logged: string; overdue: boolean }
+export interface TaskRow extends Task { milestone_name: string | null; project_name: string; stage_name: string; assignee_name: string | null; hours_logged: string; overdue: boolean }
 export interface TimeLine { id: string; project_id: string; task_id: string | null; user_id: string; work_date: string; hours: string; description: string | null; billable: boolean; invoice_id: string | null; created_at: string }
 export interface TimeRow extends TimeLine { project_name: string; task_title: string | null; user_name: string }
 
@@ -217,6 +218,10 @@ export async function updateTask(ctx: Ctx, id: string, raw: Partial<Omit<TaskInp
       const st = (await tx.query("SELECT is_done FROM project_stage WHERE id = $1", [d.stageId])).rows[0];
       if (!st) throw new UserError("That stage doesn't exist.");
       vals.state = st.is_done ? "done" : "open";
+      if (st.is_done && cur.state !== "done") {
+        const blockers = await openBlockersTx(tx, id);
+        if (blockers.length) throw new UserError(`Finish ${blockers.join(", ")} first: this task is waiting for ${blockers.length === 1 ? "it" : "them"}.`);
+      }
     }
     if (d.parentId) {
       if (d.parentId === id) throw new UserError("A task can't be its own parent.");
@@ -282,8 +287,8 @@ export async function listTasks(ctx: Ctx, f: TaskFilter = {}): Promise<{ rows: T
     const order = f.sort === "deadline" ? "t.deadline ASC NULLS LAST" : f.sort === "priority" ? "t.priority DESC, t.deadline ASC NULLS LAST" : "t.created_at DESC";
     const src = `(SELECT * FROM project_task WHERE ${scope.sql}) t JOIN project p ON p.id = t.project_id JOIN project_stage s ON s.id = t.stage_id LEFT JOIN app_user u ON u.id = t.assignee_id`;
     const rows = await tx.query(
-      `SELECT t.id, t.project_id, t.number, t.title, t.description, t.stage_id, t.priority, t.assignee_id, t.deadline::text, t.planned_hours::text, t.state, t.parent_id, t.created_by, t.created_at::text, t.updated_at::text,
-              p.name AS project_name, s.name AS stage_name, u.name AS assignee_name,
+      `SELECT t.id, t.project_id, t.number, t.title, t.description, t.stage_id, t.priority, t.assignee_id, t.deadline::text, t.planned_hours::text, t.state, t.parent_id, t.milestone_id, t.created_by, t.created_at::text, t.updated_at::text,
+              (SELECT m.name FROM project_milestone m WHERE m.id = t.milestone_id) AS milestone_name, p.name AS project_name, s.name AS stage_name, u.name AS assignee_name,
               (SELECT COALESCE(sum(l.hours), 0)::numeric(12,2)::text FROM timesheet_line l WHERE l.task_id = t.id) AS hours_logged,
               (t.state = 'open' AND t.deadline < current_date) AS overdue
          FROM ${src} WHERE ${w.join(" AND ")} ORDER BY ${order}, t.id LIMIT ${size} OFFSET ${((f.page ?? 1) - 1) * size}`,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProject, listAssignees, listStages, listTime, projectStats, taskBoard } from "@modules/projects/service";
+import { listMilestones } from "@modules/projects/planning";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
@@ -14,7 +15,7 @@ import { Attachments } from "../../ui/attachments";
 import { CustomFieldsCard } from "../../ui/custom-fields";
 import { ProjectForm } from "../project-form";
 import { TaskForm } from "../task-form";
-import { createTaskAction, deleteProjectAction, invoiceTimeAction, moveTaskAction, saveProjectAction, setProjectStateAction } from "../actions";
+import { createTaskAction, deleteMilestoneAction, deleteProjectAction, invoiceTimeAction, moveTaskAction, reachMilestoneAction, saveMilestoneAction, saveProjectAction, setProjectStateAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
@@ -28,6 +29,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     listStages(s), listAssignees(s), taskBoard(s, { projectId: id }), projectStats(s, id), userCan(s, "projects.project", "write"), userCan(s, "projects.task", "create"),
     listParties(s, { role: "customer", pageSize: 300 }), listTime(s, { projectId: id, pageSize: 10 }).catch(() => null),
   ]);
+  const milestones = await listMilestones(s, id);
   const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'projects_billing' AND state = 'installed'")).rowCount)) === 1;
   const open = project.state === "active";
   const idField = <input type="hidden" name="id" value={project.id} />;
@@ -78,6 +80,24 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </section>
             ))}
           </div>
+          <h2>{t("Milestones")}</h2>
+          <div className="scroll"><table className="data">
+            <thead><tr><th>{t("Milestone")}</th><th>{t("Due")}</th><th style={{ textAlign: "right" }}>{t("Tasks done")}</th><th>{t("Status")}</th><th /></tr></thead>
+            <tbody>
+              {milestones.map((m) => (
+                <tr key={m.id}>
+                  <td>{m.name}</td><td>{m.due_date ?? ""}</td><td className="num" style={{ textAlign: "right" }}>{m.done} / {m.tasks}</td>
+                  <td>{m.reached_at ? <span className="badge ok">{t("Reached")}</span> : m.late ? <span className="badge bad">{t("Late")}</span> : <span className="badge info">{t("Open")}</span>}</td>
+                  <td>{canManage && (<>
+                    <Form action={reachMilestoneAction} submit={m.reached_at ? t("Reopen") : t("Mark reached")} className=""><input type="hidden" name="id" value={m.id} /><input type="hidden" name="reached" value={m.reached_at ? "no" : "yes"} /></Form>
+                    <Form action={deleteMilestoneAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={m.id} /></Form>
+                  </>)}</td>
+                </tr>
+              ))}
+              {milestones.length === 0 && <tr><td colSpan={5} className="muted">{t("No milestones yet.")}</td></tr>}
+            </tbody>
+          </table></div>
+          {canManage && open && <div className="card"><Form action={saveMilestoneAction} submit={t("Add a milestone")}><input type="hidden" name="projectId" value={project.id} /><label>{t("Name")}<input name="name" required maxLength={120} /></label><label>{t("Due")}<input name="dueDate" type="date" /></label></Form></div>}
           {canTask && open && <div className="card" style={{ marginTop: 12 }}><h3>{t("Add a task")}</h3><TaskForm action={createTaskAction} projectId={project.id} stages={stages} people={people} submit={t("Add task")} /></div>}
           {hours && hours.rows.length > 0 && (
             <>
