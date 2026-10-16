@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions, listJournals } from "@modules/accounting/service";
 import { activeCurrencies } from "@modules/accounting/currency";
-import { dueSchedule, earlyDiscountOffer, getInvoice, listTaxes, listTerms } from "@modules/billing/service";
+import { dueSchedule, earlyDiscountOffer, getInvoice, listTaxes, listTerms, listWithholding } from "@modules/billing/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
@@ -24,6 +24,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const t = await getT();
   const inv = await getInvoice(s, id).catch(() => notFound());
   const draft = inv.status === "draft";
+  const withholding = inv.status === "posted" ? await listWithholding(s, { kind: inv.kind === "out_invoice" ? "in" : "out" }).catch(() => []) : [];
   const [schedule, offer] = inv.status === "posted" ? await Promise.all([dueSchedule(s, id).catch(() => []), earlyDiscountOffer(s, id).catch(() => null)]) : [[], null];
   const out = inv.kind === "out_invoice" || inv.kind === "out_refund";
   const [canPost, canCancel, canPay, canUnapply] = await Promise.all([userCan(s, "billing.invoice", "post"), userCan(s, "billing.invoice", "cancel"), userCan(s, "billing.payment", "pay"), userCan(s, "billing.payment", "unapply")]);
@@ -90,6 +91,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <label>{t("Amount")}<input name="amount" defaultValue={inv.residual} inputMode="decimal" required /></label>
               <label>{t("Date")}<input name="date" type="date" defaultValue={today} required /></label>
               <label>{t("Paid through")}<select name="journalId">{journals.filter((j) => j.kind === "bank" || j.kind === "cash").map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
+              {withholding.length > 0 && <label>{t("Tax held back (optional)")}<select name="withholdingCategoryId"><option value="">—</option>{withholding.map((w) => <option key={w.id} value={w.id}>{w.name} ({Number(w.rate)}%)</option>)}</select></label>}
               <label>{t("Reference")}<input name="ref" /></label>
             </Form>
           </div>

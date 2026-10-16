@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, takeEarlyDiscount, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, takeEarlyDiscount, saveWithholding, setWithholdingActive, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
@@ -120,6 +120,7 @@ export async function registerPaymentAction(_p: Result, f: FormData): Promise<Re
         ref: str(f, "ref"),
         allocations: invoiceId ? [{ invoiceId, amount: str(f, "amount") }] : [],
         autoApply: !invoiceId && f.get("autoApply") === "yes",
+        withholdingCategoryId: str(f, "withholdingCategoryId"),
       });
     },
     t("Payment recorded."),
@@ -217,4 +218,16 @@ export async function takeDiscountAction(_p: Result, f: FormData): Promise<Resul
   const s = await requireSession();
   const t = await getT();
   return run(() => takeEarlyDiscount(s, str(f, "id")), t("Early-payment discount applied."));
+}
+
+export async function saveWithholdingAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const scope = str(f, "scope");
+  return run(() => saveWithholding(s, { name: str(f, "name"), rate: str(f, "rate"), scope: scope === "sales" || scope === "both" ? scope : "purchase" }), t("Withholding tax added."));
+}
+export async function toggleWithholdingAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await setWithholdingActive(s, str(f, "id"), str(f, "active") === "yes");
+  revalidatePath("/billing", "layout");
 }

@@ -1,9 +1,9 @@
-import { listFiscalPositions, listTaxes, listTerms, partyPositions } from "@modules/billing/service";
+import { listFiscalPositions, listTaxes, listTerms, listWithholding, partyPositions } from "@modules/billing/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
-import { assignPositionAction, createPositionAction, saveTaxAction, saveTermAction, toggleTaxAction, toggleTermAction } from "../actions";
+import { assignPositionAction, createPositionAction, saveTaxAction, saveTermAction, saveWithholdingAction, toggleTaxAction, toggleTermAction, toggleWithholdingAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -11,7 +11,7 @@ const right = { textAlign: "right" } as const;
 export default async function BillingSettings() {
   const s = await requireSession();
   const t = await getT();
-  const [taxes, terms, positions, people] = await orNotFound(Promise.all([listTaxes(s, { includeInactive: true }), listTerms(s, true), listFiscalPositions(s), partyPositions(s)]));
+  const [taxes, terms, positions, people, withholding] = await orNotFound(Promise.all([listTaxes(s, { includeInactive: true }), listTerms(s, true), listFiscalPositions(s), partyPositions(s), listWithholding(s, { includeInactive: true })]));
   const canEdit = await userCan(s, "billing.setup", "create");
   const toggle = (action: (f: FormData) => Promise<void>, id: string, on: boolean) => (
     <form action={action}><input type="hidden" name="id" value={id} /><input type="hidden" name="active" value={on ? "no" : "yes"} /><button className="btn ghost" type="submit">{on ? t("Turn off") : t("Turn on")}</button></form>
@@ -33,6 +33,23 @@ export default async function BillingSettings() {
                 <label>{t("Name")}<input name="name" required placeholder="VAT 15%" /></label>
                 <label>{t("Rate (%)")}<input name="rate" inputMode="decimal" required /></label>
                 <label>{t("Used for")}<select name="scope"><option value="both">{t("Sales and purchases")}</option><option value="sales">{t("Sales")}</option><option value="purchase">{t("Purchases")}</option></select></label>
+              </Form>
+            </div>
+          )}
+        </div>
+        <div>
+          <h2>{t("Withholding taxes")}</h2>
+          <p className="muted">{t("Tax held back from a payment and paid to the authority by whoever pays. Pick it when recording a payment.")}</p>
+          <div className="scroll"><table className="data">
+            <thead><tr><th>{t("Name")}</th><th style={right}>{t("Rate")}</th><th>{t("Used for")}</th><th /></tr></thead>
+            <tbody>{withholding.map((x) => <tr key={x.id}><td>{x.name} {!x.is_active && <span className="badge">{t("off")}</span>}</td><td className="num" style={right}>{Number(x.rate)}%</td><td>{x.scope === "both" ? t("Both ways") : x.scope === "sales" ? t("Held by customers") : t("Held from suppliers")}</td><td>{canEdit && toggle(toggleWithholdingAction, x.id, x.is_active)}</td></tr>)}</tbody>
+          </table></div>
+          {canEdit && (
+            <div className="card" style={{ marginTop: 12 }}>
+              <Form action={saveWithholdingAction} submit={t("Add withholding tax")}>
+                <label>{t("Name")}<input name="name" required placeholder="Tax at source 5%" /></label>
+                <label>{t("Rate (%)")}<input name="rate" inputMode="decimal" required /></label>
+                <label>{t("Used for")}<select name="scope"><option value="purchase">{t("Held from suppliers")}</option><option value="sales">{t("Held by customers")}</option><option value="both">{t("Both ways")}</option></select></label>
               </Form>
             </div>
           )}

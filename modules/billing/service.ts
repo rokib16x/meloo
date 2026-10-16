@@ -101,6 +101,9 @@ export interface Payment {
   ref: string | null;
   memo: string | null;
   move_id: string;
+  withholding_category_id: string | null;
+  /** Held back from this payment, in the payment's currency. */
+  withholding_amount: string;
 }
 
 // ---------------------------------------------------------------- input
@@ -404,6 +407,8 @@ const paymentInput = z.object({
   /** The currency the money was paid in (a payment settles invoices in the same currency); the base currency when left out. */
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal("").transform(() => undefined)),
   fxRate: z.string().trim().regex(/^\d{1,12}(\.\d{1,8})?$/, "Enter the exchange rate as a number like 110.25.").optional().or(z.literal("").transform(() => undefined)),
+  /** Hold back tax from the amount (calculated on the untaxed part of what the payment settles). The money moved is the amount less the tax. */
+  withholdingCategoryId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
 });
 export type PaymentInput = z.input<typeof paymentInput>;
 
@@ -451,6 +456,26 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
     const sum = await tx.query("SELECT COALESCE(sum(a::numeric), 0) > $2::numeric AS over FROM unnest($1::text[]) a", [allocations.map((a) => a.amount), d.amount]);
     if (sum.rows[0].over) throw new UserError("You've applied more than the payment amount.");
 
+    // Tax held back: a share of the untaxed part of what this payment settles. The ledger gets the net money and the tax on its own line.
+    let withheld = "0";
+    if (d.withholdingCategoryId) {
+      const cat = (await tx.query("SELECT rate::text, scope, is_active FROM withholding_category WHERE id = $1", [d.withholdingCategoryId])).rows[0];
+      if (!cat || !cat.is_active) throw new UserError("That withholding tax doesn't exist or is switched off.");
+      if (cat.scope !== "both" && cat.scope !== (d.kind === "in" ? "sales" : "purchase")) throw new UserError(d.kind === "in" ? "That withholding tax is for payments to suppliers." : "That withholding tax is for payments from customers.");
+      if (!allocations.length) throw new UserError("Withholding tax is worked out on invoices. Apply this payment to at least one invoice first.");
+      withheld = (await tx.query(
+        `SELECT round(COALESCE(sum(round(i.subtotal * a.amount::numeric / NULLIF(i.total, 0), 2)), 0) * $3::numeric / 100, 2)::text AS w
+           FROM unnest($1::uuid[], $2::text[]) AS a(id, amount) JOIN invoice i ON i.id = a.id`,
+        [allocations.map((a) => a.invoiceId), allocations.map((a) => a.amount), cat.rate],
+      )).rows[0].w as string;
+      if (Number(withheld) >= Number(d.amount)) throw new UserError("The tax held back would be the whole payment. Check the amounts.");
+    }
+    const baseWithheld = (await tx.query("SELECT round($1::numeric * $2::numeric, 2)::text AS v", [withheld, fxRate])).rows[0].v as string;
+    const hasWithholding = Number(baseWithheld) > 0;
+    const whAccount = d.kind === "in" ? settings.withholding_receivable : settings.withholding_payable;
+    if (hasWithholding && !whAccount) throw new UserError("The withholding tax account isn't set. Check Accounting settings.");
+    const baseNet = (await tx.query("SELECT ($1::numeric - $2::numeric)::text AS v", [baseAmount, baseWithheld])).rows[0].v as string;
+
     const number = await nextNumber(tx, ctx.tenantId, `billing.payment.${d.kind}`, d.kind === "in" ? "RCT" : "PAY");
     const entry = await postSystemEntryTx(tx, ctx, {
       journalCode: journal.code,
@@ -461,8 +486,8 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
       sourceType: "payment",
       lines:
         d.kind === "in"
-          ? [{ accountId: money, debit: baseAmount, description: number }, { accountId: control, partyId: d.partyId, credit: baseAmount, description: number }]
-          : [{ accountId: control, partyId: d.partyId, debit: baseAmount, description: number }, { accountId: money, credit: baseAmount, description: number }],
+          ? [{ accountId: money, debit: baseNet, description: number }, ...(hasWithholding ? [{ accountId: whAccount!, debit: baseWithheld, description: `Tax held back ${number}` }] : []), { accountId: control, partyId: d.partyId, credit: baseAmount, description: number }]
+          : [{ accountId: control, partyId: d.partyId, debit: baseAmount, description: number }, { accountId: money, credit: baseNet, description: number }, ...(hasWithholding ? [{ accountId: whAccount!, credit: baseWithheld, description: `Tax held back ${number}` }] : [])],
     });
     const pay = await insertRow<Payment>(tx, ctx, catalogue, PAYMENT, {
       outlet_id: d.outletId,
@@ -477,6 +502,8 @@ async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInp
       ref: d.ref || null,
       memo: d.memo || null,
       move_id: entry.id,
+      withholding_category_id: hasWithholding ? d.withholdingCategoryId : null,
+      withholding_amount: hasWithholding ? withheld : "0",
       created_by: ctx.userId,
     });
     for (const a of allocations) await allocateTx(tx, ctx, pay, a.invoiceId, a.amount, d.date);
@@ -1079,4 +1106,55 @@ export async function takeEarlyDiscount(ctx: Ctx, invoiceId: string): Promise<{ 
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'invoice.early_discount','invoice',$3,$4)", [ctx.tenantId, ctx.userId, invoiceId, JSON.stringify({ creditNoteId: posted.id, amount: posted.total })]);
     return { creditNoteId: posted.id, amount: posted.total };
   }).catch(friendly);
+}
+
+// ---------------------------------------------------------------- withholding tax
+
+export interface WithholdingCategory { id: string; name: string; rate: string; scope: "sales" | "purchase" | "both"; is_active: boolean }
+
+export async function listWithholding(ctx: Ctx, f: { kind?: "in" | "out"; includeInactive?: boolean } = {}): Promise<WithholdingCategory[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "read");
+    return (await tx.query(
+      "SELECT id, name, rate::text, scope, is_active FROM withholding_category WHERE ($1::boolean OR is_active) AND ($2::text IS NULL OR scope IN ('both', $2)) ORDER BY name",
+      [f.includeInactive ?? false, f.kind ? (f.kind === "in" ? "sales" : "purchase") : null],
+    )).rows;
+  });
+}
+
+export async function saveWithholding(ctx: Ctx, input: { name: string; rate: string | number; scope?: "sales" | "purchase" | "both" }): Promise<void> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), rate: percent.refine((v) => Number(v) > 0, "Enter a rate above zero."), scope: z.enum(["sales", "purchase", "both"]).default("purchase") }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "create");
+    await tx.query("INSERT INTO withholding_category (tenant_id, name, rate, scope) VALUES ($1,$2,$3,$4)", [ctx.tenantId, d.name, d.rate, d.scope]);
+  }).catch((e) => {
+    if (uniqueViolation(e)) throw new UserError("A withholding tax with that name already exists.");
+    throw e;
+  });
+}
+
+export async function setWithholdingActive(ctx: Ctx, id: string, active: boolean): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SETUP, "write");
+    await tx.query("UPDATE withholding_category SET is_active = $2 WHERE id = $1", [id, active]);
+  });
+}
+
+export interface WithholdingRow { payment_id: string; number: string; payment_date: string; party_name: string; kind: "in" | "out"; category: string; withheld: string; withheld_base: string }
+/** Tax held back in a period, payment by payment, in the company's currency, with the total. "out" is what we owe the authority; "in" is what customers paid on our behalf. */
+export async function withholdingReport(ctx: Ctx, f: { from: string; to: string }): Promise<{ rows: WithholdingRow[]; owed: string; claimable: string }> {
+  check(z.object({ from: isoDate, to: isoDate }), f, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, PAYMENT, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, PAYMENT, "read", 3);
+    const r = await tx.query(
+      `SELECT p.id AS payment_id, p.number, p.payment_date::text, pa.name AS party_name, p.kind, c.name AS category, p.withholding_amount::text AS withheld,
+              round(p.withholding_amount * p.fx_rate, 2)::text AS withheld_base
+         FROM (SELECT * FROM payment WHERE ${scope.sql}) p JOIN party pa ON pa.id = p.party_id JOIN withholding_category c ON c.id = p.withholding_category_id
+        WHERE p.status = 'posted' AND p.withholding_amount > 0 AND p.payment_date BETWEEN $1::date AND $2::date ORDER BY p.payment_date, p.number`,
+      [f.from, f.to, ...scope.params],
+    );
+    const sum = async (k: string) => (await tx.query("SELECT COALESCE(sum(x::numeric), 0)::numeric(20,2)::text AS t FROM unnest($1::text[]) x", [r.rows.filter((x) => x.kind === k).map((x) => x.withheld_base)])).rows[0].t as string;
+    return { rows: r.rows, owed: await sum("out"), claimable: await sum("in") };
+  });
 }

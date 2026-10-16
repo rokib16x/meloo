@@ -4,6 +4,7 @@ import { catalogue } from "@modules/index";
 import { activeCurrencies } from "@modules/accounting/currency";
 import { listJournals } from "@modules/accounting/service";
 import { listParties } from "@modules/contacts/service";
+import { listWithholding } from "@modules/billing/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
@@ -17,7 +18,7 @@ export default async function NewPayment() {
   const s = await requireSession();
   const t = await getT();
   if (!(await userCan(s, "billing.payment", "pay"))) notFound();
-  const [{ rows: parties }, journals, outlets, currencies] = await Promise.all([listParties(s, { pageSize: 500 }), listJournals(s), outletChoices(s, catalogue, "billing.payment", "create"), activeCurrencies(s).catch(() => [])]);
+  const [{ rows: parties }, journals, outlets, currencies, withholding] = await Promise.all([listParties(s, { pageSize: 500 }), listJournals(s), outletChoices(s, catalogue, "billing.payment", "create"), activeCurrencies(s).catch(() => []), listWithholding(s).catch(() => [])]);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main style={{ maxWidth: 520 }}>
@@ -39,6 +40,7 @@ export default async function NewPayment() {
           <label>{t("Date")}<input name="date" type="date" defaultValue={today} required /></label>
           <label>{t("Through")}<select name="journalId">{journals.filter((j) => j.kind === "bank" || j.kind === "cash").map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
           <label>{t("Outlet")}<select name="outletId">{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+          {withholding.length > 0 && <label>{t("Tax held back (optional)")}<select name="withholdingCategoryId"><option value="">—</option>{withholding.map((w) => <option key={w.id} value={w.id}>{w.name} ({Number(w.rate)}%)</option>)}</select></label>}
           <label>{t("Reference")}<input name="ref" /></label>
           <p className="muted">{t("The payment is applied to their oldest unpaid invoices first. Anything left over stays as credit you can apply later.")}</p>
         </Form>
