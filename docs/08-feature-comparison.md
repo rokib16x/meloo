@@ -36,6 +36,10 @@ Done: bills of materials with cost roll-up, manufacturing orders (draft, confirm
 
 Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
 
+## Payroll
+
+Done: contracts, components, pay runs and payslips with unpaid leave, accounting entries on confirm and payment, own-payslip access. Missing: tax tables and slabs, overtime pay, loans and advances, payslip email, bank transfer files, end-of-service.
+
 ## Quality
 
 Done: check points, automatic checks on goods receipts that hold the receipt back, readings with limits, accept-anyway by a manager, pass rate. Missing: checks on production and deliveries, sampling, quality alerts and teams.

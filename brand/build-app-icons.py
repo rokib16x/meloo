@@ -235,6 +235,10 @@ def quality(p):
             + line("M98 128L120 150L162 104", p.K, 14))
 
 
+def payroll(p):
+    return (rr(60, 88, 136, 92, 12, p.F) + rr(60, 112, 136, 14, 0, p.K) + circ(128, 152, 18, p.L) + rr(76, 66, 104, 14, 7, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -270,6 +274,7 @@ ICONS = {
     "documents": ("Documents", "#475569", documents),
     "knowledge": ("Knowledge", "#0f766e", knowledge),
     "quality": ("Quality", "#15803d", quality),
+    "payroll": ("Payroll", "#9a3412", payroll),
 }
 
 
