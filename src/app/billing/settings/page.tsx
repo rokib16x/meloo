@@ -40,14 +40,17 @@ export default async function BillingSettings() {
         <div>
           <h2>{t("Payment terms")}</h2>
           <div className="scroll"><table className="data">
-            <thead><tr><th>{t("Name")}</th><th style={right}>{t("Days")}</th><th /></tr></thead>
-            <tbody>{terms.map((x) => <tr key={x.id}><td>{x.name} {!x.is_active && <span className="badge">{t("off")}</span>}</td><td className="num" style={right}>{x.days}</td><td>{canEdit && toggle(toggleTermAction, x.id, x.is_active)}</td></tr>)}</tbody>
+            <thead><tr><th>{t("Name")}</th><th>{t("Due")}</th><th /></tr></thead>
+            <tbody>{terms.map((x) => <tr key={x.id}><td>{x.name} {!x.is_active && <span className="badge">{t("off")}</span>}</td><td>{x.lines.length ? x.lines.map((l) => `${Number(l.pct)}% · ${t("{n} days", { n: l.days })}`).join(", ") : t("{n} days", { n: x.days })}{Number(x.discount_pct) > 0 ? ` — ${t("{pct}% off within {n} days", { pct: Number(x.discount_pct), n: x.discount_days })}` : ""}</td><td>{canEdit && toggle(toggleTermAction, x.id, x.is_active)}</td></tr>)}</tbody>
           </table></div>
           {canEdit && (
             <div className="card" style={{ marginTop: 12 }}>
               <Form action={saveTermAction} submit={t("Add terms")}>
                 <label>{t("Name")}<input name="name" required placeholder="Net 45" /></label>
-                <label>{t("Days until due")}<input name="days" type="number" min={0} max={365} required /></label>
+                <label>{t("Days until due")}<input name="days" type="number" min={0} max={365} placeholder={t("or use instalments below")} /></label>
+                <label>{t("Instalments (one per line: percent, then days after the invoice date)")}<textarea name="instalments" rows={3} placeholder={"30 0\n70 30"} /></label>
+                <label>{t("Early-payment discount (%)")}<input name="discountPct" inputMode="decimal" placeholder="2" /></label>
+                <label>{t("…if paid within (days)")}<input name="discountDays" type="number" min={0} max={365} placeholder="10" /></label>
               </Form>
             </div>
           )}

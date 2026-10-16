@@ -34,6 +34,10 @@ export interface Invoice {
   party_id: string;
   invoice_date: string;
   due_date: string;
+  /** The payment term it was issued under, and the early-payment discount that came with it. */
+  term_id: string | null;
+  discount_pct: string;
+  discount_until: string | null;
   ref: string | null;
   note: string | null;
   source_type: string | null;
@@ -123,6 +127,8 @@ const invoiceInput = z.object({
   invoiceDate: isoDate,
   dueDate: isoDate.optional().or(z.literal("").transform(() => undefined)),
   termsDays: z.coerce.number().int().min(0).max(365).default(0),
+  /** A named payment term: instalments and an early-payment discount come from it. Takes precedence over termsDays. */
+  termId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
   /** Three-letter code of a foreign currency; leave out for the base currency. */
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional().or(z.literal("").transform(() => undefined)),
   /** Base currency per one unit of the currency; left out, the latest rate on the invoice date is used. */
@@ -202,7 +208,13 @@ export async function saveInvoiceTx(tx: Tx, ctx: Ctx, raw: InvoiceInput): Promis
       throw new UserError("A credit note must correct a posted invoice (or bill) of the same customer or supplier.");
     }
   }
-  const due = d.dueDate ?? (await tx.query("SELECT ($1::date + $2::int)::text AS d", [d.invoiceDate, d.termsDays])).rows[0].d;
+  // A named term decides the due date (its last instalment) and carries the early-payment discount; otherwise it is days from the invoice date.
+  let term: { id: string; days: number; discount_pct: string; discount_days: number } | null = null;
+  if (d.termId && !isRefund(d.kind)) {
+    term = (await tx.query("SELECT t.id, COALESCE((SELECT max(l.days) FROM payment_term_line l WHERE l.term_id = t.id), t.days) AS days, t.discount_pct::text, t.discount_days FROM payment_term t WHERE t.id = $1", [d.termId])).rows[0] ?? null;
+    if (!term) throw new UserError("That payment term doesn't exist.");
+  }
+  const due = d.dueDate ?? (await tx.query("SELECT ($1::date + $2::int)::text AS d", [d.invoiceDate, term ? term.days : d.termsDays])).rows[0].d;
   if (due < d.invoiceDate) throw new UserError("The due date can't be before the invoice date.");
 
   // Currency: a credit note always follows the invoice it corrects; anything else uses what was asked, converted at the day's rate.
@@ -226,6 +238,9 @@ export async function saveInvoiceTx(tx: Tx, ctx: Ctx, raw: InvoiceInput): Promis
     party_id: d.partyId,
     invoice_date: d.invoiceDate,
     due_date: due,
+    term_id: term?.id ?? null,
+    discount_pct: term && Number(term.discount_pct) > 0 ? term.discount_pct : "0",
+    discount_until: term && Number(term.discount_pct) > 0 ? ((await tx.query("SELECT ($1::date + $2::int)::text AS d", [d.invoiceDate, term.discount_days])).rows[0].d as string) : null,
     ref: d.ref || null,
     note: d.note || null,
     original_invoice_id: original?.id ?? null,
@@ -277,8 +292,8 @@ export async function deleteDraftInvoice(ctx: Ctx, id: string): Promise<void> {
 // ---------------------------------------------------------------- posting
 
 /** Number the invoice, book it to the ledger, and (for credit notes) apply it to the invoice it corrects. */
-export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
-  return withTenant(ctx.tenantId, async (tx) => {
+export async function postInvoiceTx(tx: Tx, ctx: Ctx, id: string): Promise<Invoice> {
+  {
     const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, id);
     await assertCanActAt(tx, ctx, catalogue, INVOICE, "post", inv.outlet_id);
     if (inv.status !== "draft") throw new UserError("This document is already posted.");
@@ -321,6 +336,7 @@ export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
       lines: entryLines,
     });
     await tx.query("UPDATE invoice SET status = 'posted', number = $2, move_id = $3, posted_at = now(), updated_at = now() WHERE id = $1", [id, number, entry.id]);
+    await makeDueLinesTx(tx, ctx, inv);
 
     if (isRefund(inv.kind)) {
       const left = await residualTx(tx, inv.original_invoice_id!);
@@ -337,7 +353,11 @@ export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
       lines: lines.map((l) => ({ sourceLineId: l.source_line_id as string | null, qty: l.qty as string })),
     });
     return getRow<Invoice>(tx, ctx, catalogue, INVOICE, id);
-  }).catch(friendly);
+  }
+}
+
+export async function postInvoice(ctx: Ctx, id: string): Promise<Invoice> {
+  return withTenant(ctx.tenantId, (tx) => postInvoiceTx(tx, ctx, id)).catch(friendly);
 }
 
 /** Reverse a posted invoice in the books. Not possible while payments are applied to it. */
@@ -700,8 +720,8 @@ export async function agedBalances(ctx: Ctx, kind: "receivable" | "payable", asO
     const payKindP = `$${params.length}`;
     const r = await tx.query(
       `WITH open AS (
-         SELECT i.party_id, i.due_date, round((i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0)) * i.fx_rate, 2) AS residual
-           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.status = 'posted' AND i.kind = ANY(${kindsP}::text[])
+         SELECT i.party_id, d.due_date, round(d.residual * i.fx_rate, 2) AS residual
+           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i JOIN invoice_due_open d ON d.invoice_id = i.id WHERE i.status = 'posted' AND i.kind = ANY(${kindsP}::text[])
        ), unapplied AS (
          SELECT p.party_id, round((p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE payment_id = p.id), 0)) * p.fx_rate, 2) AS credit
            FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.status = 'posted' AND p.kind = ${payKindP}
@@ -797,7 +817,7 @@ export async function applyCredits(ctx: Ctx, invoiceId: string): Promise<string>
 
 const SETUP = "billing.setup";
 export interface Tax { id: string; name: string; rate: string; scope: "sales" | "purchase" | "both"; is_active: boolean }
-export interface PaymentTerm { id: string; name: string; days: number; is_active: boolean }
+export interface PaymentTerm { id: string; name: string; days: number; is_active: boolean; discount_pct: string; discount_days: number; lines: { pct: string; days: number }[] }
 
 export async function listTaxes(ctx: Ctx, f: { forKind?: "sales" | "purchase"; includeInactive?: boolean } = {}): Promise<Tax[]> {
   return withTenant(ctx.tenantId, async (tx) => {
@@ -827,15 +847,36 @@ export async function setTaxActive(ctx: Ctx, id: string, active: boolean): Promi
 export async function listTerms(ctx: Ctx, includeInactive = false): Promise<PaymentTerm[]> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, SETUP, "read");
-    return (await tx.query("SELECT id, name, days, is_active FROM payment_term WHERE ($1::boolean OR is_active) ORDER BY days, name", [includeInactive])).rows;
+    return (await tx.query(
+      `SELECT t.id, t.name, COALESCE((SELECT max(l.days) FROM payment_term_line l WHERE l.term_id = t.id), t.days) AS days, t.is_active, t.discount_pct::text, t.discount_days,
+              COALESCE((SELECT json_agg(json_build_object('pct', l.pct::text, 'days', l.days) ORDER BY l.seq) FROM payment_term_line l WHERE l.term_id = t.id), '[]'::json) AS lines
+         FROM payment_term t WHERE ($1::boolean OR t.is_active) ORDER BY 3, t.name`, [includeInactive])).rows;
   });
 }
 
-export async function saveTerm(ctx: Ctx, input: { name: string; days: number }): Promise<void> {
-  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").max(60), days: z.number().int("Days are a whole number.").min(0).max(365) }), input, UserError);
+export async function saveTerm(ctx: Ctx, input: { name: string; days?: number; lines?: { pct: number | string; days: number }[]; discountPct?: number | string; discountDays?: number }): Promise<void> {
+  const d = check(
+    z.object({
+      name: z.string().trim().min(1, "Enter a name.").max(60),
+      days: z.number().int("Days are a whole number.").min(0).max(365).optional(),
+      lines: z.array(z.object({ pct: z.union([z.string(), z.number()]).transform((v) => String(v)).refine((v) => /^\d{1,3}(\.\d{1,4})?$/.test(v) && Number(v) > 0 && Number(v) <= 100, "Each instalment needs a percentage between 0 and 100."), days: z.number().int("Days are a whole number.").min(0).max(730) })).max(12).optional(),
+      discountPct: z.union([z.string(), z.number()]).transform((v) => String(v || "0")).refine((v) => /^\d{1,3}(\.\d{1,4})?$/.test(v) && Number(v) <= 100, "The discount is a percentage between 0 and 100.").optional(),
+      discountDays: z.number().int().min(0).max(365).optional(),
+    }),
+    input,
+    UserError,
+  );
+  const lines = d.lines ?? [];
+  if (lines.length) {
+    const sum = (await withTenant(ctx.tenantId, (tx) => tx.query("SELECT (SELECT COALESCE(sum(x::numeric), 0) FROM unnest($1::text[]) x) = 100 AS ok", [lines.map((l) => l.pct)]))).rows[0].ok as boolean;
+    if (!sum) throw new UserError("The instalments must add up to exactly 100%.");
+  } else if (d.days === undefined) throw new UserError("Give the number of days, or add instalments.");
+  if (Number(d.discountPct ?? 0) > 0 && !(d.discountDays ?? 0)) throw new UserError("Say within how many days the early-payment discount applies.");
   await withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, SETUP, "create");
-    await tx.query("INSERT INTO payment_term (tenant_id, name, days) VALUES ($1,$2,$3)", [ctx.tenantId, d.name, d.days]);
+    const days = lines.length ? Math.max(...lines.map((l) => l.days)) : d.days!;
+    const t = await tx.query("INSERT INTO payment_term (tenant_id, name, days, discount_pct, discount_days) VALUES ($1,$2,$3,$4,$5) RETURNING id", [ctx.tenantId, d.name, days, d.discountPct ?? "0", d.discountDays ?? 0]);
+    for (const [i, l] of lines.entries()) await tx.query("INSERT INTO payment_term_line (tenant_id, term_id, seq, pct, days) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, t.rows[0].id, i + 1, l.pct, l.days]);
   }).catch((e) => {
     if (uniqueViolation(e)) throw new UserError("Payment terms with that name already exist.");
     throw e;
@@ -861,10 +902,10 @@ export async function overdueCustomers(ctx: Ctx): Promise<FollowupRow[]> {
     const inv = await scopedWhere(tx, ctx, catalogue, INVOICE, "read");
     const r = await tx.query(
       `WITH open AS (
-         SELECT i.party_id, i.due_date, i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) AS residual
-           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.status = 'posted' AND i.kind = 'out_invoice'
+         SELECT i.id AS invoice_id, i.party_id, d.due_date, d.residual
+           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i JOIN invoice_due_open d ON d.invoice_id = i.id WHERE i.status = 'posted' AND i.kind = 'out_invoice'
        )
-       SELECT o.party_id, p.name AS party_name, p.email, count(*)::int AS invoices, sum(o.residual)::numeric(20,2)::text AS overdue,
+       SELECT o.party_id, p.name AS party_name, p.email, count(DISTINCT o.invoice_id)::int AS invoices, sum(o.residual)::numeric(20,2)::text AS overdue,
               max(current_date - o.due_date)::int AS oldest_days,
               CASE WHEN max(current_date - o.due_date) > 30 THEN 3 WHEN max(current_date - o.due_date) > 14 THEN 2 ELSE 1 END AS level,
               (SELECT max(sent_at)::text FROM followup_log f WHERE f.party_id = o.party_id) AS last_sent
@@ -891,10 +932,10 @@ export async function sendFollowup(ctx: Ctx, partyId: string): Promise<void> {
     const inv = await scopedWhere(tx, ctx, catalogue, INVOICE, "read", 2);
     const rows = (
       await tx.query(
-        `SELECT i.number, i.due_date::text AS due, (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0))::numeric(20,2)::text AS owed, (current_date - i.due_date)::int AS days
-           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i
-          WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind = 'out_invoice' AND i.due_date < current_date
-            AND i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation WHERE invoice_id = i.id), 0) > 0 ORDER BY i.due_date`,
+        `SELECT i.number, min(d.due_date)::text AS due, sum(d.residual)::numeric(20,2)::text AS owed, (current_date - min(d.due_date))::int AS days
+           FROM (SELECT * FROM invoice WHERE ${inv.sql}) i JOIN invoice_due_open d ON d.invoice_id = i.id
+          WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind = 'out_invoice' AND d.due_date < current_date AND d.residual > 0
+          GROUP BY i.id, i.number ORDER BY min(d.due_date)`,
         [partyId, ...inv.params],
       )
     ).rows;
@@ -963,4 +1004,79 @@ export async function partyPositions(ctx: Ctx): Promise<{ party_id: string; part
     await assertCan(tx, ctx, catalogue, SETUP, "read");
     return (await tx.query("SELECT p.id AS party_id, p.name AS party_name, pf.position_id FROM party p LEFT JOIN party_fiscal_position pf ON pf.party_id = p.id WHERE p.is_active ORDER BY p.name LIMIT 500")).rows;
   });
+}
+
+// ---------------------------------------------------------------- instalments and the early-payment discount
+
+/** When a posted invoice was issued under a term with instalments, record each due date and amount (the last takes the rounding remainder). */
+async function makeDueLinesTx(tx: Tx, ctx: Ctx, inv: Invoice): Promise<void> {
+  if (!inv.term_id || isRefund(inv.kind)) return;
+  const lines = (await tx.query("SELECT pct::text, days FROM payment_term_line WHERE term_id = $1 ORDER BY seq", [inv.term_id])).rows as { pct: string; days: number }[];
+  if (!lines.length) return;
+  const total = (await tx.query("SELECT total::text FROM invoice WHERE id = $1", [inv.id])).rows[0].total as string;
+  let left = total;
+  for (const [i, l] of lines.entries()) {
+    const last = i === lines.length - 1;
+    const amt = last ? left : ((await tx.query("SELECT round($1::numeric * $2::numeric / 100, 2)::text AS a", [total, l.pct])).rows[0].a as string);
+    left = (await tx.query("SELECT ($1::numeric - $2::numeric)::text AS l", [left, amt])).rows[0].l;
+    if (Number(amt) <= 0) continue;
+    await tx.query("INSERT INTO invoice_due_line (tenant_id, invoice_id, seq, due_date, amount) VALUES ($1,$2,$3,($4::date + $5::int),$6)", [ctx.tenantId, inv.id, i + 1, inv.invoice_date, l.days, amt]);
+  }
+}
+
+export interface DueRow { seq: number; due_date: string; amount: string; residual: string }
+/** The due dates of an invoice with what is still unpaid on each. */
+export async function dueSchedule(ctx: Ctx, invoiceId: string): Promise<DueRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await getRow<Invoice>(tx, ctx, catalogue, INVOICE, invoiceId);
+    return (await tx.query("SELECT seq, due_date::text, amount::text, residual::text FROM invoice_due_open WHERE invoice_id = $1 ORDER BY seq", [invoiceId])).rows;
+  });
+}
+
+export interface DiscountOffer { available: boolean; reason: string | null; pct: string; until: string | null; amount: string; taken: boolean }
+
+/** Is an early-payment discount on offer for this invoice today, and how much would it be? */
+export async function earlyDiscountOffer(ctx: Ctx, invoiceId: string): Promise<DiscountOffer> {
+  return withTenant(ctx.tenantId, (tx) => offerTx(tx, ctx, invoiceId));
+}
+
+async function offerTx(tx: Tx, ctx: Ctx, invoiceId: string): Promise<DiscountOffer> {
+  const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, invoiceId);
+  const none = (reason: string | null, taken = false): DiscountOffer => ({ available: false, reason, pct: inv.discount_pct, until: inv.discount_until, amount: "0.00", taken });
+  if (Number(inv.discount_pct) <= 0 || !inv.discount_until) return none(null);
+  if (inv.status !== "posted" || (inv.kind !== "out_invoice" && inv.kind !== "in_bill")) return none("Only posted invoices and bills can take the discount.");
+  if ((await tx.query("SELECT 1 FROM invoice_discount_taken WHERE invoice_id = $1", [invoiceId])).rowCount) return none("The discount was already taken.", true);
+  if (Number((await tx.query("SELECT COALESCE(sum(amount), 0)::numeric AS n FROM invoice_allocation WHERE invoice_id = $1", [invoiceId])).rows[0].n) > 0) return none("The discount only applies before any payment is applied.");
+  const today = new Date().toISOString().slice(0, 10);
+  if (today > inv.discount_until) return none(`The offer ended on ${inv.discount_until}.`);
+  const amount = (await tx.query("SELECT round($1::numeric * $2::numeric / 100, 2)::text AS a", [inv.total, inv.discount_pct])).rows[0].a as string;
+  return { available: true, reason: null, pct: inv.discount_pct, until: inv.discount_until, amount, taken: false };
+}
+
+/**
+ * Give the customer the early-payment discount (or take it from a supplier): a credit note for that percentage of every line, with the tax
+ * reduced to match, posted and applied to the invoice, so the books and what is owed both drop by the same amount.
+ */
+export async function takeEarlyDiscount(ctx: Ctx, invoiceId: string): Promise<{ creditNoteId: string; amount: string }> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const inv = await getRow<Invoice>(tx, ctx, catalogue, INVOICE, invoiceId);
+    await assertCanActAt(tx, ctx, catalogue, INVOICE, "post", inv.outlet_id);
+    const offer = await offerTx(tx, ctx, invoiceId);
+    if (!offer.available) throw new UserError(offer.reason ?? "There is no early-payment discount on this invoice.");
+    const lines = (await tx.query("SELECT product_id, description, account_id, qty::text AS qty, unit_price::text AS unit_price, discount_pct::text AS discount_pct, tax_rate::text AS tax_rate FROM invoice_line WHERE invoice_id = $1 ORDER BY seq", [invoiceId])).rows;
+    const out = inv.kind === "out_invoice";
+    const credit = await saveInvoiceTx(tx, ctx, {
+      kind: out ? "out_refund" : "in_refund", outletId: inv.outlet_id, partyId: inv.party_id, invoiceDate: new Date().toISOString().slice(0, 10), originalInvoiceId: invoiceId,
+      ref: `Early-payment discount on ${inv.number}`, note: `${offer.pct}% for paying by ${offer.until}`,
+      lines: await Promise.all(lines.map(async (l) => ({
+        productId: l.product_id as string | null, description: `Early-payment discount: ${l.description as string}`, accountId: l.account_id as string, qty: l.qty as string,
+        unitPrice: (await tx.query("SELECT round($1::numeric * $2::numeric / 100, 4)::text AS p", [l.unit_price, offer.pct])).rows[0].p as string,
+        discountPct: l.discount_pct as string, taxRate: l.tax_rate as string,
+      }))),
+    });
+    const posted = await postInvoiceTx(tx, ctx, credit.id);
+    await tx.query("INSERT INTO invoice_discount_taken (tenant_id, invoice_id, credit_note_id, amount, taken_by) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, invoiceId, posted.id, posted.total, ctx.userId]);
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'invoice.early_discount','invoice',$3,$4)", [ctx.tenantId, ctx.userId, invoiceId, JSON.stringify({ creditNoteId: posted.id, amount: posted.total })]);
+    return { creditNoteId: posted.id, amount: posted.total };
+  }).catch(friendly);
 }

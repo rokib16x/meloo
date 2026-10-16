@@ -8,8 +8,8 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 |---|---|
 | Chart of accounts, journals, double-entry ledger, posted entries immutable, period lock | Done |
 | Customer invoices, supplier bills, credit and debit notes, payments, allocation | Done |
-| Named payment terms | Done (days until due) |
-| Instalment terms (50% now, 50% in 30 days) and early-payment cash discounts | Missing |
+| Named payment terms | Done (days until due, or instalments such as 30% now and 70% in 30 days) |
+| Early-payment cash discounts (2% off within 10 days), given as a credit note | Done |
 | Taxes master, price-included prices, fiscal positions (rate swaps per customer) | Done (no tax groups or withholding) |
 | Multi-currency: documents and payments in a foreign currency, daily rates, exchange gain or loss when paid, period-end revaluation | Done |
 | Aged receivables and payables, VAT report, partner ledger, cash flow, trial balance, P&L, balance sheet, general ledger | Done |

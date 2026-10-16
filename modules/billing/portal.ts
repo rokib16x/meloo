@@ -68,7 +68,7 @@ export async function portalAccount(ctx: Ctx): Promise<PortalAccount> {
       await tx.query(
         `SELECT i.id, i.number, i.kind, i.invoice_date::text, i.due_date::text, i.currency, i.total::text,
                 (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0))::numeric(20,2)::text AS residual,
-                (i.kind = 'out_invoice' AND i.due_date < current_date AND i.total > COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0)) AS overdue
+                (i.kind = 'out_invoice' AND EXISTS (SELECT 1 FROM invoice_due_open d WHERE d.invoice_id = i.id AND d.due_date < current_date AND d.residual > 0)) AS overdue
            FROM invoice i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind IN ('out_invoice', 'out_refund') ORDER BY i.invoice_date DESC, i.number DESC LIMIT 300`,
         [party.id],
       )

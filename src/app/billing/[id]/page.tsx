@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions, listJournals } from "@modules/accounting/service";
 import { activeCurrencies } from "@modules/accounting/currency";
-import { getInvoice, listTaxes, listTerms } from "@modules/billing/service";
+import { dueSchedule, earlyDiscountOffer, getInvoice, listTaxes, listTerms } from "@modules/billing/service";
 import { listProducts } from "@modules/catalog/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
@@ -13,7 +13,7 @@ import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
-import { cancelInvoiceAction, deleteInvoiceAction, postInvoiceAction, registerPaymentAction, unapplyAction } from "../actions";
+import { cancelInvoiceAction, deleteInvoiceAction, postInvoiceAction, registerPaymentAction, takeDiscountAction, unapplyAction } from "../actions";
 import { InvoiceForm } from "../invoice-form";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const t = await getT();
   const inv = await getInvoice(s, id).catch(() => notFound());
   const draft = inv.status === "draft";
+  const [schedule, offer] = inv.status === "posted" ? await Promise.all([dueSchedule(s, id).catch(() => []), earlyDiscountOffer(s, id).catch(() => null)]) : [[], null];
   const out = inv.kind === "out_invoice" || inv.kind === "out_refund";
   const [canPost, canCancel, canPay, canUnapply] = await Promise.all([userCan(s, "billing.invoice", "post"), userCan(s, "billing.invoice", "cancel"), userCan(s, "billing.payment", "pay"), userCan(s, "billing.payment", "unapply")]);
   const [{ rows: parties }, { rows: products }, outlets, dimensions, journals] = draft
@@ -58,6 +59,24 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {inv.status === "posted" && canCancel && <Form action={cancelInvoiceAction} submit={t("Cancel (reverse in the books)")} className=""><input type="hidden" name="id" value={inv.id} /></Form>}
         {inv.move_id && <Link href={`/accounting/entries/${inv.move_id}`}>{t("See the accounting entry")}</Link>}
       </div>
+
+      {inv.status === "posted" && (schedule.length > 1 || offer?.available || offer?.taken || (offer && Number(offer.pct) > 0)) && (
+        <div className="card" style={{ marginBottom: 12 }}>
+          {schedule.length > 1 && (
+            <>
+              <h3>{t("Due dates")}</h3>
+              <table className="data"><thead><tr><th>{t("Due")}</th><th style={{ textAlign: "right" }}>{t("Amount")}</th><th style={{ textAlign: "right" }}>{t("Still owed")}</th></tr></thead>
+                <tbody>{schedule.map((r) => <tr key={r.seq}><td>{r.due_date}</td><td className="num" style={{ textAlign: "right" }}>{r.amount}</td><td className="num" style={{ textAlign: "right" }}>{r.residual}</td></tr>)}</tbody></table>
+            </>
+          )}
+          {offer && Number(offer.pct) > 0 && (
+            <p className="muted">
+              {offer.available ? t("{pct}% off ({amount}) if settled by {date}.", { pct: Number(offer.pct), amount: offer.amount, date: offer.until ?? "" }) : offer.taken ? t("The early-payment discount was taken.") : offer.reason ? t(offer.reason) : ""}
+            </p>
+          )}
+          {offer?.available && canPost && <Form action={takeDiscountAction} submit={t("Apply the early-payment discount")} className=""><input type="hidden" name="id" value={inv.id} /></Form>}
+        </div>
+      )}
 
       {open && canPay && (
         <>

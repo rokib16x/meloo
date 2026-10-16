@@ -23,7 +23,7 @@ export default defineModule({
     "billing.payment": { table: "payment", outletColumn: "outlet_id" },
     "billing.setup": { table: "tax", shared: true },
   },
-  ownedTables: ["fx_revaluation", "portal_link", "tax", "payment_term", "followup_log", "party_fiscal_position", "fiscal_position_map", "fiscal_position"],
+  ownedTables: ["invoice_discount_taken", "invoice_due_line", "fx_revaluation", "portal_link", "tax", "payment_term_line", "payment_term", "followup_log", "party_fiscal_position", "fiscal_position_map", "fiscal_position"],
   appendOnlyTables: ["invoice_allocation", "invoice_line", "payment", "invoice"],
   groups: [
     { key: "billing.reader", label: "Invoicing: Read only", implies: ["accounting.reader", "catalog.user", "contacts.reader"], scopable: true },

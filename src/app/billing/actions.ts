@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, takeEarlyDiscount, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
@@ -49,6 +49,7 @@ export async function saveInvoiceAction(_p: Result, f: FormData): Promise<Result
       partyId: str(f, "partyId"),
       invoiceDate: str(f, "invoiceDate"),
       termsDays: Number(str(f, "termsDays") || 0),
+      termId: str(f, "termId"),
       currency: str(f, "currency"),
       fxRate: str(f, "fxRate"),
       ref: str(f, "ref"),
@@ -145,7 +146,9 @@ export async function saveTaxAction(_p: Result, f: FormData) {
 export async function saveTermAction(_p: Result, f: FormData) {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveTerm(s, { name: str(f, "name"), days: Number(str(f, "days")) }), t("Payment terms added."));
+  // Instalments are typed one per line as "percent days", for example "30 0" and "70 30".
+  const lines = str(f, "instalments").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [pct = "", days = ""] = l.split(/[\s,;:]+/); return { pct, days: Number(days) }; });
+  return run(() => saveTerm(s, { name: str(f, "name"), days: str(f, "days") === "" ? undefined : Number(str(f, "days")), lines: lines.length ? lines : undefined, discountPct: str(f, "discountPct") || undefined, discountDays: str(f, "discountDays") ? Number(str(f, "discountDays")) : undefined }), t("Payment terms added."));
 }
 export async function toggleTaxAction(f: FormData): Promise<void> {
   const s = await requireSession();
@@ -208,4 +211,10 @@ export async function revalueAction(_p: Result, f: FormData): Promise<Result> {
   } catch (e) {
     return failure(e);
   }
+}
+
+export async function takeDiscountAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => takeEarlyDiscount(s, str(f, "id")), t("Early-payment discount applied."));
 }

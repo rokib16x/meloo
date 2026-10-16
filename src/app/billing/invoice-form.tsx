@@ -29,7 +29,7 @@ export async function InvoiceForm({ invoice, kind, parties, products, outlets, d
       <label>{t("Outlet")}<select name="outletId" defaultValue={invoice?.outlet_id}>{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
       <label>{t("Date")}<input name="invoiceDate" type="date" defaultValue={invoice?.invoice_date ?? today} required /></label>
       {terms.length ? (
-        <label>{t("Payment terms")}<select name="termsDays" defaultValue="0">{terms.map((x) => <option key={x.id} value={x.days}>{x.name}{x.days ? ` (${t("{n} days", { n: x.days })})` : ""}</option>)}</select></label>
+        <label>{t("Payment terms")}<select name="termId" defaultValue={invoice?.term_id ?? ""}>{terms.map((x) => <option key={x.id} value={x.id}>{x.name}{x.lines.length ? ` (${t("{n} instalments", { n: x.lines.length })})` : x.days ? ` (${t("{n} days", { n: x.days })})` : ""}{Number(x.discount_pct) > 0 ? ` · ${t("{pct}% off within {n} days", { pct: Number(x.discount_pct), n: x.discount_days })}` : ""}</option>)}</select></label>
       ) : (
         <label>{t("Payment terms (days until due)")}<input name="termsDays" type="number" min={0} max={365} defaultValue={0} /></label>
       )}
