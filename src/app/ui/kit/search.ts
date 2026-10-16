@@ -8,7 +8,7 @@ export interface SearchSpec {
   /** The views this screen offers, first one is the default. */
   views: ViewKind[];
 }
-export type ViewKind = "list" | "kanban" | "graph";
+export type ViewKind = "list" | "kanban" | "graph" | "pivot";
 
 export interface SearchState {
   q: string;

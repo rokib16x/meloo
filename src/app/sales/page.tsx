@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { listSalesOrders, salesStats, salesSummary, type SalesGroup, type SalesListRow, type SalesStatus } from "@modules/sales/service";
+import { listSalesOrders, salesPivot, salesStats, salesSummary, type SalesGroup, type SalesListRow, type SalesStatus } from "@modules/sales/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../ui/can";
+import { Pivot } from "../ui/kit/pivot";
 import { ControlPanel } from "../ui/kit/control-panel";
 import { ListBanner } from "../ui/kit/dashboard";
 import { filterValues, parseSearch, searchHref, type SearchSpec } from "../ui/kit/search";
@@ -20,7 +21,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const spec: SearchSpec = {
     filters: STATUSES.map((x) => ({ key: `status:${x}`, label: LABEL[x], group: "status" })),
     groupBy: [{ key: "status", label: t("Status") }, { key: "customer", label: t("Customer") }, { key: "month", label: t("Month") }],
-    views: ["list", "kanban", "graph"],
+    views: ["list", "kanban", "graph", "pivot"],
   };
   const state = parseSearch(spec, await searchParams);
   const statuses = filterValues(state, "status").filter((x): x is SalesStatus => (STATUSES as string[]).includes(x));
@@ -32,6 +33,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const pageSize = state.view === "kanban" ? 200 : PAGE;
   const { rows, total } = await orNotFound(listSalesOrders(s, { q: state.q, statuses, page: state.view === "list" ? state.page : 1, pageSize }));
   const groupBy = state.view === "graph" && !state.groupBy ? "status" : state.groupBy;
+  const pivotRows = (state.groupBy || "customer") as SalesGroup;
+  const pivotCells = state.view === "pivot" ? await orNotFound(salesPivot(s, { rows: pivotRows, cols: pivotRows === "month" ? "status" : "month", statuses, q: state.q })) : [];
   const summary = groupBy ? await orNotFound(salesSummary(s, { groupBy: groupBy as SalesGroup, statuses, q: state.q })) : [];
   const nameOf = (g: string, key: string) => (g === "status" ? LABEL[key as SalesStatus] ?? key : key);
   const statusHref = (st: SalesStatus) => searchHref(base, state, { filters: [`status:${st}`], view: "list" });
@@ -105,6 +108,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             })}
             {summary.length === 0 && <p className="muted">{t("Nothing matches.")}</p>}
           </div>
+        </div>
+      )}
+
+      {state.view === "pivot" && (
+        <div className="card">
+          <Pivot cells={pivotCells} rowLabel={spec.groupBy.find((g) => g.key === pivotRows)?.label ?? ""} colLabel={pivotRows === "month" ? t("Status") : t("Month")} nameOf={(axis, k) => ((axis === "row" ? pivotRows : pivotRows === "month" ? "status" : "month") === "status" ? LABEL[k as SalesStatus] ?? k : k)} />
         </div>
       )}
 

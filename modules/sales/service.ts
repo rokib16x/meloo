@@ -353,6 +353,34 @@ export async function salesSummary(ctx: Ctx, f: { groupBy: SalesGroup; statuses?
   });
 }
 
+export interface PivotCell { row: string | null; col: string | null; count: number; total: string }
+
+/**
+ * Orders cross-tabulated: one dimension down the side, another across the top, with the row, column and grand totals.
+ * All adding happens in the database (GROUPING SETS), so no money is ever summed in JavaScript. A null row or column marks a total.
+ */
+export async function salesPivot(ctx: Ctx, f: { rows: SalesGroup; cols: SalesGroup; statuses?: SalesStatus[]; q?: string }): Promise<PivotCell[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const params: unknown[] = [...scope.params];
+    const extra: string[] = [];
+    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
+    }
+    const dim = (g: SalesGroup) => (g === "status" ? "o.status" : g === "customer" ? "c.name" : "to_char(o.order_date, 'YYYY-MM')");
+    const r = await tx.query(
+      `SELECT ${dim(f.rows)} AS r, ${dim(f.cols)} AS c, count(*)::int AS count, COALESCE(sum(o.total), 0)::numeric(20,2)::text AS total
+         FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o JOIN party c ON c.id = o.customer_id ${extra.length ? "WHERE " + extra.join(" AND ") : ""}
+        GROUP BY GROUPING SETS ((${dim(f.rows)}, ${dim(f.cols)}), (${dim(f.rows)}), (${dim(f.cols)}), ())`,
+      params,
+    );
+    return r.rows.map((x) => ({ row: x.r, col: x.c, count: x.count, total: x.total }));
+  });
+}
+
 export interface SalesStats {
   toConfirm: number;
   toDeliver: number;

@@ -59,12 +59,13 @@ const VIEW_ICON: Record<ViewKind, string> = {
   list: "M3 5h14M3 10h14M3 15h14",
   kanban: "M3 4h4v12H3zM8.5 4h4v8h-4zM14 4h3v5h-3z",
   graph: "M4 16V9M9 16V4M14 16v-5",
+  pivot: "M3 3h14v14H3zM3 8h14M8 8v9",
 };
 
 /** Icons for the views a screen offers; the current one is filled. Filters and grouping are kept when switching. */
 export async function ViewSwitcher({ base, spec, state }: { base: string; spec: SearchSpec; state: SearchState }) {
   const t = await getT();
-  const name: Record<ViewKind, string> = { list: t("List"), kanban: t("Board"), graph: t("Graph") };
+  const name: Record<ViewKind, string> = { list: t("List"), kanban: t("Board"), graph: t("Graph"), pivot: t("Pivot") };
   return (
     <div className="views" role="group" aria-label={t("Views")}>
       {spec.views.map((v) => (

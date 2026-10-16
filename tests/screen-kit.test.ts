@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createParty } from "../modules/contacts/service";
 import { createProduct, listUnits } from "../modules/catalog/service";
-import { confirmSalesOrder, getSalesOrder, listSalesOrders, salesStats, salesSummary, saveSalesOrder } from "../modules/sales/service";
+import { confirmSalesOrder, getSalesOrder, listSalesOrders, salesPivot, salesStats, salesSummary, saveSalesOrder } from "../modules/sales/service";
 import { UserError } from "../src/platform/errors";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
@@ -142,6 +142,20 @@ describe("figures above the list", () => {
     expect(confirmed.count).toBe(rows.length);
     expect((await salesSummary(boss, { groupBy: "customer" }))[0]!.key).toBe("Star Kebab");
     expect((await salesSummary(boss, { groupBy: "month" }))[0]!.key).toMatch(/^\d{4}-\d{2}$/);
+  });
+});
+
+describe("pivot", () => {
+  it("cross-tabulates with row, column and grand totals added up in the database", async () => {
+    const cells = await salesPivot(boss, { rows: "customer", cols: "status" });
+    const grand = cells.find((c) => c.row === null && c.col === null)!;
+    const body = cells.filter((c) => c.row !== null && c.col !== null);
+    const sums = await withTenant(t, async (tx) => (await tx.query("SELECT sum(total)::numeric(20,2)::text AS s, count(*)::int AS n FROM sales_order")).rows[0]);
+    expect(grand).toMatchObject({ total: sums.s, count: sums.n });
+    expect(body.reduce((n, c) => n + c.count, 0)).toBe(sums.n);
+    const star = cells.find((c) => c.row === "Star Kebab" && c.col === null)!;
+    expect(star.count).toBe(body.filter((c) => c.row === "Star Kebab").reduce((n, c) => n + c.count, 0));
+    expect(cells.some((c) => c.row === null && c.col === "confirmed")).toBe(true);
   });
 });
 

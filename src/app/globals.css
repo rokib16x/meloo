@@ -665,3 +665,8 @@ ul.plain li { display: flex; gap: 10px; align-items: center; }
 label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0.8125rem; }
 .toolbar form { display: flex; gap: 8px; align-items: center; margin: 0; }
 .toolbar form div { display: contents; }
+
+/* Favourite searches inside the search menu. */
+.sbar-fav { display: inline-flex; gap: 2px; }
+.sbar-save { display: grid; gap: 6px; margin-top: 8px; }
+.sbar-save input[type="text"], .sbar-save input:not([type]) { min-width: 0; }
