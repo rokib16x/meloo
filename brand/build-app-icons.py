@@ -244,6 +244,11 @@ def planning(p):
             + rr(80, 150, 26, 20, 5, p.L) + rr(115, 150, 26, 20, 5, p.K))
 
 
+def calendar(p):
+    return (rr(58, 78, 140, 118, 16, p.F) + rr(58, 78, 140, 30, 0, p.K) + rr(86, 58, 14, 36, 7, p.F) + rr(156, 58, 14, 36, 7, p.F)
+            + rr(80, 122, 22, 18, 5, p.L) + rr(117, 122, 22, 18, 5, p.L) + circ(168, 131, 15, p.K) + rr(80, 152, 22, 18, 5, p.L) + rr(117, 152, 22, 18, 5, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -281,6 +286,7 @@ ICONS = {
     "quality": ("Quality", "#15803d", quality),
     "payroll": ("Payroll", "#9a3412", payroll),
     "planning": ("Planning", "#4338ca", planning),
+    "calendar": ("Calendar", "#a21caf", calendar),
 }
 
 

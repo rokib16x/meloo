@@ -1,0 +1,159 @@
+import { z } from "zod";
+import type { Tx } from "@/platform/db/pool";
+import { withTenant } from "@/platform/db/tx";
+import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
+import { check, uuid } from "@/platform/data/validate";
+import { UserError, pgCode } from "@/platform/errors";
+import { queueMail } from "@/platform/mail/outbox";
+import { assertCan, scopedWhere, type Ctx } from "@/platform/security/authorize";
+import { catalogue } from "../index";
+
+const EVENT = "calendar.event";
+
+export type Attendance = "invited" | "accepted" | "declined" | "tentative";
+export interface Event {
+  id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; location: string | null; description: string | null; organizer_id: string;
+  visibility: "everyone" | "private"; entity: string | null; record_id: string | null; created_at: string; updated_at: string;
+}
+export interface Attendee { user_id: string; name: string; status: Attendance }
+export interface EventView extends Event { organizer_name: string; attendees: Attendee[] }
+
+const friendly = (err: unknown): never => {
+  if (pgCode(err) === "23514") throw new UserError("A meeting can't end before it starts.");
+  throw err;
+};
+
+const stamp = z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Enter a date and time.");
+const eventInput = z.object({
+  title: z.string().trim().min(1, "Give the meeting a title.").max(160),
+  startsAt: stamp,
+  endsAt: stamp,
+  allDay: z.boolean().optional(),
+  location: z.string().trim().max(200).optional().transform((v) => v || null),
+  description: z.string().trim().max(2000).optional().transform((v) => v || null),
+  visibility: z.enum(["everyone", "private"]).optional(),
+  attendeeIds: z.array(uuid()).max(100).optional(),
+  entity: z.string().trim().max(80).optional().transform((v) => v || null),
+  recordId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
+});
+export type EventInput = z.input<typeof eventInput>;
+
+const when = (iso: string, allDay: boolean) => (allDay ? iso.slice(0, 10) : new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC");
+
+/** People invited get a message; the organiser is always on the list and has already said yes. */
+async function setAttendeesTx(tx: Tx, ctx: Ctx, ev: Event, ids: string[], notify: boolean): Promise<void> {
+  const wanted = [...new Set([ev.organizer_id, ...ids])];
+  const valid = (await tx.query("SELECT id, email, name FROM app_user WHERE id = ANY($1::uuid[]) AND is_active", [wanted])).rows as { id: string; email: string; name: string }[];
+  if (valid.length !== wanted.length) throw new UserError("One of the people invited isn't available.");
+  const existing = new Set((await tx.query("SELECT user_id FROM cal_attendee WHERE event_id = $1", [ev.id])).rows.map((r) => r.user_id as string));
+  await tx.query("DELETE FROM cal_attendee WHERE event_id = $1 AND user_id <> ALL($2::uuid[])", [ev.id, wanted]);
+  for (const u of valid) {
+    if (existing.has(u.id)) continue;
+    await tx.query("INSERT INTO cal_attendee (tenant_id, event_id, user_id, status) VALUES ($1,$2,$3,$4)", [ctx.tenantId, ev.id, u.id, u.id === ev.organizer_id ? "accepted" : "invited"]);
+    if (notify && u.id !== ev.organizer_id && u.email) {
+      await queueMail(tx, ctx.tenantId, { to: u.email, subject: `Invitation: ${ev.title}`, text: `You are invited to "${ev.title}" on ${when(ev.starts_at, ev.all_day)}${ev.location ? ` at ${ev.location}` : ""}.\n\nOpen the calendar to accept or decline.` });
+    }
+  }
+}
+
+export async function createEvent(ctx: Ctx, raw: EventInput): Promise<Event> {
+  const d = check(eventInput, raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const ev = await insertRow<Event>(tx, ctx, catalogue, EVENT, {
+      title: d.title, starts_at: d.startsAt, ends_at: d.endsAt, all_day: d.allDay ?? false, location: d.location ?? null, description: d.description ?? null,
+      organizer_id: ctx.userId, visibility: d.visibility ?? "everyone", entity: d.entity ?? null, record_id: d.recordId ?? null,
+    });
+    await setAttendeesTx(tx, ctx, ev, d.attendeeIds ?? [], true);
+    return ev;
+  }).catch(friendly);
+}
+
+export async function updateEvent(ctx: Ctx, id: string, raw: Partial<EventInput>): Promise<Event> {
+  const d = check(eventInput.partial(), raw, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const before = await getRow<Event>(tx, ctx, catalogue, EVENT, id);
+    const patch: Record<string, unknown> = {};
+    if (d.title !== undefined) patch.title = d.title;
+    if (d.startsAt !== undefined) patch.starts_at = d.startsAt;
+    if (d.endsAt !== undefined) patch.ends_at = d.endsAt;
+    if (d.allDay !== undefined) patch.all_day = d.allDay;
+    if (d.location !== undefined) patch.location = d.location;
+    if (d.description !== undefined) patch.description = d.description;
+    if (d.visibility !== undefined) patch.visibility = d.visibility;
+    const ev = Object.keys(patch).length ? await updateRow<Event>(tx, ctx, catalogue, EVENT, id, patch) : before;
+    if (d.attendeeIds) await setAttendeesTx(tx, ctx, ev, d.attendeeIds, true);
+    return ev;
+  }).catch(friendly);
+}
+
+export const deleteEvent = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, EVENT, id));
+
+/** An invited person answers. Only people on the list can answer, and only for themselves. */
+export async function respond(ctx: Ctx, eventId: string, status: Exclude<Attendance, "invited">): Promise<void> {
+  if (!["accepted", "declined", "tentative"].includes(status)) throw new UserError("Choose accept, decline or maybe.");
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, EVENT, "read");
+    const r = await tx.query("UPDATE cal_attendee SET status = $3 WHERE event_id = $1 AND user_id = $2 RETURNING 1", [eventId, ctx.userId, status]);
+    if (r.rowCount !== 1) throw new UserError("You are not invited to this meeting.");
+  });
+}
+
+const SELECT = `SELECT e.id, e.title, e.starts_at::text, e.ends_at::text, e.all_day, e.location, e.description, e.organizer_id, e.visibility, e.entity, e.record_id, e.created_at::text, e.updated_at::text, o.name AS organizer_name`;
+
+async function attendeesOf(tx: Tx, ids: string[]): Promise<Map<string, Attendee[]>> {
+  const out = new Map<string, Attendee[]>();
+  if (!ids.length) return out;
+  const { rows } = await tx.query("SELECT a.event_id, a.user_id, u.name, a.status FROM cal_attendee a JOIN app_user u ON u.id = a.user_id WHERE a.event_id = ANY($1::uuid[]) ORDER BY u.name", [ids]);
+  for (const r of rows) out.set(r.event_id, [...(out.get(r.event_id) ?? []), { user_id: r.user_id, name: r.name, status: r.status }]);
+  return out;
+}
+
+/**
+ * Meetings that overlap a period. A person sees shared meetings, ones they organise, and ones they are invited to even when private.
+ * `mine` keeps only meetings they organise or are invited to and have not declined.
+ */
+export async function listEvents(ctx: Ctx, f: { from?: string; to?: string; mine?: boolean; entity?: string; recordId?: string } = {}): Promise<EventView[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, EVENT, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, EVENT, "read");
+    const params: unknown[] = [...scope.params];
+    const me = `$${params.push(ctx.userId)}`;
+    const w: string[] = [`(e.id IN (SELECT id FROM cal_event WHERE ${scope.sql}) OR EXISTS (SELECT 1 FROM cal_attendee x WHERE x.event_id = e.id AND x.user_id = ${me}))`];
+    if (f.from) w.push(`e.ends_at >= $${params.push(f.from)}::timestamptz`);
+    if (f.to) w.push(`e.starts_at < $${params.push(f.to)}::timestamptz`);
+    if (f.mine) w.push(`(e.organizer_id = ${me} OR EXISTS (SELECT 1 FROM cal_attendee x WHERE x.event_id = e.id AND x.user_id = ${me} AND x.status <> 'declined'))`);
+    if (f.entity && f.recordId) w.push(`e.entity = $${params.push(f.entity)} AND e.record_id = $${params.push(f.recordId)}`);
+    const { rows } = await tx.query(`${SELECT} FROM cal_event e JOIN app_user o ON o.id = e.organizer_id WHERE ${w.join(" AND ")} ORDER BY e.starts_at, e.id LIMIT 500`, params);
+    const att = await attendeesOf(tx, rows.map((r) => r.id as string));
+    return rows.map((r) => ({ ...r, attendees: att.get(r.id) ?? [] })) as EventView[];
+  });
+}
+
+export async function getEvent(ctx: Ctx, id: string): Promise<EventView> {
+  const rows = await listEvents(ctx, {});
+  const e = rows.find((x) => x.id === id);
+  if (!e) throw new UserError("That meeting isn't available.");
+  return e;
+}
+
+/** Who among these people already has a meeting that overlaps the period. Says who is busy, not what with. */
+export async function busyPeople(ctx: Ctx, userIds: string[], startsAt: string, endsAt: string, exceptId?: string): Promise<{ user_id: string; name: string }[]> {
+  if (!userIds.length) return [];
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, EVENT, "read");
+    const { rows } = await tx.query(
+      `SELECT DISTINCT u.id AS user_id, u.name FROM cal_attendee a JOIN cal_event e ON e.id = a.event_id JOIN app_user u ON u.id = a.user_id
+        WHERE a.user_id = ANY($1::uuid[]) AND a.status <> 'declined' AND ($4::uuid IS NULL OR e.id <> $4) AND NOT e.all_day AND tstzrange(e.starts_at, e.ends_at) && tstzrange($2::timestamptz, $3::timestamptz) ORDER BY u.name`,
+      [userIds, startsAt, endsAt, exceptId ?? null],
+    );
+    return rows as { user_id: string; name: string }[];
+  });
+}
+
+/** Colleagues who can be invited: active people of the company. */
+export async function listColleagues(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, EVENT, "read");
+    return (await tx.query("SELECT id, name FROM app_user WHERE is_active ORDER BY name")).rows as { id: string; name: string }[];
+  });
+}

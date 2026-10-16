@@ -37,7 +37,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Sign** (Enterprise) | Missing | Templates, signing roles, drawn signatures, audit certificate | P2 |
 | **Subscriptions** (`mysubscription`) | Done | Renewal and upsell, payment tokens, churn reports, close reasons | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
-| **Calendar** (`calendar`, `google_calendar`, `microsoft_calendar`) | Missing | Meetings, attendees, availability, appointments, Google and Outlook sync | P1 |
+| **Calendar** (`calendar`, `google_calendar`, `microsoft_calendar`) | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
 | **Discuss and mail** (`mail`, `mail_bot`, `mail_group`, `mail_tracking`) | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
 | **Email marketing** (`mass_mailing*`, `link_tracker`, `utm`) | Missing | Campaigns, lists, templates, drag-and-drop builder, A/B test, UTM and link tracking, unsubscribe | P2 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
@@ -105,7 +105,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 
 1. ~~Automation actions (field update, email, webhook)~~ done; still to do: create-record action and mail templates by model.
 2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
-3. Calendar and meetings, then appointments.
+3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
 4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.
 5. SSO (OIDC, SAML), OAuth for the API, atomic batch endpoint, password policy and session timeout.
 6. CRM depth: lead assignment rules and queues, scoring, lead conversion, duplicate merge, web-to-lead form.
