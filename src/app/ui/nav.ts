@@ -133,7 +133,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/accounting": withMenus("accounting", "#0e7a8a", [
     { label: "Overview", href: "/accounting" },
     { label: "Accounting", groups: [
-      { heading: "Transactions", items: [{ label: "Journal entries", href: "/accounting/entries" }, { label: "Recurring", href: "/accounting/recurring" }] },
+      { heading: "Transactions", items: [{ label: "Journal entries", href: "/accounting/entries" }, { label: "Journal items", href: "/accounting/items" }, { label: "Recurring", href: "/accounting/recurring" }] },
       { heading: "Closing", items: [{ label: "Bank", href: "/accounting/reconcile" }, { label: "Year end", href: "/accounting/year-end" }] },
       { heading: "Regularization entries", items: [{ label: "Deferrals", href: "/accounting/deferrals" }] },
     ] },
@@ -141,6 +141,7 @@ export const APP_NAV: Record<string, AppNav> = {
       { heading: "Statement reports", items: [{ label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }] },
       { heading: "Ledgers", items: [{ label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Ledger", href: "/accounting/reports/ledger" }] },
       { heading: "Partner reports", items: [{ label: "Partner ledger", href: "/accounting/reports/partner" }] },
+      { heading: "Management", items: [{ label: "Executive summary", href: "/accounting/reports/summary" }] },
     ] },
     { label: "Configuration", groups: [
       { heading: "Accounting", items: [{ label: "Accounts", href: "/accounting/accounts" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Budget", href: "/accounting/budget" }] },
