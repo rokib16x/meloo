@@ -42,4 +42,6 @@ export const kit: Record<string, string> = {
   "Group by": "ভাগ করুন",
   "Filters and grouping": "ফিল্টার ও ভাগ",
   "Filters": "ফিল্টার",
+  "One company, one set of records, every app.": "একটি কোম্পানি, একসেট রেকর্ড, সব অ্যাপ।",
+  "Back to the front page": "প্রথম পাতায় ফিরুন",
 };

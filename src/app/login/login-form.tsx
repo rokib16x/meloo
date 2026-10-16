@@ -19,7 +19,7 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
   const bind = (k: keyof typeof v) => ({ value: v[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value }) });
   if (challenge) {
     return (
-      <form action={codeAction} className="card form" noValidate>
+      <form action={codeAction} className="form" noValidate>
         <input type="hidden" name="challenge" value={challenge} />
         <p>{t("Open your authenticator app and enter the 6-digit code for Meloo. Lost your phone? Use one of your recovery codes instead.")}</p>
         <label>{t("Code")}<input name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required /></label>
@@ -30,7 +30,7 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
   }
   return (
     <>
-      <form action={action} className="card form" noValidate>
+      <form action={action} className="form" noValidate>
         <label>
           {t("Company")}
           <input name="company" autoComplete="organization" autoCapitalize="none" spellCheck={false} required {...bind("company")} />
@@ -47,7 +47,7 @@ export function LoginForm({ demo }: { demo?: DemoHint }) {
         <button className="btn" type="submit" disabled={pending}>{pending ? t("Signing in…") : t("Sign in")}</button>
       </form>
       {demo && (
-        <div className="card demo-hint">
+        <div className="demo-hint">
           <h3>{t("Local demo")}</h3>
           <p className="muted">{t("Made by seed:dev. Pick a person to fill the form, then press Sign in.")}</p>
           <div className="chips">

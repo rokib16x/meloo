@@ -8,7 +8,7 @@ export function ResetForm({ token }: { token: string }) {
   const t = useT();
   const [state, action, pending] = useActionState<ResetState, FormData>(resetAction, undefined);
   return (
-    <form action={action} className="card form" noValidate>
+    <form action={action} className="form" noValidate>
       <input type="hidden" name="token" value={token} />
       <label>{t("New password")}<input name="password" type="password" autoComplete="new-password" required minLength={10} /></label>
       <label>{t("Type it again")}<input name="again" type="password" autoComplete="new-password" required /></label>

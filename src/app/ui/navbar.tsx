@@ -44,8 +44,8 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
     return best?.href === href;
   };
 
-  // The public front page draws its own header.
-  if (!user && path === "/") return null;
+  // The public front page and the sign-in pages draw their own header.
+  if (!user && (path === "/" || path.startsWith("/login"))) return null;
 
   return (
     <>

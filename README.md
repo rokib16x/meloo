@@ -105,6 +105,9 @@ The full list, app by app, is in [08-feature-comparison](docs/08-feature-compari
 | [06-integration](docs/06-integration.md) | How all packs share one database, ledger and stock |
 | [08-feature-comparison](docs/08-feature-comparison.md) | What the ERP's apps do, what Meloo has, and what is missing |
 | [09-feature-spec](docs/09-feature-spec.md) | The complete build list: every app, its screens, records, workflows, reports, status and build order |
+| [12-api-spec](docs/12-api-spec.md) | The API contract: conventions, auth, filters, actions, events, and ERP and ERPNext compatibility |
+| [api/](docs/api/README.md) | Every API resource (165) with fields, states, actions and the ERP and ERPNext equivalents |
+| [features/](docs/features/sales.md) | Per-app checklists of every option (600+), read from the reference systems' settings |
 | [10-screen-catalogue](docs/10-screen-catalogue.md) | Per record type: stages, buttons, tabs, fields, list columns and filters |
 | [11-design-system](docs/11-design-system.md) | How screens look and behave, measurements, and the shared components to build |
 | [07-apps-and-permissions](docs/07-apps-and-permissions.md) | Install/remove features like ERP Apps, roles and access control |

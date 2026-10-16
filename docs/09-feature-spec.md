@@ -4,6 +4,8 @@ This is the build list. It was made by walking the public ERP demo (a public dem
 
 It describes **behaviour and structure only**. No code, wording, icons or artwork are copied from either product. ERPNext is GPL and parts of the ERP demo are proprietary, so every item below must be written from this description, not from their source.
 
+API and option lists: [12-api-spec](12-api-spec.md), [api/](api/README.md) (165 resources) and [features/](features/sales.md) (600+ options as checklists).
+
 Companion files: [10-screen-catalogue](10-screen-catalogue.md) lists the stages, buttons, tabs, fields and filters of each record screen; [11-design-system](11-design-system.md) describes how screens look and behave and which shared components to build first.
 
 How to read it

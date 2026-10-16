@@ -9,7 +9,7 @@ export function ForgotForm({ devHint }: { devHint: boolean }) {
   const [state, action, pending] = useActionState<ForgotState, FormData>(forgotAction, undefined);
   if (state?.sent) {
     return (
-      <div className="card" role="status">
+      <div role="status">
         <h3>{t("Check your email")}</h3>
         <p>{t("If that account exists, a reset link is on its way. It works once and expires in an hour.")}</p>
         {devHint && <p className="muted">{t("Local development: no email is sent. Look in Settings → Outbox, or run the outbox list command from the CLI.")}</p>}
@@ -17,7 +17,7 @@ export function ForgotForm({ devHint }: { devHint: boolean }) {
     );
   }
   return (
-    <form action={action} className="card form" noValidate>
+    <form action={action} className="form" noValidate>
       <label>{t("Company")}<input name="company" autoComplete="organization" autoCapitalize="none" spellCheck={false} required /></label>
       <label>{t("Email")}<input name="email" type="email" autoComplete="username" required /></label>
       {state?.error && <p role="alert" className="badge bad msg">{state.error}</p>}
