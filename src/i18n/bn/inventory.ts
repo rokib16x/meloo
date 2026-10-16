@@ -302,4 +302,11 @@ export const inventory: Record<string, string> = {
   "{n} To deliver": "{n}টি ডেলিভারি বাকি",
   "{n} To receive": "{n}টি গ্রহণ বাকি",
   "{n} To reorder": "{n}টি পুনঃঅর্ডার বাকি",
+  "Batch {lot}": "ব্যাচ {lot}",
+  "Look up": "খুঁজুন",
+  "None in stock.": "মজুত নেই।",
+  "Nothing matches {code}.": "{code}-এর সাথে কিছু মেলেনি।",
+  "Scan": "স্ক্যান",
+  "Scan or type a barcode, product code or batch number": "বারকোড, পণ্য কোড বা ব্যাচ নম্বর স্ক্যান বা টাইপ করুন",
+  "on hand": "মজুত",
 };

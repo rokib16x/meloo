@@ -87,7 +87,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Overview", href: "/inventory" },
     { label: "Operations", groups: [
       { heading: "Transfers", items: [{ label: "Receipts", href: "/inventory/receipts" }, { label: "Deliveries", href: "/inventory/deliveries" }, { label: "Manufacturing", href: "/manufacturing" }] },
-      { heading: "Adjustments", items: [{ label: "Receive", href: "/inventory/receive" }, { label: "Issue / move / count", href: "/inventory/move" }, { label: "Physical inventory", href: "/inventory/counts" }] },
+      { heading: "Adjustments", items: [{ label: "Receive", href: "/inventory/receive" }, { label: "Issue / move / count", href: "/inventory/move" }, { label: "Physical inventory", href: "/inventory/counts" }, { label: "Scan", href: "/inventory/scan" }] },
       { heading: "Procurement", items: [{ label: "Replenishment", href: "/inventory/reorder" }] },
     ] },
     { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }, { label: "Lots / serial numbers", href: "/inventory/lots" }, { label: "Expiry", href: "/inventory/expiry" }] }] },

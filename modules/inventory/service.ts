@@ -760,3 +760,37 @@ export async function lotsOverview(ctx: Ctx, f: { q?: string; onHand?: boolean; 
     return rows as LotRow[];
   });
 }
+
+export interface ScanResult {
+  kind: "product" | "lot";
+  product_id: string;
+  sku: string;
+  name: string;
+  barcode: string | null;
+  uom: string;
+  lot_code: string | null;
+  expiry_date: string | null;
+  stock: StockRow[];
+  total: string;
+}
+
+/**
+ * What a scanner read: a product barcode or code, or a batch number. Returns the product (or the batch) with where it is and how much,
+ * or null when nothing matches. Matches are exact, ignoring capitals.
+ */
+export async function scanLookup(ctx: Ctx, rawCode: string): Promise<ScanResult | null> {
+  const code = rawCode.trim();
+  if (!code) return null;
+  const found = await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "inventory.balance", "read");
+    const p = await tx.query("SELECT p.id, p.sku, p.name, p.barcode, u.name AS uom FROM product p JOIN uom u ON u.id = p.uom_id WHERE lower(p.barcode) = lower($1) OR lower(p.sku) = lower($1) ORDER BY (lower(p.barcode) = lower($1)) DESC LIMIT 1", [code]);
+    if (p.rows[0]) return { kind: "product" as const, ...p.rows[0], lot_id: null as string | null, lot_code: null as string | null, expiry_date: null as string | null };
+    const l = await tx.query("SELECT p.id, p.sku, p.name, p.barcode, u.name AS uom, l.id AS lot_id, l.code AS lot_code, l.expiry_date::text AS expiry_date FROM lot l JOIN product p ON p.id = l.product_id JOIN uom u ON u.id = p.uom_id WHERE lower(l.code) = lower($1) ORDER BY l.received_on DESC LIMIT 1", [code]);
+    return l.rows[0] ? { kind: "lot" as const, ...l.rows[0] } : null;
+  });
+  if (!found) return null;
+  const all = await stockReport(ctx, { productId: found.id });
+  const stock = found.lot_id ? all.filter((r) => r.lot_id === found.lot_id) : all;
+  const total = await withTenant(ctx.tenantId, async (tx) => (await tx.query("SELECT COALESCE(sum(x::numeric), 0)::text AS t FROM unnest($1::text[]) x", [stock.map((r) => r.qty)])).rows[0].t as string);
+  return { kind: found.kind, product_id: found.id, sku: found.sku, name: found.name, barcode: found.barcode, uom: found.uom, lot_code: found.lot_code, expiry_date: found.expiry_date, stock, total };
+}
