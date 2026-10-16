@@ -478,4 +478,10 @@ export const packs: Record<string, string> = {
   "{phase} finished": "{phase} শেষ",
   "← Contracts": "← চুক্তিসমূহ",
   "← Trips": "← ট্রিপসমূহ",
+  "Agency and services": "এজেন্সি ও সেবা",
+  "Win clients, run projects, bill the hours.": "ক্লায়েন্ট জিতুন, প্রকল্প চালান, ঘণ্টার বিল করুন।",
+  "A pipeline of leads and deals, projects with tasks on a board, hours logged by the team on weekly timesheets, and invoices drafted from the billable hours, with the books posting along the way.": "লিড ও ডিলের পাইপলাইন, বোর্ডে কাজসহ প্রকল্প, দলের সাপ্তাহিক টাইমশিটে লেখা ঘণ্টা, আর বিলযোগ্য ঘণ্টা থেকে চালানের খসড়া, সঙ্গে খাতা নিজে থেকে হালনাগাদ।",
+  "Add your clients in Contacts.": "যোগাযোগে আপনার ক্লায়েন্টদের যোগ করুন।",
+  "Create a project, set its hourly rate and add tasks.": "একটি প্রকল্প তৈরি করুন, ঘণ্টাপ্রতি হার ঠিক করুন ও কাজ যোগ করুন।",
+  "Log hours on the timesheet, then invoice them from the project.": "টাইমশিটে ঘণ্টা লিখুন, তারপর প্রকল্প থেকে চালান করুন।",
 };

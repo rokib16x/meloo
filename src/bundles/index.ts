@@ -7,6 +7,7 @@ import { pharmacyDemo } from "./demo/pharmacy";
 import { restaurantDemo } from "./demo/restaurant";
 import { supershopDemo } from "./demo/supershop";
 import { tradingDemo } from "./demo/trading";
+import { servicesDemo } from "./demo/services";
 
 const FINANCE = ["Chief Accountant", "Billing Manager"];
 const BACK_OFFICE = ["Inventory Manager", "Products Manager", "Contacts Manager", "Purchasing Manager", "Goods Receiver"];
@@ -99,6 +100,17 @@ export const BUNDLES: Bundle[] = [
     roles: ["Sales Manager", "CRM Manager", "Deliverer", ...BACK_OFFICE, ...FINANCE],
     nextSteps: ["Add your products and opening stock.", "Raise a purchase order and receive it.", "Quote a customer and deliver."],
     demo: tradingDemo,
+  },
+  {
+    id: "services",
+    label: "Agency and services",
+    tagline: "Win clients, run projects, bill the hours.",
+    description: "A pipeline of leads and deals, projects with tasks on a board, hours logged by the team on weekly timesheets, and invoices drafted from the billable hours, with the books posting along the way.",
+    icon: "projects",
+    modules: ["crm", "projects", "billing", "accounting"],
+    roles: ["CRM Manager", "Project Manager", "Contacts Manager", ...FINANCE],
+    nextSteps: ["Add your clients in Contacts.", "Create a project, set its hourly rate and add tasks.", "Log hours on the timesheet, then invoice them from the project."],
+    demo: servicesDemo,
   },
 ];
 

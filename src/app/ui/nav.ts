@@ -8,6 +8,7 @@ export interface AppNav {
 export const APP_NAV: Record<string, AppNav> = {
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
   "/crm": { icon: "crm", color: "#8a3ffc", sections: [{ label: "Pipeline", href: "/crm" }, { label: "Setup", href: "/crm/setup" }] },
+  "/projects": { icon: "projects", color: "#0d9488", sections: [{ label: "Projects", href: "/projects" }, { label: "Tasks", href: "/projects/tasks" }, { label: "Timesheet", href: "/projects/time" }, { label: "Setup", href: "/projects/setup" }] },
   "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
   "/inventory": {
     icon: "inventory",
