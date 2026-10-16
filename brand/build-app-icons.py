@@ -1,75 +1,229 @@
 #!/usr/bin/env python3
 """Builds the Meloo app icon family: public/brand/apps/<name>.svg and src/app/ui/app-glyphs.ts.
 
-Construction (after the logo-design skill's SVG rules): 256 canvas, squircle tile r=58, one flat colour per app,
-white glyph inside a 128-unit box centred on the tile, monoline 14-unit strokes with round caps and joins,
-exact angles (0/30/45/60/90), one idea per mark. Strokes are kept (flagged for outlining before print use).
+Design system (after the logo-design skill): a 256 squircle tile in one flat colour per app; a solid, filled glyph (no hairlines)
+inside a 128-unit box; one idea per mark. Every glyph uses the same three-tone palette taken from its tile, like the Meloo mark's
+overlapping circles: F = white, M = a light tint, L = a lighter-than-tile mid tone, K = the tile colour itself (for cut-outs and
+the thin gaps that separate overlapping shapes). No gradients, no filters, no text. Rounded corners come from a round-join stroke
+in the same colour as the fill (flagged: outline them before print use).
 Run: python3 brand/build-app-icons.py
 """
 import json, math, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SW = 14
 
-def c(cx, cy, r, extra=""):
-    return f'<circle cx="{cx}" cy="{cy}" r="{r}" {extra}/>'
 
-def spokes(cx, cy, r0, r1, n, off=0):
-    out = []
-    for i in range(n):
-        a = math.radians(off + i * 360 / n)
-        out.append(f'M{cx + r0 * math.cos(a):.1f} {cy + r0 * math.sin(a):.1f}L{cx + r1 * math.cos(a):.1f} {cy + r1 * math.sin(a):.1f}')
-    return "".join(out)
+def mix(hex_a, hex_b, t):
+    a = [int(hex_a[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(hex_b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(a[i] + (b[i] - a[i]) * t):02x}" for i in range(3))
 
-def snow():
-    d = ""
-    for deg in (90, 30, 150):
-        a = math.radians(deg)
-        dx, dy = 62 * math.cos(a), 62 * math.sin(a)
-        d += f"M{128 - dx:.1f} {128 - dy:.1f}L{128 + dx:.1f} {128 + dy:.1f}"
-    return f'<path d="{d}"/>'
 
-# name -> (label, colour, glyph builder taking the tile colour for knock-outs)
+class P:
+    """The three tones and the cut colour for one tile."""
+
+    def __init__(self, tile):
+        self.K = tile
+        self.F = "#ffffff"
+        self.M = mix(tile, "#ffffff", 0.82)
+        self.L = mix(tile, "#ffffff", 0.52)
+
+
+def rr(x, y, w, h, r, fill, extra=""):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" {extra}/>'
+
+
+def circ(cx, cy, r, fill, extra=""):
+    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" {extra}/>'
+
+
+def poly(points, fill, round_=8, gap=None, gap_w=0):
+    pts = " ".join(f"{x},{y}" for x, y in points)
+    stroke = gap if gap else fill
+    sw = gap_w if gap else round_
+    return f'<polygon points="{pts}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" stroke-linejoin="round"/>'
+
+
+def path(d, fill, round_=0, stroke=None, extra=""):
+    s = f'stroke="{stroke or fill}" stroke-width="{round_}" stroke-linejoin="round"' if round_ or stroke else ""
+    return f'<path d="{d}" fill="{fill}" {s} {extra}/>'
+
+
+def line(d, colour, w, extra=""):
+    return f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" {extra}/>'
+
+
+def sales(p):
+    tag = [(72, 96), (136, 96), (182, 132), (136, 168), (72, 168)]
+    back = [(x - 14, y - 22) for x, y in tag]
+    return (poly(back, p.L, 14) + poly(tag, p.F, 14, gap=p.K, gap_w=0) + poly(tag, p.F, 14)
+            + circ(98, 132, 10, p.K))
+
+
+def contacts(p):
+    return (circ(170, 96, 21, p.L) + path("M134 172C136 140 154 128 172 128C196 128 212 144 214 172Z", p.L, 6)
+            + circ(112, 100, 28, p.F, f'stroke="{p.K}" stroke-width="8"')
+            + path("M64 196C64 160 86 144 112 144C138 144 160 160 160 196Z", p.F, 8, stroke=p.F))
+
+
+def catalog(p):
+    g = f'stroke="{p.K}" stroke-width="5" stroke-linejoin="round"'
+    return (f'<polygon points="128,60 192,94 128,128 64,94" fill="{p.F}" {g}/>'
+            f'<polygon points="64,94 128,128 128,198 64,164" fill="{p.L}" {g}/>'
+            f'<polygon points="192,94 128,128 128,198 192,164" fill="{p.M}" {g}/>')
+
+
+def inventory(p):
+    return rr(64, 128, 60, 60, 13, p.F) + rr(132, 128, 60, 60, 13, p.M) + rr(98, 62, 60, 60, 13, p.L) + circ(128, 158, 0.1, p.K)
+
+
+def purchase(p):
+    return (poly([(64, 132), (92, 100), (164, 100), (192, 132)], p.L, 12)
+            + rr(66, 128, 124, 64, 14, p.F)
+            + rr(121, 56, 14, 44, 7, p.F) + poly([(100, 84), (156, 84), (128, 118)], p.F, 12, gap=p.K, gap_w=0)
+            + rr(98, 156, 60, 12, 6, p.K))
+
+
+def billing(p):
+    body = "M84 62H172V196L157 186L142 196L128 186L114 196L99 186L84 196Z"
+    return (path(body, p.F, 8) + rr(102, 94, 52, 11, 5.5, p.K) + rr(102, 120, 52, 11, 5.5, p.K) + rr(102, 146, 32, 11, 5.5, p.K)
+            + circ(170, 168, 22, p.L, f'stroke="{p.K}" stroke-width="7"'))
+
+
+def accounting(p):
+    keys = "".join(circ(x, y, 9.5, p.K) for y in (136, 164) for x in (102, 128))
+    return (rr(74, 60, 108, 138, 20, p.F) + rr(92, 78, 72, 30, 9, p.K) + keys + rr(147, 126, 20, 48, 10, p.L))
+
+
+def imports(p):
+    return (poly([(60, 154), (196, 154), (176, 190), (80, 190)], p.F, 10)
+            + rr(70, 116, 42, 32, 7, p.L) + rr(118, 116, 42, 32, 7, p.M) + rr(94, 80, 42, 30, 7, p.M) + rr(166, 116, 26, 32, 7, p.L))
+
+
+def coldstorage(p):
+    bars = "".join(rr(119, 56, 18, 144, 9, p.F, f'transform="rotate({a} 128 128)"') for a in (0, 60, 120))
+    return bars + circ(128, 128, 18, p.K) + circ(128, 128, 8, p.F)
+
+
+def fleet(p):
+    return (rr(58, 82, 90, 76, 12, p.F)
+            + path("M152 104H178L204 134V158H152Z", p.F, 10)
+            + poly([(162, 114), (176, 114), (190, 132), (162, 132)], p.K, 4)
+            + circ(94, 166, 21, p.M, f'stroke="{p.K}" stroke-width="7"') + circ(94, 166, 7, p.K)
+            + circ(172, 166, 21, p.M, f'stroke="{p.K}" stroke-width="7"') + circ(172, 166, 7, p.K))
+
+
+def assets(p):
+    return rr(68, 66, 120, 36, 18, p.L) + rr(68, 110, 120, 36, 18, p.M) + rr(68, 154, 120, 36, 18, p.F) + circ(168, 172, 7, p.K)
+
+
+def coldchain(p):
+    return (rr(70, 140, 30, 50, 11, p.L) + rr(113, 104, 30, 86, 11, p.M) + rr(156, 62, 30, 128, 11, p.F)
+            + circ(171, 48, 0.1, p.K))
+
+
+def apps(p):
+    return rr(66, 66, 60, 60, 17, p.F) + rr(134, 66, 60, 60, 17, p.L) + rr(66, 134, 60, 60, 17, p.L) + circ(164, 164, 31, p.F)
+
+
+def settings(p):
+    teeth = "".join(rr(114, 56, 28, 40, 9, p.F, f'transform="rotate({a} 128 128)"') for a in range(0, 360, 45))
+    return teeth + circ(128, 128, 52, p.F) + circ(128, 128, 24, p.K) + circ(128, 128, 9, p.L)
+
+
+def pos(p):
+    return (rr(70, 58, 116, 86, 18, p.F) + rr(86, 74, 84, 54, 9, p.K) + rr(100, 90, 36, 10, 5, p.L) + rr(100, 108, 56, 10, 5, p.M)
+            + rr(104, 144, 48, 12, 4, p.L) + rr(62, 156, 132, 42, 15, p.F)
+            + circ(98, 177, 7.5, p.K) + circ(128, 177, 7.5, p.K) + circ(158, 177, 7.5, p.K))
+
+
+def restaurant(p):
+    tines = "".join(rr(x, 66, 7, 36, 3.5, p.F) for x in (54, 65, 76))
+    return (tines + rr(54, 96, 29, 14, 7, p.F) + rr(62, 104, 13, 92, 6.5, p.F)
+            + rr(178, 66, 16, 130, 8, p.F) + path("M178 70C160 80 156 108 164 128H178Z", p.F)
+            + circ(124, 130, 46, p.F) + circ(124, 130, 28, p.L))
+
+
+def retail(p):
+    return (line("M104 100V86A24 24 0 0 1 152 86V100", p.L, 13)
+            + path("M76 100H180L190 186Q191 198 178 198H78Q65 198 66 186Z", p.F, 6) + circ(128, 148, 15, p.L) + circ(128, 148, 6, p.K))
+
+
+def pharmacy(p):
+    cap = (path("M96 98H128V158H96A30 30 0 0 1 96 98Z", p.F, 0) + path("M128 98H160A30 30 0 0 1 160 158H128Z", p.L, 0))
+    return (f'<g transform="rotate(-45 128 134)">{cap}</g>' + rr(176, 58, 14, 46, 7, p.F) + rr(160, 74, 46, 14, 7, p.F))
+
+
+def chain(p):
+    return (line("M128 106L88 150M128 106L168 150M104 176H152", p.L, 15)
+            + circ(128, 80, 28, p.F, f'stroke="{p.K}" stroke-width="7"')
+            + circ(80, 178, 28, p.M, f'stroke="{p.K}" stroke-width="7"')
+            + circ(176, 178, 28, p.M, f'stroke="{p.K}" stroke-width="7"'))
+
+
+def interior(p):
+    return (rr(80, 80, 96, 66, 26, p.F) + rr(66, 130, 124, 46, 17, p.M, f'stroke="{p.K}" stroke-width="6"')
+            + rr(52, 104, 40, 76, 19, p.F, f'stroke="{p.K}" stroke-width="6"') + rr(164, 104, 40, 76, 19, p.F, f'stroke="{p.K}" stroke-width="6"')
+            + rr(78, 180, 12, 18, 5, p.F) + rr(166, 180, 12, 18, 5, p.F))
+
+
+def approvals(p):
+    shield = "M128 58L192 84V132C192 166 164 188 128 202C92 188 64 166 64 132V84Z"
+    return path(shield, p.F, 8) + line("M98 130L121 153L160 106", p.K, 17)
+
+
+def notes(p):
+    return (path("M80 60H150L184 94V198H80Z", p.F, 8) + poly([(150, 60), (184, 94), (150, 94)], p.L, 6)
+            + rr(98, 124, 68, 11, 5.5, p.K) + rr(98, 148, 68, 11, 5.5, p.K) + rr(98, 172, 42, 11, 5.5, p.K))
+
+
+# name -> (label, tile colour, glyph builder)
 ICONS = {
-    "sales": ("Sales", "#d6455d", lambda k: '<path d="M76 76H146L190 128L146 180H76Z"/>' + c(108, 128, 9, 'fill="#fff" stroke="none"')),
-    "contacts": ("Contacts", "#5b4bdb", lambda k: c(128, 100, 26) + '<path d="M76 188C76 158 98 142 128 142C158 142 180 158 180 188"/>'),
-    "catalog": ("Products", "#0f8f6f", lambda k: '<path d="M128 64L184 96V160L128 192L72 160V96Z"/><path d="M72 96L128 128L184 96M128 128V192"/>'),
-    "inventory": ("Inventory", "#c9731a", lambda k: '<rect x="70" y="120" width="50" height="50" rx="9"/><rect x="136" y="120" width="50" height="50" rx="9"/><rect x="103" y="62" width="50" height="50" rx="9"/>'),
-    "purchase": ("Purchasing", "#1f5bb8", lambda k: '<path d="M78 102H178L170 190H86Z"/><path d="M104 102V92A24 24 0 0 1 152 92V102"/>'),
-    "billing": ("Invoicing", "#7a4fd0", lambda k: '<path d="M84 64H172V192L150 178L128 192L106 178L84 192Z"/><path d="M106 100H150M106 126H150M106 152H132"/>'),
-    "accounting": ("Accounting", "#0e7a8a", lambda k: '<rect x="76" y="64" width="104" height="128" rx="14"/><path d="M110 64V192M134 104H158M134 132H158"/>'),
-    "imports": ("Imports", "#2b6cb0", lambda k: '<path d="M64 152H192L172 188H84Z"/><rect x="84" y="116" width="32" height="26" rx="6"/><rect x="124" y="116" width="32" height="26" rx="6"/><rect x="104" y="80" width="32" height="26" rx="6"/>'),
-    "coldstorage": ("Cold storage", "#3a8fd8", lambda k: snow()),
-    "fleet": ("Fleet", "#b45309", lambda k: f'<rect x="58" y="86" width="90" height="70" rx="10"/><path d="M148 110H176L196 136V156H148"/>' + c(98, 168, 15, f'fill="{k}"') + c(172, 168, 15, f'fill="{k}"')),
-    "assets": ("Assets", "#6b6b2a", lambda k: '<ellipse cx="128" cy="98" rx="48" ry="18"/><path d="M80 98V128A48 18 0 0 0 176 128V98M80 128V158A48 18 0 0 0 176 158V128"/>'),
-    "coldchain": ("Cold chain reports", "#1b1740", lambda k: '<rect x="76" y="132" width="24" height="52" rx="7" fill="#fff"/><rect x="116" y="100" width="24" height="84" rx="7" fill="#fff"/><rect x="156" y="68" width="24" height="116" rx="7" fill="#fff"/>'),
-    "apps": ("Apps", "#5e5a75", lambda k: '<rect x="72" y="72" width="50" height="50" rx="13"/><rect x="134" y="72" width="50" height="50" rx="13"/><rect x="72" y="134" width="50" height="50" rx="13"/><rect x="134" y="134" width="50" height="50" rx="13" fill="#fff"/>'),
-    "settings": ("Settings", "#5e5a75", lambda k: c(128, 128, 22) + c(128, 128, 46) + f'<path stroke-width="22" d="{spokes(128, 128, 56, 60, 8, 22.5)}"/>'),
-    "pos": ("Point of sale", "#2f9e44", lambda k: '<rect x="74" y="64" width="108" height="52" rx="12"/><path d="M92 116V140H164V116"/><rect x="72" y="140" width="112" height="52" rx="12"/><path d="M98 166H116M140 166H158"/>'),
-    "restaurant": ("Restaurant", "#e8590c", lambda k: c(128, 128, 44) + c(128, 128, 22) + '<path d="M70 70V110M82 70V110M94 70V110M70 110Q82 124 94 110M82 110V190M178 70Q166 90 166 118H178V190"/>'),
-    "retail": ("Retail", "#d9480f", lambda k: '<path d="M72 96H184L176 188H80Z"/><path d="M98 96V88A30 30 0 0 1 158 88V96"/><path d="M104 130V156M120 130V156M136 130V156M152 130V156" stroke-width="10"/>'),
-    "pharmacy": ("Pharmacy", "#0ca678", lambda k: '<rect x="72" y="104" width="112" height="60" rx="30" transform="rotate(-35 128 134)"/><path d="M108 96L148 172" transform="rotate(0 128 134)"/><path d="M178 78V114M160 96H196" stroke-width="12"/>'),
-    "chain": ("Chain", "#364fc7", lambda k: c(128, 84, 20) + c(80, 170, 20) + c(176, 170, 20) + '<path d="M118 102L92 152M138 102L164 152M102 170H154"/>'),
-    "interior": ("Interior projects", "#a0522d", lambda k: '<rect x="76" y="84" width="104" height="52" rx="16"/><path d="M64 120V164H192V120"/><rect x="64" y="130" width="128" height="34" rx="12"/><path d="M84 164V184M172 164V184"/>'),
-    "approvals": ("Approvals", "#2b8a3e", lambda k: '<path d="M128 62L186 84V128C186 160 162 182 128 196C94 182 70 160 70 128V84Z"/><path d="M102 128L122 148L158 106"/>'),
-    "notes": ("Notes", "#e0a100", lambda k: '<path d="M82 64H148L178 94V192H82Z"/><path d="M148 64V94H178M104 132H156M104 158H146"/>'),
+    "sales": ("Sales", "#d6455d", sales),
+    "contacts": ("Contacts", "#5b4bdb", contacts),
+    "catalog": ("Products", "#0f8f6f", catalog),
+    "inventory": ("Inventory", "#c9731a", inventory),
+    "purchase": ("Purchasing", "#1f5bb8", purchase),
+    "billing": ("Invoicing", "#7a4fd0", billing),
+    "accounting": ("Accounting", "#0e7a8a", accounting),
+    "imports": ("Imports", "#2b6cb0", imports),
+    "coldstorage": ("Cold storage", "#3a8fd8", coldstorage),
+    "fleet": ("Fleet", "#b45309", fleet),
+    "assets": ("Assets", "#6b6b2a", assets),
+    "coldchain": ("Cold chain reports", "#1b1740", coldchain),
+    "apps": ("Apps", "#5e5a75", apps),
+    "settings": ("Settings", "#5e5a75", settings),
+    "pos": ("Point of sale", "#2f9e44", pos),
+    "restaurant": ("Restaurant", "#e8590c", restaurant),
+    "retail": ("Retail", "#d9480f", retail),
+    "pharmacy": ("Pharmacy", "#0ca678", pharmacy),
+    "chain": ("Chain", "#364fc7", chain),
+    "interior": ("Interior projects", "#a0522d", interior),
+    "approvals": ("Approvals", "#2b8a3e", approvals),
+    "notes": ("Notes", "#e0a100", notes),
 }
 
-def tile(name, label, colour, glyph):
-    g = glyph(colour)
+
+def glyph_of(colour, builder):
+    # stroke="none" up front: the app wraps glyphs in a group that strokes white, and these are solid shapes.
+    return f'<g stroke="none">{builder(P(colour))}</g>'
+
+
+def tile(label, colour, builder):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">'
-            f'<title id="t">{label} icon</title><rect width="256" height="256" rx="58" fill="{colour}"/>'
-            f'<g fill="none" stroke="#fff" stroke-width="{SW}" stroke-linecap="round" stroke-linejoin="round">{g}</g></svg>\n')
+            f'<title id="t">{label} icon</title><rect width="256" height="256" rx="58" fill="{colour}"/>{glyph_of(colour, builder)}</svg>\n')
+
 
 def main():
     out = ROOT / "public/brand/apps"
     out.mkdir(parents=True, exist_ok=True)
     ts = ["// Generated by brand/build-app-icons.py. Do not edit by hand.", "export const APP_GLYPHS: Record<string, { label: string; color: string; svg: string }> = {"]
-    for name, (label, colour, glyph) in ICONS.items():
-        (out / f"{name}.svg").write_text(tile(name, label, colour, glyph))
-        ts.append(f"  {json.dumps(name)}: {{ label: {json.dumps(label)}, color: {json.dumps(colour)}, svg: {json.dumps(glyph(colour))} }},")
+    for name, (label, colour, builder) in ICONS.items():
+        (out / f"{name}.svg").write_text(tile(label, colour, builder))
+        ts.append(f"  {json.dumps(name)}: {{ label: {json.dumps(label)}, color: {json.dumps(colour)}, svg: {json.dumps(glyph_of(colour, builder))} }},")
     ts.append("};\n")
     (ROOT / "src/app/ui/app-glyphs.ts").write_text("\n".join(ts))
     print("wrote", len(ICONS), "icons")
+
 
 main()

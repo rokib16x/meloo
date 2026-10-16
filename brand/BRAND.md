@@ -74,3 +74,8 @@ Open `brand/preview.html` through any static server to see the full sheet:
 ```bash
 cd brand && python3 -m http.server 8765
 ```
+
+
+## App icons
+
+One system for every app, built with the logo-design skill's rules: a squircle tile in the app's own flat colour, a **solid** glyph (no hairlines) with one idea, and three tones taken from the tile (white, a light tint, a mid tint) plus the tile colour itself for cut-outs and for the thin gaps that separate overlapping shapes, echoing the overlapping circles of the Meloo mark. No gradients, filters or text. Rebuild with `python3 brand/build-app-icons.py`. The wordmark strokes are 15 on a 100-unit height (they were 11 and looked thin).

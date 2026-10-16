@@ -3,7 +3,7 @@
   <circle cx="34" cy="50" r="30" fill="#8f83ff"/>
   <circle cx="64" cy="50" r="30" fill="#ff7f6d"/>
   <circle cx="64" cy="50" r="30" fill="#ffffff" clip-path="url(#a)"/>
-  <g transform="translate(120 0)" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(120 0)" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
     <g stroke="#ffffff">
       <path d="M15 20V80M15 42C15 28 25 20 40 20S60 30 60 42V80M60 42C60 28 70 20 85 20S105 30 105 42V80"/>
       <path d="M130 50H190A30 30 0 1 0 181.2 71.2"/>
