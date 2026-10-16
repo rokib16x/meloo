@@ -440,3 +440,34 @@ export async function salesStats(ctx: Ctx): Promise<SalesStats> {
     return { toConfirm: x.to_confirm, toDeliver: x.to_deliver, toInvoice: x.to_invoice, orders: x.orders, ordersBefore: x.orders_before, revenue: x.revenue, revenueBefore: x.revenue_before, revenueChange: change };
   });
 }
+
+export type SalesReportBy = "month" | "salesperson" | "product" | "customer";
+export interface SalesReportRow { key: string; label: string; orders: number; qty: string | null; net: string }
+
+/** Firm orders (confirmed, delivered, done) added up by one dimension, biggest first (by month: newest first). `days` limits to recent orders. */
+export async function salesReport(ctx: Ctx, f: { by: SalesReportBy; days?: number }): Promise<SalesReportRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `AND o.order_date > current_date - $${params.push(f.days)}::int` : "";
+    const base = `FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o`;
+    const where = `WHERE o.status IN ('confirmed','delivered','done') ${recent}`;
+    let sql: string;
+    if (f.by === "product") {
+      sql = `SELECT p.id::text AS key, p.name AS label, count(DISTINCT o.id)::int AS orders, sum(sl.qty)::text AS qty, coalesce(sum(sl.line_subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN sales_line sl ON sl.order_id = o.id JOIN product p ON p.id = sl.product_id ${where} GROUP BY p.id, p.name ORDER BY sum(sl.line_subtotal) DESC`;
+    } else if (f.by === "customer") {
+      sql = `SELECT c.id::text AS key, c.name AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN party c ON c.id = o.customer_id ${where} GROUP BY c.id, c.name ORDER BY sum(o.subtotal) DESC`;
+    } else if (f.by === "salesperson") {
+      sql = `SELECT u.id::text AS key, u.name AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} JOIN app_user u ON u.id = o.created_by ${where} GROUP BY u.id, u.name ORDER BY sum(o.subtotal) DESC`;
+    } else {
+      sql = `SELECT to_char(o.order_date, 'YYYY-MM') AS key, to_char(o.order_date, 'YYYY-MM') AS label, count(*)::int AS orders, NULL::text AS qty, coalesce(sum(o.subtotal), 0)::numeric(20,2)::text AS net
+               ${base} ${where} GROUP BY 1 ORDER BY 1 DESC`;
+    }
+    const { rows } = await tx.query(sql, params);
+    return rows as SalesReportRow[];
+  });
+}

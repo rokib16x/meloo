@@ -57,7 +57,16 @@ export const APP_NAV: Record<string, AppNav> = {
   "/approvals": { icon: "approvals", color: "#2b8a3e", sections: [{ label: "Requests", href: "/approvals" }, { label: "Rules", href: "/approvals/rules" }] },
   "/portal": { icon: "billing", color: "#7a4fd0", sections: [{ label: "My invoices", href: "/portal" }] },
   "/purchase": { icon: "purchase", color: "#1f5bb8", sections: [{ label: "Purchase orders", href: "/purchase" }, { label: "What to buy", href: "/purchase/suggestions" }, { label: "Supplier prices", href: "/purchase/prices" }, { label: "Price requests", href: "/purchase/rfq" }] },
-  "/sales": { icon: "sales", color: "#d6455d", sections: [{ label: "Sales orders", href: "/sales" }, { label: "Targets", href: "/sales/targets" }, { label: "Credit", href: "/sales/credit" }] },
+  "/sales": withMenus("sales", "#d6455d", [
+    { label: "Orders", groups: [{ items: [
+      { label: "All quotes and orders", href: "/sales" }, { label: "Quotations", href: "/sales?f=status:draft" }, { label: "Orders", href: "/sales?f=status:confirmed,status:delivered,status:done" }, { label: "Customers", href: "/contacts" },
+    ] }] },
+    { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }] }] },
+    { label: "Reporting", groups: [{ items: [
+      { label: "Sales", href: "/sales/reports/month" }, { label: "Salespersons", href: "/sales/reports/salesperson" }, { label: "Products", href: "/sales/reports/product" }, { label: "Customers", href: "/sales/reports/customer" }, { label: "Pivot", href: "/sales?view=pivot" },
+    ] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Quotation templates", href: "/sales/templates" }, { label: "Credit", href: "/sales/credit" }, { label: "Targets", href: "/sales/targets" }] }] },
+  ]),
   "/billing": {
     icon: "billing",
     color: "#7a4fd0",
