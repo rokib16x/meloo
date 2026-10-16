@@ -197,4 +197,5 @@ export const hr: Record<string, string> = {
   "Leave that builds up": "যে ছুটি জমতে থাকে",
   "Starts earning after (months of service)": "জমা শুরু হয় (চাকরির মাস পরে)",
   "days a month": "দিন প্রতি মাসে",
+  "Overtime rate (empty: no overtime pay)": "ওভারটাইম হার (ফাঁকা: ওভারটাইম বেতন নেই)",
 };

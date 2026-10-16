@@ -27,7 +27,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Time off** | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
 | **Attendance** | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
 | **Expenses** | Done | Receipt OCR, per-diem, policy limits, card feeds | P3 |
-| **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, overtime and attendance pay, loans, payslip email, bank files, end-of-service | P2 |
+| **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, loans, payslip email, bank files, end-of-service (overtime pay from attendance done) | P2 |
 | **Recruitment** | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
 | **Fleet** | Done | Cost indicators, contract renewals | P3 |
 | **Lunch** | Missing | Orders, suppliers, balances | P3 |

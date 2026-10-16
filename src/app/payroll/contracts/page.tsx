@@ -19,13 +19,13 @@ export default async function ContractsPage() {
     <main style={{ maxWidth: 940 }}>
       <ControlPanel crumbs={[{ label: t("Payroll"), href: "/payroll" }, { label: t("Contracts") }]} />
       <div className="scroll"><table className="data">
-        <thead><tr><th>{t("Employee")}</th><th className="num">{t("Basic")}</th><th>{t("Components")}</th><th>{t("From")}</th><th>{t("Until")}</th><th /></tr></thead>
+        <thead><tr><th>{t("Employee")}</th><th className="num">{t("Basic")}</th><th>{t("Components")}</th><th>{t("Overtime")}</th><th>{t("From")}</th><th>{t("Until")}</th><th /></tr></thead>
         <tbody>
           {contracts.map((c) => (
-            <tr key={c.id}><td>{c.employee_name}</td><td className="num">{c.basic}</td><td>{c.lines.map((l) => `${l.name} ${l.value}${l.calc === "percent" ? "%" : ""}`).join(", ")}</td><td>{c.start_date}</td><td>{c.end_date ?? <span className="badge ok">{t("Running")}</span>}</td>
+            <tr key={c.id}><td>{c.employee_name}</td><td className="num">{c.basic}</td><td>{c.lines.map((l) => `${l.name} ${l.value}${l.calc === "percent" ? "%" : ""}`).join(", ")}</td><td>{c.overtime_multiplier ? `${Number(c.overtime_multiplier)}x` : "—"}</td><td>{c.start_date}</td><td>{c.end_date ?? <span className="badge ok">{t("Running")}</span>}</td>
               <td>{canEdit && !c.end_date && <Form action={endContractAction} submit={t("End")} className="inline-row"><input type="hidden" name="id" value={c.id} /><input type="date" name="endDate" required aria-label={t("Last day")} /></Form>}</td></tr>
           ))}
-          {contracts.length === 0 && <tr><td colSpan={6} className="muted">{t("No contracts yet.")}</td></tr>}
+          {contracts.length === 0 && <tr><td colSpan={7} className="muted">{t("No contracts yet.")}</td></tr>}
         </tbody>
       </table></div>
       {canEdit && (
@@ -33,6 +33,7 @@ export default async function ContractsPage() {
           <Form action={createContractAction} submit={t("Add contract")}>
             <label>{t("Employee")}<select name="employeeId" required>{employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
             <label>{t("Monthly basic salary")}<input name="basic" inputMode="decimal" required /></label>
+            <label>{t("Overtime rate (empty: no overtime pay)")}<input name="overtimeMultiplier" inputMode="decimal" placeholder="2" /></label>
             <label>{t("From")}<input name="startDate" type="date" required /></label>
             <label>{t("Until (empty if open-ended)")}<input name="endDate" type="date" /></label>
             <table className="data"><thead><tr><th>{t("Component")}</th><th>{t("Amount or percentage")}</th></tr></thead>

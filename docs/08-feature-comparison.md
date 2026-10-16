@@ -43,7 +43,7 @@ Done: weekly shifts, roles, publish, open shifts and claiming, clash and time-of
 
 ## Payroll
 
-Done: contracts, components, pay runs and payslips with unpaid leave, accounting entries on confirm and payment, own-payslip access. Missing: tax tables and slabs, overtime pay, loans and advances, payslip email, bank transfer files, end-of-service.
+Done: contracts, components, pay runs and payslips with unpaid leave, accounting entries on confirm and payment, own-payslip access. Overtime pay: a contract with a multiplier pays hours above the daily hours from attendance at the hourly rate times the multiplier. Missing: tax tables and slabs, loans and advances, payslip email, bank transfer files, end-of-service.
 
 ## Quality
 

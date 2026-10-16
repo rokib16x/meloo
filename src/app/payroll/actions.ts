@@ -59,7 +59,7 @@ export async function createContractAction(_p: Result, f: FormData): Promise<Res
   const ids = f.getAll("componentId").map(String);
   const vals = f.getAll("componentValue").map(String);
   const lines = ids.flatMap((componentId, i) => (componentId && vals[i]?.trim() ? [{ componentId, value: vals[i]!.trim() }] : []));
-  return run(() => createContract(s, { employeeId: str(f, "employeeId"), basic: str(f, "basic"), startDate: str(f, "startDate"), endDate: str(f, "endDate"), note: str(f, "note"), lines }), t("Saved."));
+  return run(() => createContract(s, { employeeId: str(f, "employeeId"), basic: str(f, "basic"), startDate: str(f, "startDate"), endDate: str(f, "endDate"), note: str(f, "note"), overtimeMultiplier: str(f, "overtimeMultiplier"), lines }), t("Saved."));
 }
 export async function endContractAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
