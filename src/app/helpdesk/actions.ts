@@ -111,3 +111,15 @@ export async function mergeTicketsAction(_p: Result, f: FormData): Promise<Resul
   const t = await getT();
   return run(() => mergeTickets(s, str(f, "keepId"), f.getAll("mergeId").map(String)), t("Merged."));
 }
+
+/** Dropping a card on another column of the board. */
+export async function dragTicketAction(id: string, stageId: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await moveTicket(s, id, stageId);
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/helpdesk", "layout");
+  return { ok: true };
+}

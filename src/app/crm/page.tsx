@@ -6,7 +6,8 @@ import { orNotFound, userCan } from "../ui/can";
 import { ControlPanel } from "../ui/kit/control-panel";
 import { ListBanner } from "../ui/kit/dashboard";
 import { parseSearch, searchHref, type SearchSpec } from "../ui/kit/search";
-import { moveStageAction } from "./actions";
+import { KanbanDnd } from "../ui/kit/kanban-dnd";
+import { dragStageAction, moveStageAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
@@ -45,7 +46,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   const card = (l: LeadRow, idx: number, col: typeof board) => {
     const here = stages.findIndex((x) => x.id === l.stage_id);
     return (
-      <article className="kcard lead" key={l.id}>
+      <article className="kcard lead" key={l.id} data-card={canAdd ? l.id : undefined} draggable={canAdd}>
         <Link href={`/crm/leads/${l.id}`}><b>{l.name}</b></Link>
         {l.contact_display && <span>{l.contact_display}</span>}
         <span className="amt">{l.expected_revenue}</span>
@@ -87,16 +88,16 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       />
 
       {state.view === "kanban" && (
-        <div className="kanban">
+        <KanbanDnd move={dragStageAction}>
           {board.filter((c) => !state.filters.some((f) => f.startsWith("state:")) || true).map((c) => (
-            <section className="kcol" key={c.stage.id} aria-label={c.stage.name}>
+            <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id}>
               <header><b>{c.stage.name}</b><span>{c.count} · {c.revenue}</span></header>
               {c.leads.map((l, i) => card(l, i, board))}
               {c.count === 0 && <p className="muted">{t("Nothing here.")}</p>}
               {c.count > 0 && <span className="muted">{t("Forecast")}: {c.weighted}</span>}
             </section>
           ))}
-        </div>
+        </KanbanDnd>
       )}
 
       {state.view === "list" && (

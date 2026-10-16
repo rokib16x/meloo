@@ -153,3 +153,15 @@ export async function deleteMilestoneAction(_p: Result, f: FormData): Promise<Re
   const t = await getT();
   return run(() => deleteMilestone(s, str(f, "id")), t("Deleted."));
 }
+
+/** Dropping a card on another column of the board. */
+export async function dragTaskAction(id: string, stageId: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await moveTask(s, id, stageId);
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/projects", "layout");
+  return { ok: true };
+}

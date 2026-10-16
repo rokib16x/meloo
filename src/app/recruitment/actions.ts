@@ -91,3 +91,15 @@ export async function deleteStageAction(_p: Result, f: FormData): Promise<Result
   const t = await getT();
   return run(() => deleteStage(s, str(f, "id")), t("Deleted."));
 }
+
+/** Dropping a card on another column of the board. */
+export async function dragApplicantAction(id: string, stageId: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await moveApplicant(s, id, stageId);
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/recruitment", "layout");
+  return { ok: true };
+}

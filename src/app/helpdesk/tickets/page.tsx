@@ -5,7 +5,8 @@ import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { parseSearch, type SearchSpec } from "../../ui/kit/search";
-import { moveTicketAction } from "../actions";
+import { KanbanDnd } from "../../ui/kit/kanban-dnd";
+import { dragTicketAction, moveTicketAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
@@ -47,12 +48,12 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           </tbody>
         </table></div>
       ) : (
-        <div className="kanban">
+        <KanbanDnd move={dragTicketAction}>
           {stages.map((st, i) => (
-            <section className="kcol" key={st.id} aria-label={st.name}>
+            <section className="kcol" key={st.id} aria-label={st.name} data-col={st.id}>
               <header><b>{st.name}</b><span>{list.rows.filter((r) => r.stage_id === st.id).length}</span></header>
               {list.rows.filter((r) => r.stage_id === st.id).map((r) => (
-                <article className="kcard lead" key={r.id}>
+                <article className="kcard lead" key={r.id} data-card={canWork ? r.id : undefined} draggable={canWork}>
                   <Link href={`/helpdesk/tickets/${r.id}`}><b>{r.subject}</b></Link>
                   <span className="muted">{r.number}{r.customer_name ? ` · ${r.customer_name}` : ""}</span>
                   <span className="muted">{stars(r.priority)} · {r.assignee_name ?? t("Unassigned")}</span>
@@ -67,7 +68,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
               ))}
             </section>
           ))}
-        </div>
+        </KanbanDnd>
       )}
     </main>
   );

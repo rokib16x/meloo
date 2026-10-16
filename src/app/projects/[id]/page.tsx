@@ -15,7 +15,8 @@ import { Attachments } from "../../ui/attachments";
 import { CustomFieldsCard } from "../../ui/custom-fields";
 import { ProjectForm } from "../project-form";
 import { TaskForm } from "../task-form";
-import { createTaskAction, deleteMilestoneAction, deleteProjectAction, invoiceTimeAction, moveTaskAction, reachMilestoneAction, saveMilestoneAction, saveProjectAction, setProjectStateAction } from "../actions";
+import { KanbanDnd } from "../../ui/kit/kanban-dnd";
+import { dragTaskAction, createTaskAction, deleteMilestoneAction, deleteProjectAction, invoiceTimeAction, moveTaskAction, reachMilestoneAction, saveMilestoneAction, saveProjectAction, setProjectStateAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
@@ -55,14 +56,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <div className="rec">
         <div>
           <h2>{t("Tasks")}</h2>
-          <div className="kanban">
+          <KanbanDnd move={dragTaskAction}>
             {board.map((c) => (
-              <section className="kcol" key={c.stage.id} aria-label={c.stage.name}>
+              <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id}>
                 <header><b>{c.stage.name}</b><span>{c.tasks.length} · {c.hours} h</span></header>
                 {c.tasks.map((x) => {
                   const here = stages.findIndex((st) => st.id === x.stage_id);
                   return (
-                    <article className="kcard lead" key={x.id}>
+                    <article className="kcard lead" key={x.id} data-card={canTask && open ? x.id : undefined} draggable={canTask && open}>
                       <Link href={`/projects/tasks/${x.id}`}><b>{x.title}</b></Link>
                       <span className="muted">{x.number}{x.assignee_name ? ` · ${x.assignee_name}` : ""}</span>
                       <span className="muted">{stars(x.priority)}{x.deadline ? ` · ${x.deadline}` : ""}{x.overdue ? ` · ${t("Late")}` : ""}</span>
@@ -79,7 +80,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 {c.tasks.length === 0 && <p className="muted">{t("Nothing here.")}</p>}
               </section>
             ))}
-          </div>
+          </KanbanDnd>
           <h2>{t("Milestones")}</h2>
           <div className="scroll"><table className="data">
             <thead><tr><th>{t("Milestone")}</th><th>{t("Due")}</th><th style={{ textAlign: "right" }}>{t("Tasks done")}</th><th>{t("Status")}</th><th /></tr></thead>

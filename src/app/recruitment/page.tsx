@@ -6,7 +6,8 @@ import { orNotFound, userCan } from "../ui/can";
 import { ControlPanel } from "../ui/kit/control-panel";
 import { KpiStrip } from "../ui/kit/dashboard";
 import { parseSearch, type SearchSpec } from "../ui/kit/search";
-import { moveApplicantAction } from "./actions";
+import { KanbanDnd } from "../ui/kit/kanban-dnd";
+import { dragApplicantAction, moveApplicantAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
@@ -48,14 +49,14 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
           </tbody>
         </table></div>
       ) : (
-        <div className="kanban">
+        <KanbanDnd move={dragApplicantAction}>
           {stages.map((st, i) => {
             const items = list.rows.filter((r) => r.stage_id === st.id);
             return (
-              <section className="kcol" key={st.id} aria-label={st.name}>
+              <section className="kcol" key={st.id} aria-label={st.name} data-col={st.id}>
                 <header><b>{st.name}</b><span>{items.length}</span></header>
                 {items.map((r) => (
-                  <article className="kcard lead" key={r.id}>
+                  <article className="kcard lead" key={r.id} data-card={canWork && r.state === "active" ? r.id : undefined} draggable={canWork && r.state === "active"}>
                     {card(r)}
                     <span className="muted">{r.opening_name} · {r.number}</span>
                     <span className="muted">{stars(r.priority)}{r.expected_salary ? ` · ${r.expected_salary}` : ""}</span>
@@ -70,7 +71,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
               </section>
             );
           })}
-        </div>
+        </KanbanDnd>
       )}
     </main>
   );

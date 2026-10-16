@@ -91,6 +91,18 @@ export async function moveStageAction(f: FormData): Promise<void> {
   revalidatePath("/crm", "layout");
 }
 
+/** Dropping a card on another column of the board. */
+export async function dragStageAction(id: string, stageId: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await moveStage(s, id, stageId);
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/crm", "layout");
+  return { ok: true };
+}
+
 export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
