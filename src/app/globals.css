@@ -617,7 +617,9 @@ tr.ghead td { background: var(--fill); font-weight: 700; }
 .auth-sheet { background: var(--paper); border-radius: 2px; padding: 26px 30px 22px; border-top: 4px solid var(--ink); box-shadow: 0 1px 1px rgb(18 22 29 / .12), 0 18px 34px -18px rgb(18 22 29 / .4); display: grid; gap: 14px; }
 .auth-sheet h1 { font-size: 1.75rem; letter-spacing: -0.025em; line-height: 1.1; margin: 0; }
 .auth-lead { margin: 0; color: #2b3340; }
-.auth .form { grid-template-columns: 1fr; gap: 10px; }
+.auth-sheet { grid-template-columns: minmax(0, 1fr); }
+.auth .form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.auth .msg { white-space: normal; overflow-wrap: anywhere; }
 .auth .form label { color: var(--ink); font-size: 0.8125rem; }
 .auth input { background: #fff; border-color: #aab3c0; border-radius: 3px; height: 38px; color: var(--ink); }
 .auth input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgb(18 22 29 / .14); }

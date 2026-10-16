@@ -233,7 +233,7 @@ Gaps to close: split bill by item, refunds back onto a gift card or points, **pr
 
 ---
 
-## 9. Subscriptions and recurring billing (Missing, P2)
+## 9. Subscriptions and recurring billing (Partial, P2: plans, subscriptions, scheduled invoicing, MRR done)
 
 Menus: Subscriptions (Subscriptions, Quotations, To Renew, Upsells, Customers); Products; Reporting (Subscriptions, Retention, MRR Breakdown, MRR Timeline); Configuration (Recurring Plans, Quotation Templates, Close Reasons).
 

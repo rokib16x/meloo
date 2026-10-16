@@ -209,6 +209,12 @@ def manufacturing(p):
             + rr(160, 66, 26, 74, 8, p.L) + rr(72, 148, 20, 24, 4, p.K) + rr(104, 148, 20, 24, 4, p.K) + rr(136, 148, 20, 24, 4, p.K))
 
 
+def subscriptions(p):
+    return (line("M76 112C76 86 98 66 126 66C142 66 156 72 166 82", p.F, 14) + poly([(176, 56), (180, 96), (142, 90)], p.F, 4)
+            + line("M180 144C180 170 158 190 130 190C114 190 100 184 90 174", p.F, 14) + poly([(80, 200), (76, 160), (114, 166)], p.F, 4)
+            + circ(128, 128, 14, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -239,6 +245,7 @@ ICONS = {
     "expenses": ("Expenses", "#b7791f", expenses),
     "helpdesk": ("Helpdesk", "#0369a1", helpdesk),
     "manufacturing": ("Manufacturing", "#4d7c0f", manufacturing),
+    "subscriptions": ("Subscriptions", "#7c3aed", subscriptions),
 }
 
 
