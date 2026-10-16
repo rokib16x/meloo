@@ -25,7 +25,7 @@ export async function saveOrderAction(_p: Result, f: FormData): Promise<Result> 
   const s = await requireSession();
   const t = await getT();
   try {
-    const o = await saveSalesOrder(s, { id: str(f, "id"), outletId: str(f, "outletId"), customerId: str(f, "customerId"), validUntil: str(f, "validUntil"), note: str(f, "note"), tags: Object.fromEntries(f.getAll("tag").map(String).filter(Boolean).map((v) => v.split(":") as [string, string])), lines: lines(f) });
+    const o = await saveSalesOrder(s, { id: str(f, "id"), outletId: str(f, "outletId"), customerId: str(f, "customerId"), validUntil: str(f, "validUntil"), note: str(f, "note"), tags: Object.fromEntries(f.getAll("tag").map(String).filter(Boolean).map((v) => v.split(":") as [string, string])), lines: lines(f), labels: labels(f) });
     revalidatePath("/sales");
     if (!str(f, "id")) redirect(`/sales/${o.id}`);
   } catch (e) {
@@ -33,6 +33,15 @@ export async function saveOrderAction(_p: Result, f: FormData): Promise<Result> 
     return failure(e);
   }
   return { ok: true, message: t("Saved.") };
+}
+
+function labels(f: FormData) {
+  try {
+    const rows = JSON.parse(str(f, "labels") || "[]") as { kind: "section" | "note"; text: string; before: number }[];
+    return rows.map((r) => ({ kind: r.kind, text: r.text, before: Number(r.before) || 0 }));
+  } catch {
+    return [];
+  }
 }
 
 async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {

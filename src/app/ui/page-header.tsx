@@ -5,6 +5,8 @@ import { PrintButton } from "./print-button";
 export interface Step {
   key: string;
   label: string;
+  /** Makes the step a link (a screen or filtered list for that stage). */
+  href?: string;
 }
 
 /** ERP-style status bar: the steps a document goes through, with the current one lit. A cancelled document shows a single red step. */
@@ -17,7 +19,7 @@ export async function StatusBar({ steps, current, cancelled }: { steps: Step[]; 
         <li className="cancelled" aria-current="step">{t("Cancelled")}</li>
       ) : (
         steps.map((s, i) => (
-          <li key={s.key} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>{t(s.label)}</li>
+          <li key={s.key} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>{s.href ? <Link href={s.href}>{t(s.label)}</Link> : t(s.label)}</li>
         ))
       )}
     </ol>

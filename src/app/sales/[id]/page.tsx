@@ -1,6 +1,11 @@
-import Link from "next/link";
-import { RecordExtras } from "../../ui/record-extras";
-import { PageHeader, StatusBar } from "../../ui/page-header";
+import { Fragment } from "react";
+import { CustomFieldsCard } from "../../ui/custom-fields";
+import { Attachments } from "../../ui/attachments";
+import { StatusBar } from "../../ui/page-header";
+import { ControlPanel } from "../../ui/kit/control-panel";
+import { StatButtons } from "../../ui/kit/stat-buttons";
+import { Chatter } from "../../ui/kit/chatter";
+import { PrintButton } from "../../ui/print-button";
 import { notFound } from "next/navigation";
 import { catalogue } from "@modules/index";
 import { listDimensions } from "@modules/accounting/service";
@@ -44,10 +49,24 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   const remaining = order.lines.filter((l) => l.kind === "goods" && Number(l.qty) > Number(l.qty_delivered));
 
   return (
-    <main style={{ maxWidth: 900 }}>
-      <PageHeader printable back={{ href: "/sales", label: t("Quotes and orders") }} title={order.number} sub={<>{order.customer_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</>}
-        status={<StatusBar steps={[{ key: "draft", label: t("Quote") }, { key: "confirmed", label: t("Order") }, { key: "delivered", label: t("Delivered") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />} />
+    <main>
+      <ControlPanel crumbs={[{ label: t("Quotes and orders"), href: "/sales" }, { label: order.number }]}>
+        <div className="rec-head no-print">
+          <div className="toolbar">
+            {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+            {canInvoice && <Form action={invoiceOrderAction} submit={t("Create invoice for what was delivered")} className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
+            <PrintButton />
+            {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+            {isDraft && <Form action={deleteOrderAction} submit={t("Delete quote")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+          </div>
+          <StatusBar steps={[{ key: "draft", label: t("Quote") }, { key: "confirmed", label: t("Order") }, { key: "delivered", label: t("Delivered") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />
+        </div>
+      </ControlPanel>
+      <StatButtons stats={[{ label: t("Deliveries"), count: deliveries.length, href: "#deliveries" }, { label: t("Optional extras"), count: order.lines.filter((l) => l.is_optional).length, href: "#extras" }]} />
+      <p className="lead">{order.customer_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</p>
 
+      <div className="rec">
+      <div>
       {isDraft ? (
         <div className="card"><OrderForm dimensions={dimensions} order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>
       ) : (
@@ -55,8 +74,10 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           <table className="data">
             <thead><tr><th>{t("Product")}</th><th style={{ textAlign: "right" }}>{t("Qty")}</th><th style={{ textAlign: "right" }}>{t("Delivered")}</th><th style={{ textAlign: "right" }}>{t("Price")}</th><th style={{ textAlign: "right" }}>{t("Disc.")}</th><th style={{ textAlign: "right" }}>{t("Tax")}</th><th style={{ textAlign: "right" }}>{t("Amount")}</th></tr></thead>
             <tbody>
-              {order.lines.map((l) => (
-                <tr key={l.id}>
+              {order.lines.map((l, i) => (
+                <Fragment key={l.id}>
+                {order.labels.filter((lb) => lb.before === i).map((lb) => <tr key={lb.id} className={`lrow ${lb.kind}`}><td colSpan={7}>{lb.kind === "section" ? <strong>{lb.text}</strong> : <em className="muted">{lb.text}</em>}</td></tr>)}
+                <tr>
                   <td>{l.product_name} <span className="muted mono">{l.sku}</span></td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.qty)}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.qty_delivered)}</td>
@@ -65,7 +86,9 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.tax_rate)}%</td>
                   <td className="num" style={{ textAlign: "right" }}>{l.line_subtotal}</td>
                 </tr>
+                </Fragment>
               ))}
+              {order.labels.filter((lb) => lb.before >= order.lines.length).map((lb) => <tr key={lb.id} className={`lrow ${lb.kind}`}><td colSpan={7}>{lb.kind === "section" ? <strong>{lb.text}</strong> : <em className="muted">{lb.text}</em>}</td></tr>)}
             </tbody>
           </table>
         </div>
@@ -83,7 +106,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
       )}
       {isDraft && order.lines.some((l) => l.is_optional) && (
         <div className="card" style={{ marginTop: 12 }}>
-          <h3>{t("Optional extras on this quote")}</h3>
+          <h3 id="extras">{t("Optional extras on this quote")}</h3>
           <p className="muted">{t("Not counted in the total. When the customer chooses one, add it. Anything not chosen is dropped when you confirm the order.")}</p>
           {order.lines.filter((l) => l.is_optional).map((l) => (
             <form key={l.id} action={chooseOptionalAction} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
@@ -94,12 +117,6 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           ))}
         </div>
       )}
-      <div className="toolbar">
-        {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {isDraft && <Form action={deleteOrderAction} submit={t("Delete quote")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {canInvoice && <Form action={invoiceOrderAction} submit={t("Create invoice for what was delivered")} className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
-      </div>
 
       {isDraft && canTemplate && (
         <details style={{ marginTop: 12 }}>
@@ -149,7 +166,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
 
       {deliveries.length > 0 && (
         <>
-          <h2>{t("Deliveries")}</h2>
+          <h2 id="deliveries">{t("Deliveries")}</h2>
           {deliveries.map((d) => (
             <div className="card" key={d.id} style={{ marginBottom: 12 }}>
               <strong>{d.number}</strong> <span className={`badge ${d.status === "done" ? "ok" : "info"}`}>{t(d.status)}</span> <span className="muted">{t("from {place}", { place: d.location_name })}</span>
@@ -168,7 +185,11 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
           ))}
         </>
       )}
-          <RecordExtras session={s} entity="sales.order" recordId={id} />
+      <CustomFieldsCard session={s} entity="sales.order" recordId={id} />
+      <Attachments session={s} entity="sales.order" recordId={id} />
+      </div>
+      <Chatter session={s} entity="sales.order" recordId={id} />
+      </div>
     </main>
   );
 }

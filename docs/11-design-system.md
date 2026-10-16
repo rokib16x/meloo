@@ -109,25 +109,27 @@ Modal dialog with a title, a short form, primary action on the left of the foote
 - Print layouts are templated (header, footer, colour, logo) per company and document type.
 - Responsive: below 768 px the top bar collapses to an app drawer, lists become cards, the chatter goes under the form, kanban becomes one column at a time.
 
-## 13. What Meloo has now and what to build
+## 13. The shared kit (built) and what is still to build
 
-| Pattern | Meloo today | Build |
+The eight components exist in `src/app/ui/kit/` and **Sales** (list and record) is the first app converted. A new app follows the same recipe; see "How to use it" below.
+
+| Pattern | Component | Status |
 |---|---|---|
-| Top bar with app launcher and section menu | Done (`navbar.tsx`, `nav.ts`) | Notification and activity badges, company switcher |
-| Command palette | Done | |
-| Control panel with breadcrumb, title, search, pager | Partial (`.toolbar`) | Make one `<ControlPanel>` used by every list and form |
-| Search with filter chips, group by, favourites | Missing | P1. Declarative per-entity search schema |
-| View switcher (list, kanban, calendar, pivot, graph) | Missing | P1. Start with list, kanban, pivot, graph |
-| Status bar on forms | Partial (`statusbar` pipeline CSS) | Make stages clickable and driven by the entity's state machine |
-| Stat buttons | Missing | P1. `<StatButton count href>` row |
-| Line grid with add line / section / note, product autocomplete | Partial in sales and invoices | Shared `<LineGrid>` with sections and notes |
-| Chatter with notes, messages, activities, followers | Partial (activity trail) | P1. Notes and scheduled activities in the same timeline |
-| Kanban with drag between stages | Missing | P1 |
-| KPI banner above lists | Missing | P1. Reusable `<ListBanner tiles kpis>` |
-| Dashboard cards with mini charts | Partial (home overview) | P1. `<DashboardCard>` and `<KpiStrip>` for every app |
-| Settings page with toggles | Partial (module install) | P2. Per-app settings blocks |
-| Wizards in modal dialogs | Partial | P2. A shared dialog component and a wizard pattern |
-| Toasts, skeletons, undo | Missing | P2 |
-| Responsive card lists on mobile | Partial | P2 |
+| Control panel: breadcrumb, title, actions, search, pager, views | `ControlPanel` | Done |
+| Search schema: one declaration gives the search box, filter menu, group-by menu and the typed URL | `SearchSpec`, `parseSearch`, `searchHref`, `SearchBar` | Done (filters OR within a group; text search; group by; no saved favourites yet) |
+| View switcher | `ViewSwitcher` (list, board, graph) | Done. Board has no drag between stages yet; pivot, calendar and map are not built |
+| Status bar | `StatusBar` in `page-header.tsx` (steps may carry a link) | Done as display; stage buttons are still the action buttons |
+| Stat buttons | `StatButtons` | Done |
+| Line grid with sections and notes, running totals | `LineGrid` | Done for sales quotes (`sales_line_label`); invoices, purchase and others still use `LinesEditor` |
+| Conversation panel: notes, planned activities, changes | `Chatter` (tables `record_note`, `record_activity`; service `src/platform/records/chatter.ts`) | Done. Notes are permanent. No emails or followers yet |
+| Dashboard cards, KPI strip, list banner, mini bars | `DashboardCard`, `KpiStrip`, `ListBanner`, `MiniBars` | Done; used by the Sales list banner. App home dashboards still to build |
 
-Build the **control panel, search schema, view switcher, status bar, stat buttons, line grid, chatter and dashboard cards** first. With those eight components, every new app is mostly data definitions: the entity declares its stages, fields, filters, views and cards, and the shell draws the screens. That is how a small team can ship dozens of apps.
+Still to build from this guide: saved favourites, pivot and calendar views, drag between board columns, "my activities" list and the badge in the top bar, settings blocks per app, toasts and undo, followers and sent emails in the conversation, the company switcher.
+
+### How to use it
+
+1. Declare the search: `const spec: SearchSpec = { filters: [...], groupBy: [...], views: ["list", "kanban", "graph"] }` and read the address with `parseSearch(spec, await searchParams)`.
+2. Put the service's filters in the service (SQL, scoped by `scopedWhere`); return rows, totals and, for grouping and graphs, sums computed in the database.
+3. Render `<ControlPanel crumbs actions search pager views />`, then `<ListBanner />` if the app has "what to do next" counts, then the view for `state.view`.
+4. For a record: `<ControlPanel crumbs>` with the buttons and `<StatusBar>` as children, `<StatButtons />`, the form (use `<LineGrid />` for lines), and `<Chatter />` on the right inside `<div className="rec">`.
+5. Put the new texts into `src/i18n/bn/kit.ts` (or the app's own file).

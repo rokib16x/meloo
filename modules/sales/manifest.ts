@@ -8,7 +8,7 @@ export default defineModule({
   application: true,
   depends: ["contacts", "catalog"],
   entities: { "sales.order": { table: "sales_order", outletColumn: "outlet_id" }, "sales.template": { table: "sales_template", shared: true } },
-  ownedTables: ["quote_share", "sales_template"],
+  ownedTables: ["sales_line_label", "quote_share", "sales_template"],
   appendOnlyTables: ["sales_line", "sales_order"],
   groups: [
     { key: "sales.reader", label: "Sales: Read only", implies: ["catalog.user", "contacts.reader", "base.user"], scopable: true },

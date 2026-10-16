@@ -4,7 +4,7 @@ import type { SalesOrderView } from "@modules/sales/service";
 import type { Dimension } from "@modules/accounting/service";
 import { getT } from "@/i18n/server";
 import { Form } from "../ui/form";
-import { LinesEditor } from "../ui/lines-editor";
+import { LineGrid } from "../ui/kit/line-grid";
 import { saveOrderAction } from "./actions";
 
 export async function OrderForm({ order, customers, products, outlets, canDiscount, dimensions = [] }: { dimensions?: Dimension[]; order?: SalesOrderView; customers: Party[]; products: Product[]; outlets: { id: string; name: string }[]; canDiscount: boolean }) {
@@ -41,9 +41,10 @@ export async function OrderForm({ order, customers, products, outlets, canDiscou
           </select>
         </label>
       ))}
-      <LinesEditor
+      <LineGrid
         products={products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, price: p.sale_price }))}
-        initial={(order?.lines ?? []).map((l) => ({ productId: l.product_id, qty: String(Number(l.qty)), price: l.unit_price, discount: String(Number(l.discount_pct)), taxRate: String(Number(l.tax_rate)), optional: l.is_optional }))}
+        lines={(order?.lines ?? []).map((l) => ({ productId: l.product_id, qty: String(Number(l.qty)), price: l.unit_price, discount: String(Number(l.discount_pct)), taxRate: String(Number(l.tax_rate)), optional: l.is_optional }))}
+        labels={order?.labels ?? []}
         priceLabel={t("Price each")}
         withDiscount={canDiscount}
         withOptional

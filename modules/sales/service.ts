@@ -51,9 +51,12 @@ export interface SalesLine {
   qty_invoiced: string;
   is_optional: boolean;
 }
+export interface SalesLabel { id: string; kind: "section" | "note"; text: string; before: number }
 export interface SalesOrderView extends SalesOrder {
   customer_name: string;
   lines: SalesLine[];
+  /** Section headings and notes shown between the lines. */
+  labels: SalesLabel[];
 }
 
 const lineInput = z.object({
@@ -75,6 +78,7 @@ const orderInput = z.object({
   note: z.string().trim().max(2000).optional(),
   tags: z.record(z.string().uuid(), z.string().uuid()).optional(),
   lines: z.array(lineInput).min(1, "Add at least one line.").max(200),
+  labels: z.array(z.object({ kind: z.enum(["section", "note"]), text: z.string().trim().min(1).max(500), before: z.number().int().min(0).max(200) })).max(100).default([]),
 });
 export type SalesOrderInput = z.input<typeof orderInput>;
 
@@ -148,6 +152,10 @@ export async function saveSalesOrder(ctx: Ctx, raw: SalesOrderInput): Promise<Sa
         [ctx.tenantId, order.id, ++seq, l.productId, l.description || null, l.qty, priced.lines[i]!.price, l.discountPct, l.taxRate, l.optional],
       );
     }
+    await tx.query("DELETE FROM sales_line_label WHERE order_id = $1", [order.id]);
+    for (const [i, lb] of d.labels.entries()) {
+      await tx.query("INSERT INTO sales_line_label (tenant_id, order_id, kind, text, before, seq) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, order.id, lb.kind, lb.text, Math.min(lb.before, d.lines.length), i + 1]);
+    }
     if (d.lines.every((l) => l.optional)) throw new UserError("At least one line must be a firm one; optional lines are extras on top.");
     await recompute(tx, order.id);
     return getRow<SalesOrder>(tx, ctx, catalogue, ORDER, order.id);
@@ -167,20 +175,22 @@ export async function getSalesOrderTx(tx: Tx, ctx: Ctx, id: string): Promise<Sal
        FROM sales_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = $1 ORDER BY l.seq`,
     [id],
   );
-  return { ...order, customer_name: c.rows[0]?.name ?? "", lines: lines.rows };
+  const labels = await tx.query("SELECT id, kind, text, before FROM sales_line_label WHERE order_id = $1 ORDER BY seq", [id]);
+  return { ...order, customer_name: c.rows[0]?.name ?? "", lines: lines.rows, labels: labels.rows };
 }
 
 export interface SalesListRow extends SalesOrder {
   customer_name: string;
 }
 
-export async function listSalesOrders(ctx: Ctx, f: { status?: SalesStatus; q?: string; page?: number; pageSize?: number } = {}): Promise<{ rows: SalesListRow[]; total: number }> {
+export async function listSalesOrders(ctx: Ctx, f: { status?: SalesStatus; statuses?: SalesStatus[]; q?: string; page?: number; pageSize?: number } = {}): Promise<{ rows: SalesListRow[]; total: number }> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "read");
     const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
     const params: unknown[] = [...scope.params];
     const extra: string[] = [];
     if (f.status) extra.push(`o.status = $${params.push(f.status)}`);
+    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
     if (f.q?.trim()) {
       const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
       extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
@@ -315,4 +325,65 @@ export async function quoteFromTemplate(ctx: Ctx, input: { templateId: string; c
   if (!t) throw new UserError("That template doesn't exist.");
   const validUntil = t.validity_days ? new Date(Date.now() + t.validity_days * 86400000).toISOString().slice(0, 10) : undefined;
   return saveSalesOrder(ctx, { outletId: input.outletId, customerId: input.customerId, validUntil, note: t.note ?? undefined, lines: t.lines.map((l) => ({ productId: l.productId, qty: l.qty, discountPct: l.discountPct ?? "0", taxRate: l.taxRate ?? "0", optional: l.optional ?? false })) });
+}
+
+export type SalesGroup = "status" | "customer" | "month";
+export interface SalesSummaryRow { key: string; label: string; count: number; total: string }
+
+/** Orders added up per status, customer or month, for the grouped list and the graph. Totals are summed in the database. */
+export async function salesSummary(ctx: Ctx, f: { groupBy: SalesGroup; statuses?: SalesStatus[]; q?: string }): Promise<SalesSummaryRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const params: unknown[] = [...scope.params];
+    const extra: string[] = [];
+    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
+    }
+    const key = f.groupBy === "status" ? "o.status" : f.groupBy === "customer" ? "c.name" : "to_char(o.order_date, 'YYYY-MM')";
+    const r = await tx.query(
+      `SELECT ${key} AS key, count(*)::int AS count, COALESCE(sum(o.total), 0)::numeric(20,2)::text AS total
+         FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o JOIN party c ON c.id = o.customer_id ${extra.length ? "WHERE " + extra.join(" AND ") : ""}
+        GROUP BY 1 ORDER BY ${f.groupBy === "month" ? "1 DESC" : "sum(o.total) DESC"} LIMIT 60`,
+      params,
+    );
+    return r.rows.map((x) => ({ key: x.key, label: x.key, count: x.count, total: x.total }));
+  });
+}
+
+export interface SalesStats {
+  toConfirm: number;
+  toDeliver: number;
+  toInvoice: number;
+  /** Firm orders in the last 30 days, and the 30 days before that. */
+  orders: number;
+  ordersBefore: number;
+  revenue: string;
+  revenueBefore: string;
+  /** Change in revenue against the previous 30 days, in percent; null when there was none before. */
+  revenueChange: string | null;
+}
+
+/** The figures above the quotation list: what needs doing next, and how the last 30 days compare with the 30 before. */
+export async function salesStats(ctx: Ctx): Promise<SalesStats> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const r = await tx.query(
+      `SELECT count(*) FILTER (WHERE status = 'draft')::int AS to_confirm,
+              count(*) FILTER (WHERE status = 'confirmed')::int AS to_deliver,
+              count(*) FILTER (WHERE status = 'delivered')::int AS to_invoice,
+              count(*) FILTER (WHERE status IN ('confirmed','delivered','done') AND order_date > current_date - 30)::int AS orders,
+              count(*) FILTER (WHERE status IN ('confirmed','delivered','done') AND order_date <= current_date - 30 AND order_date > current_date - 60)::int AS orders_before,
+              COALESCE(sum(total) FILTER (WHERE status IN ('confirmed','delivered','done') AND order_date > current_date - 30), 0)::numeric(20,2) AS revenue,
+              COALESCE(sum(total) FILTER (WHERE status IN ('confirmed','delivered','done') AND order_date <= current_date - 30 AND order_date > current_date - 60), 0)::numeric(20,2) AS revenue_before
+         FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o`,
+      scope.params,
+    );
+    const x = r.rows[0];
+    const change = Number(x.revenue_before) > 0 ? (await tx.query("SELECT round(($1::numeric - $2::numeric) * 100 / $2::numeric, 1)::text AS c", [x.revenue, x.revenue_before])).rows[0].c : null;
+    return { toConfirm: x.to_confirm, toDeliver: x.to_deliver, toInvoice: x.to_invoice, orders: x.orders, ordersBefore: x.orders_before, revenue: x.revenue, revenueBefore: x.revenue_before, revenueChange: change };
+  });
 }
