@@ -70,6 +70,7 @@ import "./documents/jobs";
 import "./quality/hooks";
 import "./coldstorage/jobs";
 import "./accounting/extras";
+import "./accounting/deferrals";
 import "./base/reports";
 import "@/platform/jobs/builtin";
 

@@ -23,6 +23,7 @@ export const STARTER_ACCOUNTS: { code: string; name: string; type: AccountType; 
   { code: "2100", name: "VAT payable (output VAT)", type: "liability", subtype: "tax" },
   { code: "2110", name: "Withholding tax payable (held back from suppliers)", type: "liability", subtype: "tax" },
   { code: "2200", name: "Customer advances", type: "liability" },
+  { code: "2220", name: "Deferred revenue", type: "liability" },
   { code: "2210", name: "Gift cards outstanding", type: "liability" },
   { code: "2300", name: "Staff and crew payable", type: "liability" },
   { code: "2400", name: "Loans and LC liabilities", type: "liability" },

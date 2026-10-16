@@ -9,6 +9,7 @@ import { addCurrency, setCurrencyActive, setRate } from "@modules/accounting/cur
 import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, matchMany, unmatchLine } from "@modules/accounting/bank";
 import { applyBankRules, bookStatementLine, bookWithRule, deleteBankRule, saveBankRule, setBankRuleActive } from "@modules/accounting/bankrules";
+import { cancelDeferral, createDeferral } from "@modules/accounting/deferrals";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { UserError } from "@/platform/errors";
@@ -276,4 +277,29 @@ export async function deleteBankRuleAction(f: FormData): Promise<void> {
   const s = await requireSession();
   await deleteBankRule(s, str(f, "id"));
   revalidatePath("/accounting/reconcile/rules");
+}
+
+// ---------------------------------------------------------------- deferrals
+
+export async function createDeferralAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await createDeferral(s, { name: String(f.get("name") ?? ""), kind: String(f.get("kind")) === "expense" ? "expense" : "revenue", total: String(f.get("total") ?? ""), startMonth: `${String(f.get("startMonth") ?? "")}-01`, months: Number(f.get("months") ?? 0), balanceAccountId: String(f.get("balanceAccountId") ?? ""), plAccountId: String(f.get("plAccountId") ?? ""), ref: String(f.get("ref") ?? "") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/deferrals");
+  return { ok: true, message: t("Saved.") };
+}
+export async function cancelDeferralAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await cancelDeferral(s, String(f.get("id") ?? ""));
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/accounting/deferrals");
+  return { ok: true, message: t("Cancelled.") };
 }

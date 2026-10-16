@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, STARTER_ACCOUNTS, STARTER_JOURNALS } from "./chart";
 
 export default defineModule({
   name: "accounting",
-  version: "0.14.0",
+  version: "0.15.0",
   label: "Accounting",
   category: "Finance",
   application: true,
@@ -19,8 +19,9 @@ export default defineModule({
     "accounting.currency": { table: "currency", shared: true },
     "accounting.recurring": { table: "recurring_entry", shared: true },
     "accounting.budget": { table: "budget_line", shared: true },
+    "accounting.deferral": { table: "deferral", shared: true },
   },
-  ownedTables: ["bank_rule", "bank_match_extra", "currency_rate", "currency", "company_currency", "fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
+  ownedTables: ["deferral_run", "deferral", "bank_rule", "bank_match_extra", "currency_rate", "currency", "company_currency", "fiscal_close", "recurring_entry", "budget_line", "bank_statement_line", "account_setting", "accounting_lock", "analytic_value", "analytic_dimension", "journal", "account"],
   // The ledger is history: once there are entries, uninstalling is refused (disable instead).
   appendOnlyTables: ["move_line_tag", "move_line", "move"],
   groups: [
@@ -41,6 +42,8 @@ export default defineModule({
     { group: "accounting.reader", entity: "accounting.currency", read: true },
     { group: "accounting.manager", entity: "accounting.currency", read: true, write: true, create: true, delete: true },
     { group: "accounting.reader", entity: "accounting.budget", read: true },
+    { group: "accounting.reader", entity: "accounting.deferral", read: true },
+    { group: "accounting.manager", entity: "accounting.deferral", read: true, write: true, create: true, delete: true },
     { group: "accounting.manager", entity: "accounting.recurring", read: true, write: true, create: true, delete: true },
     { group: "accounting.manager", entity: "accounting.budget", read: true, write: true, create: true, delete: true },
     // Importing a statement and matching its lines to the books.
