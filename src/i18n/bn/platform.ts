@@ -604,4 +604,9 @@ export const platform: Record<string, string> = {
   "No OAuth clients yet.": "এখনও কোনো OAuth ক্লায়েন্ট নেই।",
   "OAuth clients": "OAuth ক্লায়েন্ট",
   "Warehouse scanner": "গুদামের স্ক্যানার",
+  "Search apps": "অ্যাপ খুঁজুন",
+  "Search": "খুঁজুন",
+  "Show supporting modules": "সহায়ক মডিউল দেখান",
+  "Every area": "সব ক্ষেত্র",
+  "No apps match.": "কোনো অ্যাপ মেলেনি।",
 };
