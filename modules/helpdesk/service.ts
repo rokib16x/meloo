@@ -8,6 +8,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { addNote } from "@/platform/records/chatter";
 import { assertCan, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
+import { requestRatingTx } from "./ratings";
 
 const TICKET = "helpdesk.ticket";
 const TEAM = "helpdesk.team";
@@ -180,7 +181,9 @@ export async function moveTicket(ctx: Ctx, id: string, stageId: string): Promise
     const vals: Record<string, unknown> = { stage_id: stageId };
     if (st.is_closing && !cur.closed_at) vals.closed_at = new Date().toISOString();
     if (!st.is_closing && cur.closed_at) vals.closed_at = null;
-    return updateRow<Ticket>(tx, ctx, catalogue, TICKET, id, vals);
+    const row = await updateRow<Ticket>(tx, ctx, catalogue, TICKET, id, vals);
+    if (st.is_closing && !cur.closed_at) await requestRatingTx(tx, ctx.tenantId, id);
+    return row;
   });
 }
 

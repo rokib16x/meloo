@@ -95,7 +95,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Overview", href: "/helpdesk" },
     { label: "Tickets", groups: [{ items: [{ label: "All tickets", href: "/helpdesk/tickets" }, { label: "New ticket", href: "/helpdesk/tickets/new" }] }] },
     { label: "Reporting", groups: [{ heading: "Tickets analysis", items: [
-      { label: "By team", href: "/helpdesk/reports/team" }, { label: "By stage", href: "/helpdesk/reports/stage" }, { label: "By agent", href: "/helpdesk/reports/assignee" }, { label: "By channel", href: "/helpdesk/reports/channel" }, { label: "By priority", href: "/helpdesk/reports/priority" },
+      { label: "By team", href: "/helpdesk/reports/team" }, { label: "By stage", href: "/helpdesk/reports/stage" }, { label: "By agent", href: "/helpdesk/reports/assignee" }, { label: "By channel", href: "/helpdesk/reports/channel" }, { label: "By priority", href: "/helpdesk/reports/priority" }, { label: "Customer ratings", href: "/helpdesk/ratings" },
     ] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/helpdesk/setup" }] }] },
   ]),

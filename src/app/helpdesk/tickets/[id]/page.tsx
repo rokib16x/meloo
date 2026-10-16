@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTicket, listAgents, listStages, listTeams, listTickets } from "@modules/helpdesk/service";
 import { cannedFor } from "@modules/helpdesk/replies";
+import { ticketRating } from "@modules/helpdesk/ratings";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -25,6 +26,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const [stages, teams, agents, { rows: customers }, canWork, canDelete] = await Promise.all([listStages(s), listTeams(s), listAgents(s), listParties(s, { pageSize: 300 }), userCan(s, "helpdesk.ticket", "write"), userCan(s, "helpdesk.ticket", "delete")]);
   const canMerge = canWork && !tk.is_closed && (await userCan(s, "helpdesk.ticket", "merge"));
   const [replies, others] = await Promise.all([canWork && !tk.is_closed ? cannedFor(s, id).catch(() => []) : [], canMerge ? listTickets(s, { open: true, pageSize: 50, customerId: tk.customer_id ?? undefined }).then((r) => r.rows.filter((x) => x.id !== id)).catch(() => []) : []]);
+  const rating = tk.is_closed ? await ticketRating(s, id).catch(() => null) : null;
   const idField = <input type="hidden" name="id" value={tk.id} />;
   const label = { none: "", ok: t("On track"), at_risk: t("Due soon"), failed: t("Overdue"), met: t("Kept"), missed: t("Missed") } as const;
   const tone = (x: string) => (x === "met" || x === "ok" ? "ok" : x === "at_risk" ? "warn" : "bad");
@@ -44,6 +46,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       <p>
         {tk.first_response_due && <span className={`badge ${tone(tk.response_status)}`}>{t("First answer")}: {label[tk.response_status]} ({t("by {time}", { time: when(tk.first_response_due) })})</span>} {tk.resolution_due && <span className={`badge ${tone(tk.resolution_status)}`}>{t("Solution")}: {label[tk.resolution_status]} ({t("by {time}", { time: when(tk.resolution_due) })})</span>}
       </p>
+      {rating && <p>{rating.stars ? <span className={`badge ${rating.stars >= 4 ? "ok" : rating.stars <= 2 ? "bad" : "warn"}`}>{t("Customer rating")}: {"★".repeat(rating.stars)}{"☆".repeat(5 - rating.stars)}</span> : <span className="badge">{t("Rating asked, no answer yet")}</span>} {rating.comment && <span className="muted">“{rating.comment}”</span>}</p>}
       <div className="rec">
         <div>
           {canWork && !tk.is_closed && (

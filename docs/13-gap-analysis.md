@@ -31,7 +31,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Recruitment** | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
 | **Fleet** | Done | Cost indicators, contract renewals | P3 |
 | **Lunch** | Missing | Orders, suppliers, balances | P3 |
-| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, ratings, portal, live chat, knowledge links | P1 |
+| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, portal, live chat, knowledge links (customer ratings by emailed link and rating report done) | P1 |
 | **Documents** (Enterprise) | Done: folders, versions, tags, trash, share links | Sign, spreadsheet, OCR, workspace rules | P2 |
 | **Knowledge** (Enterprise) | Done, with revisions and restore | Templates, embeds, comments | P3 |
 | **Sign** (Enterprise) | Partial: requests, drawn or typed signatures, certificate with file fingerprint | Templates, signing order, fields placed on pages | P3 |
