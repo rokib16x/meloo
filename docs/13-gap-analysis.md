@@ -20,7 +20,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Manufacturing** | Partial: BOM, orders, availability, WIP | Work centres, routings and operations, by-products, partial production, unbuild, planning board, shop-floor screen, subcontracting, OEE | P1 |
 | **Maintenance** | Done: equipment, requests, preventive plans | Spare parts, downtime and failure reports, meter-based plans | P3 |
 | **Quality** (commercial editions) | Partial | Checks on production and delivery, sampling, quality alerts and teams | P3 |
-| **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line | P2 |
+| **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line (timer done) | P2 |
 | **Timesheets** | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
 | **Planning** (Enterprise) | Done | Templates, swap requests, availability, planning by project | P3 |
 | **HR** | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
@@ -108,7 +108,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
 4. ~~Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment~~ done; still to do: payment tokens, refunds, more gateways.
 5. ~~OAuth client credentials for the API, password policy and session timeout~~ done; still to do: SSO (OIDC, SAML), authorization-code with PKCE, atomic batch endpoint.
-6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; still to do: lead conversion into account plus contact plus opportunity in one step, web-to-lead form, email-to-lead.
+6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; website contact form to lead done; still to do: lead conversion into account plus contact plus opportunity in one step, email-to-lead.
 7. Sales depth: ~~commissions~~ done; still to do: kits, delivery methods and carriers, volume discounts.
 8. Inventory depth: multi-step routes, removal rules, packages, FIFO and standard costing, barcode screens, dropship.
 9. Manufacturing depth: work centres, routings, by-products, partial production, unbuild, shop floor, subcontracting.

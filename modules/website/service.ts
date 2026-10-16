@@ -3,6 +3,7 @@ import { withTenant } from "@/platform/db/tx";
 import { deleteRow, insertRow, updateRow } from "@/platform/data/crud";
 import { check } from "@/platform/data/validate";
 import { UserError, uniqueViolation } from "@/platform/errors";
+import { emit } from "@/platform/events";
 import { queueMail } from "@/platform/mail/outbox";
 import { assertCan, assertCanActAt, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
@@ -169,7 +170,10 @@ export async function sendContactMessage(tenantId: string, input: { name: string
   await withTenant(tenantId, async (tx) => {
     const s = (await tx.query("SELECT contact_email FROM web_setting WHERE is_live")).rows[0];
     if (!s) throw new UserError("This site isn't available.");
-    await tx.query("INSERT INTO web_message (tenant_id, name, email, message) VALUES ($1,$2,$3,$4)", [tenantId, d.name, d.email, d.message]);
+    const msg = (await tx.query("INSERT INTO web_message (tenant_id, name, email, message) VALUES ($1,$2,$3,$4) RETURNING id", [tenantId, d.name, d.email, d.message])).rows[0];
+    // Nobody is signed in, so apps that react (a lead in the CRM) act as the company's first user.
+    const first = (await tx.query("SELECT id FROM app_user WHERE is_active ORDER BY created_at, id LIMIT 1")).rows[0];
+    if (first) await emit(tx, { tenantId, userId: first.id as string }, "website.message", { messageId: msg.id as string, name: d.name, email: d.email, message: d.message });
     if (s.contact_email) await queueMail(tx, tenantId, { to: s.contact_email as string, subject: `Message from ${d.name} on your website`, text: `${d.name} (${d.email}) wrote:\n\n${d.message}\n` });
   });
 }
