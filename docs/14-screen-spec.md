@@ -1,6 +1,6 @@
-# Screen spec taken from the ERP demo
+# Screen spec: how screens and menus are organised
 
-Source: a live walk of `a public demo of a leading ERP` (version saas-19.5), reading the menu tree and the view definitions (list columns, search filters, form buttons, tabs, smart buttons) of every screen. This is the target for how Meloo screens are organised and designed. Inventory is specified in full; the other apps' menu trees are in section 4 and get the same treatment when each app is redone (one app at a time, Inventory first).
+Source: a walk of a public demo of a mature ERP, reading the menu tree and the view definitions (list columns, search filters, form buttons, tabs, smart buttons) of every screen. This is the target for how Meloo screens are organised and designed. Inventory is specified in full; the other apps' menu trees are in section 4 and get the same treatment when each app is redone (one app at a time, Inventory first).
 
 ## 1. Shell rules (apply to every app)
 

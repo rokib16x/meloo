@@ -2,7 +2,7 @@
 
 An open-source, self-hostable business platform. One small **core** (companies, people, permissions, apps, files, API) and a set of **apps** that you switch on per company: sales, inventory, accounting, manufacturing, HR, projects, helpdesk and more. Every company's data is kept apart by the database itself, and every screen is available in English and Bangla.
 
-The structure follows the open ERP tradition (core apps, glue modules that connect two apps, roles per app). No ERP or Salesforce code, names or assets are used.
+The structure follows the open ERP tradition (core apps, glue modules that connect two apps, roles per app). Meloo is its own code base: no code, names or assets from other products are used.
 
 ## Status
 

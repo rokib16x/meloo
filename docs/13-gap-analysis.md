@@ -1,59 +1,59 @@
-# Gap analysis: the open-source ERP and Salesforce
+# Gap analysis: what a complete business system has
 
-How this was made. ERP: I read the module manifests of the public ERP repository (`the public source repository`, master at ff7f6c6, 641 addon folders: 412 functional apps and 229 country localisations `l10n_*`) and grouped them by app. Salesforce: from its public product documentation, grouped by cloud. Nothing here is copied code. the open-source ERP is LGPL-3 (reading it for ideas is fine; copying code brings licence duties), the commercial ERP and all of Salesforce are proprietary, so we rebuild behaviour from the feature list, never from their source.
+How this was made. The feature lists come from public product documentation and public module lists of mature open-source and commercial business systems, grouped by app. Nothing here is copied code: features are rebuilt from their behaviour, never from anyone's source, and the product names are left out on purpose.
 
 Legend: **Done** built and tested. **Partial** core is there, named gaps. **Missing** not started. Priority P1 (most businesses need it), P2, P3.
 
-## 1. ERP: app by app
+## 1. App by app
 
-| ERP app (addons) | Meloo | Gaps | Pri |
+| App | Meloo | Gaps | Pri |
 |---|---|---|---|
-| **Accounting** (`account`, `analytic`, `account_payment`, `account_debit_note`, `account_check_printing`, `account_tax_python`) | Done: ledger, invoices, bills, notes, payments, terms, taxes, multi-currency, reconciliation, assets, budgets, deferrals, statements, follow-ups | Tax groups, dimensions beyond analytic tags, cash rounding, check printing, depreciation schedules (assets exist), bank feeds, e-invoice (UBL, Peppol, `account_edi*`), interco payments, python-expression taxes | P1 tax groups, P2 rest |
-| **Payment providers** (22 `payment_*`) | Missing | A provider interface plus Stripe, PayPal, SSLCommerz/bKash for Bangladesh, online invoice payment, payment tokens | P1 |
-| **Localisations** (229 `l10n_*`) | Missing | Country packs: chart of accounts, taxes, reports. Start with Bangladesh (VAT, TDS), then India, UK, EU | P2 |
-| **Sales** (`sale`, `sale_management`, `sale_margin`, `sale_pdf_quote_builder`, `sales_team`, `product_matrix`, `sale_expense`, `sale_timesheet`) | Done: quotes, templates, optional lines, price lists, share link, credit, margin, targets | Kits (`sale_mrp`), delivery methods and carriers (`delivery`, `stock_delivery`), product matrix (variants grid), PDF quote builder, signed drawn signature, blanket orders, upsell (commission plans are done) | P2 |
-| **Loyalty and coupons** (`loyalty`, `sale_loyalty`, `pos_loyalty`) | Partial: POS points, gift cards, coupons | Same programmes on sales orders and the shop | P2 |
-| **CRM** (`crm`, `crm_iap_*`, `crm_mail_plugin`, `crm_livechat`, `partnership`) | Done: leads, pipeline, teams, lost reasons, tags, forecast | Lead scoring and assignment rules, email-to-lead gateway, lead mining and enrich, duplicate merge, partner grading | P1 |
-| **Contacts** (`contacts`, `base_geolocalize`, `partner_autocomplete`) | Done | Geolocation, address autocomplete, duplicate detection and merge | P2 |
-| **Purchase** (`purchase`, `purchase_requisition`, `purchase_alternative`, `purchase_stock`, `purchase_mrp`) | Done: RFQ, comparison, receipts, billing | Blanket orders and calls for tender (requisition), alternatives, vendor rating, dropship (`stock_dropshipping`) | P2 |
-| **Inventory** (`stock`, `stock_account`, `stock_landed_costs`, `barcodes`, `product_expiry`, `stock_delivery`, `repair`) | Done: locations, lots, serials, counts, valuation (average), landed cost, reorder, putaway | Multi-step routes, removal rules (FIFO/FEFO/LIFO), packages and pallets, FIFO and standard costing, barcode screens (GS1), batch and wave picking, dropship, repairs, shipping carriers | P1 |
-| **Manufacturing** (`mrp`, `mrp_account`, `mrp_subcontracting`, `mrp_repair`) | Partial: BOM, orders, availability, WIP | Work centres, routings and operations, by-products, partial production, unbuild, planning board, shop-floor screen, subcontracting, OEE | P1 |
-| **Maintenance** (`maintenance`, `stock_maintenance`, `hr_maintenance`) | Done: equipment, requests, preventive plans | Spare parts, downtime and failure reports, meter-based plans | P3 |
-| **Quality** (Enterprise in ERP) | Partial | Checks on production and delivery, sampling, quality alerts and teams | P3 |
-| **Projects** (`project`, `project_todo`, `project_account`, `project_purchase`, `project_stock`, `sale_project`) | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line (`sale_project`) | P2 |
-| **Timesheets** (`hr_timesheet`, `hr_timesheet_attendance`, `project_timesheet_holidays`) | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
+| **Accounting** | Done: ledger, invoices, bills, notes, payments, terms, taxes, multi-currency, reconciliation, assets, budgets, deferrals, statements, follow-ups | Tax groups, dimensions beyond analytic tags, cash rounding, check printing, depreciation schedules (assets exist), bank feeds, e-invoice (UBL, Peppol,), interco payments, python-expression taxes | P1 tax groups, P2 rest |
+| **Payment providers** | Missing | A provider interface plus Stripe, PayPal, SSLCommerz/bKash for Bangladesh, online invoice payment, payment tokens | P1 |
+| **Localisations** | Missing | Country packs: chart of accounts, taxes, reports. Start with Bangladesh (VAT, TDS), then India, UK, EU | P2 |
+| **Sales** | Done: quotes, templates, optional lines, price lists, share link, credit, margin, targets | Kits, delivery methods and carriers, product matrix (variants grid), PDF quote builder, signed drawn signature, blanket orders, upsell (commission plans are done) | P2 |
+| **Loyalty and coupons** | Partial: POS points, gift cards, coupons | Same programmes on sales orders and the shop | P2 |
+| **CRM** | Done: leads, pipeline, teams, lost reasons, tags, forecast | Lead scoring and assignment rules, email-to-lead gateway, lead mining and enrich, duplicate merge, partner grading | P1 |
+| **Contacts** | Done | Geolocation, address autocomplete, duplicate detection and merge | P2 |
+| **Purchase** | Done: RFQ, comparison, receipts, billing | Blanket orders and calls for tender (requisition), alternatives, vendor rating, dropship | P2 |
+| **Inventory** | Done: locations, lots, serials, counts, valuation (average), landed cost, reorder, putaway | Multi-step routes, removal rules (FIFO/FEFO/LIFO), packages and pallets, FIFO and standard costing, barcode screens (GS1), batch and wave picking, dropship, repairs, shipping carriers | P1 |
+| **Manufacturing** | Partial: BOM, orders, availability, WIP | Work centres, routings and operations, by-products, partial production, unbuild, planning board, shop-floor screen, subcontracting, OEE | P1 |
+| **Maintenance** | Done: equipment, requests, preventive plans | Spare parts, downtime and failure reports, meter-based plans | P3 |
+| **Quality** (commercial editions) | Partial | Checks on production and delivery, sampling, quality alerts and teams | P3 |
+| **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line | P2 |
+| **Timesheets** | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
 | **Planning** (Enterprise) | Done | Templates, swap requests, availability, planning by project | P3 |
-| **HR** (`hr`, `hr_skills`, `hr_work_entry`, `hr_calendar`, `hr_presence`) | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
-| **Time off** (`hr_holidays`) | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
-| **Attendance** (`hr_attendance`) | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
-| **Expenses** (`hr_expense`) | Done | Receipt OCR, per-diem, policy limits, card feeds | P3 |
+| **HR** | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
+| **Time off** | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
+| **Attendance** | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
+| **Expenses** | Done | Receipt OCR, per-diem, policy limits, card feeds | P3 |
 | **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, overtime and attendance pay, loans, payslip email, bank files, end-of-service | P2 |
-| **Recruitment** (`hr_recruitment`, `hr_recruitment_survey`, `website_hr_recruitment`) | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
-| **Fleet** (`fleet`, `hr_fleet`) | Done | Cost indicators, contract renewals | P3 |
-| **Lunch** (`lunch`) | Missing | Orders, suppliers, balances | P3 |
-| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, ratings (`rating`), portal, live chat, knowledge links | P1 |
+| **Recruitment** | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
+| **Fleet** | Done | Cost indicators, contract renewals | P3 |
+| **Lunch** | Missing | Orders, suppliers, balances | P3 |
+| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, ratings, portal, live chat, knowledge links | P1 |
 | **Documents** (Enterprise) | Done: folders, versions, tags, trash, share links | Sign, spreadsheet, OCR, workspace rules | P2 |
 | **Knowledge** (Enterprise) | Done, with revisions and restore | Templates, embeds, comments | P3 |
 | **Sign** (Enterprise) | Partial: requests, drawn or typed signatures, certificate with file fingerprint | Templates, signing order, fields placed on pages | P3 |
-| **Subscriptions** (`mysubscription`) | Done | Renewal and upsell, payment tokens, churn reports, close reasons | P2 |
+| **Subscriptions** | Done | Renewal and upsell, payment tokens, churn reports, close reasons | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
-| **Calendar** (`calendar`, `google_calendar`, `microsoft_calendar`) | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
-| **Discuss and mail** (`mail`, `mail_bot`, `mail_group`, `mail_tracking`) | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
-| **Email marketing** (`mass_mailing*`, `link_tracker`, `utm`) | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
+| **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
+| **Discuss and mail** | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
+| **Email marketing** | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
-| **SMS** (`sms`, `sms_twilio`, `*_sms`) | Missing | Gateway and templates, marketing SMS | P2 |
-| **Events** (`event*`, `website_event*`) | Partial: events, public registration, ticket codes, check-in | Paid tickets, booths, tracks, badges | P3 |
-| **Surveys** (`survey`) | Partial: questions, public link, results | Scoring, certification, branching | P3 |
-| **Social marketing** (`social_media`, Enterprise `social`) | Missing | Posting and statistics | P3 |
-| **Website** (`website`, `website_blog`, `website_forum`, `website_form`, `website_links`) | Partial: pages, blog, contact form | Page builder, forum, forms to lead or ticket, SEO, custom domains | P2 |
-| **eCommerce** (`website_sale*`) | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
-| **eLearning** (`website_slides*`) | Missing | Courses, quizzes, certificates | P3 |
-| **Live chat** (`im_livechat`) | Missing | Visitor chat, operators, chatbot, rating | P2 |
-| **Point of sale** (`point_of_sale`, `pos_*`, 31 addons) | Done (large) | Bill splitting by item, refund to gift card, self-order kiosk (`pos_self_order`), more payment terminals | P2 |
-| **Dashboards and spreadsheet** (`spreadsheet*`, `board`) | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
-| **Data tools** (`base_import`, `data_recycle`, `base_automation`) | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
-| **Auth and security** (`auth_totp`, `auth_oauth`, `auth_ldap`, `auth_passkey`, `auth_password_policy`, `auth_timeout`) | Partial: 2FA, reset, password policy, session timeout | OAuth login (Google, Microsoft), LDAP, passkeys | P1 |
-| **IoT and printers** (`iot_*`, `printer`) | Missing | Scale, printers, scanners boxes | P3 |
+| **SMS** | Missing | Gateway and templates, marketing SMS | P2 |
+| **Events** | Partial: events, public registration, ticket codes, check-in | Paid tickets, booths, tracks, badges | P3 |
+| **Surveys** | Partial: questions, public link, results | Scoring, certification, branching | P3 |
+| **Social marketing** | Missing | Posting and statistics | P3 |
+| **Website** | Partial: pages, blog, contact form | Page builder, forum, forms to lead or ticket, SEO, custom domains | P2 |
+| **eCommerce** | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
+| **eLearning** | Missing | Courses, quizzes, certificates | P3 |
+| **Live chat** | Missing | Visitor chat, operators, chatbot, rating | P2 |
+| **Point of sale** | Done (large) | Bill splitting by item, refund to gift card, self-order kiosk, more payment terminals | P2 |
+| **Dashboards and spreadsheet** | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
+| **Data tools** | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
+| **Auth and security** | Partial: 2FA, reset, password policy, session timeout | OAuth login (Google, Microsoft), LDAP, passkeys | P1 |
+| **IoT and printers** | Missing | Scale, printers, scanners boxes | P3 |
 | **Studio-style customisation** (Enterprise Studio) | Partial: custom fields | Custom views, custom models, report editor | P3 |
 | **Multi-company and outlets** | Done | Inter-company rules | P3 |
 
