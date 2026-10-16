@@ -25,7 +25,7 @@ export default async function AutomationPage() {
             <tr key={r.id}>
               <td>{r.name} {!r.is_active && <span className="badge">{t("Off")}</span>}</td><td className="mono">{r.entity}</td>
               <td>{r.trigger === "created" ? t("created") : t("changed")}{r.conditions.map((c) => ` · ${c.field} ${opLabel[c.op] ?? c.op} ${c.value ?? ""}`).join("")}</td>
-              <td>{r.action === "note" ? t("Leave a note") : t("Plan an activity")}: {r.summary}</td><td className="num">{r.run_count}</td>
+              <td>{{ note: t("Leave a note"), activity: t("Plan an activity"), set_field: t("Set a field"), email: t("Send an email"), webhook: t("Notify a webhook") }[r.action]}: {r.action === "set_field" ? `${r.set_field} = ${r.set_value ?? ""}` : r.action === "email" ? `${r.target} · ${r.summary}` : r.summary}</td><td className="num">{r.run_count}</td>
               <td><Form action={deleteRuleAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={r.id} /></Form></td>
             </tr>
           ))}
@@ -42,9 +42,16 @@ export default async function AutomationPage() {
           <select name="condOp">{ops.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <input name="condValue" placeholder={t("value")} />
         </fieldset>
-        <label>{t("Then")}<select name="action"><option value="activity">{t("Plan an activity")}</option><option value="note">{t("Leave a note")}</option></select></label>
+        <label>{t("Then")}<select name="action"><option value="activity">{t("Plan an activity")}</option><option value="note">{t("Leave a note")}</option><option value="set_field">{t("Set a field")}</option><option value="email">{t("Send an email")}</option><option value="webhook">{t("Notify a webhook")}</option></select></label>
         <label>{t("Activity type")}<select name="kind"><option value="todo">{t("To-do")}</option><option value="call">{t("Call")}</option><option value="email">{t("Email")}</option><option value="meeting">{t("Meeting")}</option></select></label>
-        <label>{t("Text")}<input name="summary" required maxLength={300} placeholder={t("Call {name}")} /></label>
+        <label>{t("Text")}<input name="summary" maxLength={300} placeholder={t("Call {name}")} /></label>
+        <fieldset><legend>{t("For \"Set a field\"")}</legend>
+          <input name="setField" placeholder={t("field, e.g. status")} /><input name="setValue" placeholder={t("new value")} />
+        </fieldset>
+        <fieldset><legend>{t("For \"Send an email\"")}</legend>
+          <input name="target" placeholder={t("address, or {email}")} /><input name="subject" placeholder={t("subject")} />
+        </fieldset>
+        <p className="muted">{t("To notify a webhook, add one under Settings and choose the event automation.fired. Only the text above is sent, never the record's fields.")}</p>
         <label>{t("Due after (days)")}<input name="dueDays" type="number" min={0} max={365} defaultValue={0} /></label>
         <label>{t("Assign to")}<select name="assigneeMode"><option value="actor">{t("Whoever made the change")}</option><option value="user">{t("A specific person")}</option><option value="field">{t("The person named in a field")}</option></select></label>
         <label>{t("Person")}<select name="assigneeUserId"><option value="" />{users.filter((u) => u.isActive).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>

@@ -9,7 +9,7 @@ import { assertGroup, type Ctx } from "./security/authorize";
 import { UserError } from "./errors";
 
 /** The business events a webhook can subscribe to. Internal hooks (price checks, approval checks) are not offered. */
-export const WEBHOOK_EVENTS = ["invoice.posted", "invoice.cancelled", "stock.move", "pos.order.paid", "pos.session.closed", "rest.tab.paid", "interior.quote.accepted", "vehicle.created"] as const;
+export const WEBHOOK_EVENTS = ["invoice.posted", "invoice.cancelled", "stock.move", "pos.order.paid", "pos.session.closed", "rest.tab.paid", "interior.quote.accepted", "vehicle.created", "automation.fired"] as const;
 const ADMIN = "base.security_admin";
 
 export interface WebhookRow { id: string; url: string; events: string[]; is_active: boolean; last_status: string | null; last_at: string | null }

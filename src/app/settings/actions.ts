@@ -276,7 +276,7 @@ export async function saveRuleAction(_p: Result, form: FormData): Promise<Result
     await saveRule(s, catalogue, {
       id: str(form, "id") || undefined, name: str(form, "name"), entity: str(form, "entity"), trigger: str(form, "trigger"), conditions, action: str(form, "action"), kind: str(form, "kind") || "todo",
       summary: str(form, "summary"), dueDays: Number(str(form, "dueDays") || 0), assigneeMode: str(form, "assigneeMode"), assigneeUserId: str(form, "assigneeUserId") || undefined, assigneeField: str(form, "assigneeField") || undefined,
-      isActive: form.get("isActive") === "on" || !str(form, "id"),
+      isActive: form.get("isActive") === "on" || !str(form, "id"), subject: str(form, "subject"), target: str(form, "target"), setField: str(form, "setField"), setValue: str(form, "setValue"),
     });
   } catch (err) {
     return failure(err);

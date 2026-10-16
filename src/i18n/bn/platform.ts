@@ -580,4 +580,13 @@ export const platform: Record<string, string> = {
   "Timesheets": "টাইমশিট",
   "All tickets": "সব টিকিট",
   "Applications": "আবেদনসমূহ",
+  "For \"Send an email\"": "\"ইমেইল পাঠান\"-এর জন্য",
+  "For \"Set a field\"": "\"ফিল্ড নির্ধারণ করুন\"-এর জন্য",
+  "Notify a webhook": "ওয়েবহুককে জানান",
+  "Send an email": "ইমেইল পাঠান",
+  "Set a field": "ফিল্ড নির্ধারণ করুন",
+  "To notify a webhook, add one under Settings and choose the event automation.fired. Only the text above is sent, never the record's fields.": "ওয়েবহুককে জানাতে সেটিংসে একটি ওয়েবহুক যোগ করে automation.fired ইভেন্ট বেছে নিন। শুধু উপরের লেখাটি পাঠানো হয়, রেকর্ডের কোনো ফিল্ড নয়।",
+  "address, or {email}": "ঠিকানা, অথবা {email}",
+  "new value": "নতুন মান",
+  "subject": "বিষয়",
 };

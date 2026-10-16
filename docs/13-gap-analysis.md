@@ -51,7 +51,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Live chat** (`im_livechat`) | Missing | Visitor chat, operators, chatbot, rating | P2 |
 | **Point of sale** (`point_of_sale`, `pos_*`, 31 addons) | Done (large) | Bill splitting by item, refund to gift card, self-order kiosk (`pos_self_order`), more payment terminals | P2 |
 | **Dashboards and spreadsheet** (`spreadsheet*`, `board`) | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
-| **Data tools** (`base_import`, `data_recycle`, `base_automation`) | Done: import, export, automation | Automation actions that change fields, send mail or call webhooks; data cleaning rules | P1 |
+| **Data tools** (`base_import`, `data_recycle`, `base_automation`) | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
 | **Auth and security** (`auth_totp`, `auth_oauth`, `auth_ldap`, `auth_passkey`, `auth_password_policy`, `auth_timeout`) | Partial: 2FA, reset | OAuth login (Google, Microsoft), LDAP, passkeys, password policy, session timeout | P1 |
 | **IoT and printers** (`iot_*`, `printer`) | Missing | Scale, printers, scanners boxes | P3 |
 | **Studio-style customisation** (Enterprise Studio) | Partial: custom fields | Custom views, custom models, report editor | P3 |
@@ -103,7 +103,7 @@ Meloo's tenant, outlet, role and record-rule model already matches Salesforce's 
 
 Each step is one tested slice, in this order. Order follows what unlocks the most.
 
-1. Automation actions (field update, create record, email, webhook) and mail templates by model.
+1. ~~Automation actions (field update, email, webhook)~~ done; still to do: create-record action and mail templates by model.
 2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
 3. Calendar and meetings, then appointments.
 4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.

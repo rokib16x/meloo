@@ -6,7 +6,8 @@ import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
 import { myActivities, timeline } from "../src/platform/records/chatter";
 import { ForbiddenError, type Ctx } from "../src/platform/security/authorize";
-import { catalogue, closePools, freshDb, newTenant, newUser } from "./helpers";
+import { createWebhook } from "../src/platform/webhooks";
+import { catalogue, closePools, freshDb, newTenant, newUser, withTenant } from "./helpers";
 
 let boss: Ctx, clerk: Ctx;
 beforeAll(async () => {
@@ -78,5 +79,54 @@ describe("automation rules", () => {
     await expect(saveRule(boss, catalogue, { name: "x", entity: "nothing.here", trigger: "created", action: "note", summary: "hi" })).rejects.toBeInstanceOf(UserError);
     await expect(saveRule(clerk, catalogue, { name: "x", entity: "contacts.party", trigger: "created", action: "note", summary: "hi" })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(listRules(clerk)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("rules that set a field, send an email or notify a webhook", () => {
+  const clear = async () => { for (const r of await listRules(boss)) await deleteRule(boss, r.id); };
+
+  it("set a field on the record that matched, once, without starting itself again", async () => {
+    await clear();
+    await saveRule(boss, catalogue, { name: "Default city", entity: "contacts.party", trigger: "created", conditions: [{ field: "city", op: "empty" }], action: "set_field", summary: "", setField: "city", setValue: "Dhaka" });
+    const p = await createParty(boss, { name: "No City Ltd", isCustomer: true });
+    const row = await withTenant(boss.tenantId, async (tx) => (await tx.query("SELECT city FROM party WHERE id = $1", [p.id])).rows[0]);
+    expect(row.city).toBe("Dhaka");
+    expect((await listRules(boss))[0]).toMatchObject({ action: "set_field", set_field: "city", run_count: 1 });
+  });
+
+  it("leave the change alone when the value cannot be stored", async () => {
+    await clear();
+    await saveRule(boss, catalogue, { name: "Bad value", entity: "contacts.party", trigger: "created", action: "set_field", summary: "", setField: "is_customer", setValue: "maybe" });
+    const p = await createParty(boss, { name: "Still Saved", isSupplier: true });
+    expect((await withTenant(boss.tenantId, async (tx) => (await tx.query("SELECT name FROM party WHERE id = $1", [p.id])).rows[0])).name).toBe("Still Saved");
+    expect((await listRules(boss))[0]!.run_count).toBe(0);
+  });
+
+  it("refuse to set protected or unknown fields and a missing email address", async () => {
+    await expect(saveRule(boss, catalogue, { name: "x", entity: "contacts.party", trigger: "created", action: "set_field", summary: "", setField: "tenant_id", setValue: "x" })).rejects.toThrow(/can't be set/);
+    await expect(saveRule(boss, catalogue, { name: "x", entity: "contacts.party", trigger: "created", action: "set_field", summary: "", setField: "nope", setValue: "x" })).rejects.toThrow(/isn't a field/);
+    await expect(saveRule(boss, catalogue, { name: "x", entity: "contacts.party", trigger: "created", action: "email", summary: "hi", target: " " })).rejects.toThrow(/who the email goes to/);
+  });
+
+  it("queue an email to an address built from the record, skipping records without one", async () => {
+    await clear();
+    await saveRule(boss, catalogue, { name: "Welcome email", entity: "contacts.party", trigger: "created", action: "email", summary: "Hello {name}, welcome.", target: "{email}", subject: "Welcome, {name}" });
+    await createParty(boss, { name: "Mailable", isCustomer: true, email: "mailable@example.test" });
+    await createParty(boss, { name: "No Email", isCustomer: true });
+    const out = await withTenant(boss.tenantId, async (tx) => (await tx.query("SELECT to_email, subject, body FROM outbox WHERE to_email = 'mailable@example.test'")).rows);
+    expect(out).toEqual([{ to_email: "mailable@example.test", subject: "Welcome, Mailable", body: "Hello Mailable, welcome." }]);
+    expect((await listRules(boss))[0]!.run_count).toBe(1);
+  });
+
+  it("notify a webhook with the rule's message and nothing from the record", async () => {
+    await clear();
+    await createWebhook(boss, { url: "https://example.com/hook", events: ["automation.fired"] });
+    await saveRule(boss, catalogue, { name: "Tell the hook", entity: "contacts.party", trigger: "created", action: "webhook", summary: "New contact {name}" });
+    const p = await createParty(boss, { name: "Hooked", isCustomer: true, phone: "+8801700000099" });
+    const jobs = await withTenant(boss.tenantId, async (tx) => (await tx.query("SELECT payload FROM job WHERE type = 'webhook.deliver'")).rows);
+    expect(jobs).toHaveLength(1);
+    const body = JSON.parse(jobs[0].payload.body);
+    expect(body).toMatchObject({ event: "automation.fired", data: { rule: "Tell the hook", entity: "contacts.party", recordId: p.id, trigger: "created", message: "New contact Hooked" } });
+    expect(JSON.stringify(body)).not.toContain("8801700000099");
   });
 });
