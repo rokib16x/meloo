@@ -194,6 +194,11 @@ def people(p):
             + circ(66, 108, 15, p.L) + path("M38 178C40 156 50 146 64 146C76 146 86 156 88 178Z", p.L, 6))
 
 
+def expenses(p):
+    return (poly([(70, 60), (186, 60), (186, 200), (162, 184), (138, 200), (116, 184), (92, 200), (70, 184)], p.F, 8)
+            + rr(92, 92, 72, 11, 5.5, p.K) + rr(92, 118, 72, 11, 5.5, p.K) + rr(92, 144, 44, 11, 5.5, p.K) + circ(176, 176, 22, p.L) + rr(166, 172, 20, 8, 4, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -221,6 +226,7 @@ ICONS = {
     "crm": ("CRM", "#8a3ffc", crm),
     "projects": ("Projects", "#0d9488", projects),
     "people": ("People", "#c2410c", people),
+    "expenses": ("Expenses", "#b7791f", expenses),
 }
 
 
