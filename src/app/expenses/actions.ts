@@ -57,5 +57,5 @@ export async function deleteExpenseAction(_p: Result, f: FormData): Promise<Resu
 export async function saveCategoryAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveCategory(s, { name: str(f, "name") }), t("Saved."));
+  return run(() => saveCategory(s, { id: str(f, "id") || undefined, name: str(f, "name"), isActive: str(f, "id") ? f.get("isActive") === "on" : undefined, maxPerClaim: str(f, "maxPerClaim"), maxPerMonth: str(f, "maxPerMonth"), receiptOver: str(f, "receiptOver") }), t("Saved."));
 }

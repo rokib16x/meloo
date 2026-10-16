@@ -26,7 +26,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **HR** | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
 | **Time off** | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
 | **Attendance** | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
-| **Expenses** | Done | Receipt OCR, per-diem, policy limits, card feeds | P3 |
+| **Expenses** | Done | Receipt OCR, per-diem, card feeds (limits per claim and per month, and when a receipt is needed, done) | P3 |
 | **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, loans, payslip email, bank files, end-of-service (overtime pay from attendance done) | P2 |
 | **Recruitment** | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
 | **Fleet** | Done | Cost indicators, contract renewals | P3 |

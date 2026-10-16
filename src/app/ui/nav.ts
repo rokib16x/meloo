@@ -74,7 +74,7 @@ export const APP_NAV: Record<string, AppNav> = {
     ] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/hr/setup" }] }] },
   ]),
-  "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
+  "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }, { label: "Kinds of expense", href: "/expenses/categories" }] },
   "/planning": { icon: "planning", color: "#4338ca", sections: [{ label: "Schedule", href: "/planning" }, { label: "Setup", href: "/planning/setup" }] },
   "/payroll": withMenus("payroll", "#9a3412", [
     { label: "Payslips", groups: [{ items: [{ label: "Payslips", href: "/payroll" }, { label: "Pay runs", href: "/payroll/runs" }] }] },

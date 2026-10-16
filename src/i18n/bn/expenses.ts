@@ -26,4 +26,11 @@ export const expenses: Record<string, string> = {
   "Expenses Employee": "খরচের দাবি (কর্মী)",
   "Expenses Approver": "খরচের অনুমোদনকারী",
   "Expenses Officer": "খরচের কর্মকর্তা",
+  "Kinds of expense": "খরচের ধরন",
+  "Limits are checked when a claim is sent. Leave a field empty for no limit. A receipt is always asked for unless you set an amount below which it is not.": "দাবি পাঠানোর সময় সীমা যাচাই করা হয়। সীমা না চাইলে ঘর ফাঁকা রাখুন। রসিদ সবসময় চাওয়া হয়, যতক্ষণ না আপনি একটি পরিমাণ ঠিক করেন যার নিচে লাগবে না।",
+  "Most per claim": "প্রতি দাবিতে সর্বোচ্চ",
+  "Most per person per month": "প্রতিজনের মাসে সর্বোচ্চ",
+  "Receipt needed over": "যার ওপরে রসিদ লাগবে",
+  "no": "না",
+  "up to {amount} a claim": "প্রতি দাবিতে {amount} পর্যন্ত",
 };

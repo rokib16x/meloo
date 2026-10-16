@@ -11,7 +11,7 @@ import { catalogue } from "../index";
 const EXP = "expenses.expense";
 const CAT = "expenses.category";
 
-export interface Category { id: string; name: string; is_active: boolean }
+export interface Category { id: string; name: string; is_active: boolean; max_per_claim: string | null; max_per_month: string | null; receipt_over: string | null }
 export interface Expense {
   id: string; number: string; employee_id: string; user_id: string; approver_id: string | null; category_id: string; description: string; expense_date: string; amount: string;
   state: "draft" | "submitted" | "approved" | "refused" | "paid"; submitted_at: string | null; decided_by: string | null; decided_at: string | null; decision_note: string | null;
@@ -30,14 +30,21 @@ const friendly = (err: unknown): never => {
 export const listCategories = (ctx: Ctx, includeInactive = false) =>
   withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, CAT, "read");
-    return (await tx.query("SELECT id, name, is_active FROM expense_category WHERE ($1::boolean OR is_active) ORDER BY name", [includeInactive])).rows as Category[];
+    return (await tx.query("SELECT id, name, is_active, max_per_claim::text, max_per_month::text, receipt_over::text FROM expense_category WHERE ($1::boolean OR is_active) ORDER BY name", [includeInactive])).rows as Category[];
   });
 
-export async function saveCategory(ctx: Ctx, input: { id?: string; name: string; isActive?: boolean }): Promise<Category> {
-  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(60), isActive: z.boolean().optional() }), input, UserError);
+const limit = z.union([z.literal(""), z.null(), z.string().trim().regex(/^\d{1,16}(\.\d{1,2})?$/, "Enter an amount like 5000 or 5000.50.")]).transform((v) => (v === "" || v === null ? null : v)).optional();
+
+export async function saveCategory(ctx: Ctx, input: { id?: string; name: string; isActive?: boolean; maxPerClaim?: string | null; maxPerMonth?: string | null; receiptOver?: string | null }): Promise<Category> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(60), isActive: z.boolean().optional(), maxPerClaim: limit, maxPerMonth: limit, receiptOver: limit }), input, UserError);
+  for (const [v, what] of [[d.maxPerClaim, "The limit per claim"], [d.maxPerMonth, "The limit per month"]] as const) if (v !== undefined && v !== null && Number(v) <= 0) throw new UserError(`${what} must be more than zero, or empty for no limit.`);
+  if (d.maxPerClaim && d.maxPerMonth && Number(d.maxPerMonth) < Number(d.maxPerClaim)) throw new UserError("The limit per month can't be lower than the limit per claim.");
   return withTenant(ctx.tenantId, (tx) => {
     const vals: Record<string, unknown> = { name: d.name };
     if (d.isActive !== undefined) vals.is_active = d.isActive;
+    if (d.maxPerClaim !== undefined) vals.max_per_claim = d.maxPerClaim;
+    if (d.maxPerMonth !== undefined) vals.max_per_month = d.maxPerMonth;
+    if (d.receiptOver !== undefined) vals.receipt_over = d.receiptOver;
     return d.id ? updateRow<Category>(tx, ctx, catalogue, CAT, d.id, vals) : insertRow<Category>(tx, ctx, catalogue, CAT, vals);
   }).catch(friendly);
 }
@@ -100,12 +107,26 @@ export async function deleteExpense(ctx: Ctx, id: string): Promise<void> {
   });
 }
 
-/** Send the claim to the person who decides. A receipt is expected: the claim must have at least one file attached. */
+/**
+ * Send the claim to the person who decides. A receipt is expected (unless the kind of expense only asks for one above some amount), and the claim must be within
+ * the kind's limits: so much per claim, and so much per person per month counting what they already sent that month.
+ */
 export async function submitExpense(ctx: Ctx, id: string, opts: { requireReceipt?: boolean } = {}): Promise<Expense> {
   return withTenant(ctx.tenantId, async (tx) => {
     const cur = await getRow<Expense>(tx, ctx, catalogue, EXP, id);
     if (cur.state !== "draft") throw new UserError("This claim has already been sent.");
-    if (opts.requireReceipt !== false) {
+    const cat = (await tx.query("SELECT name, max_per_claim::text AS per_claim, max_per_month::text AS per_month, receipt_over::text AS receipt_over FROM expense_category WHERE id = $1", [cur.category_id])).rows[0];
+    if (cat.per_claim && Number(cur.amount) > Number(cat.per_claim)) throw new UserError(`${cat.name} claims are limited to ${cat.per_claim} each. This one is ${cur.amount}. Split it, or ask your manager for an exception.`);
+    if (cat.per_month) {
+      const used = (await tx.query(
+        "SELECT COALESCE(sum(amount), 0)::numeric(20,2)::text AS s FROM expense WHERE user_id = $1 AND category_id = $2 AND id <> $3 AND state IN ('submitted', 'approved', 'paid') AND date_trunc('month', expense_date) = date_trunc('month', $4::date)",
+        [cur.user_id, cur.category_id, id, cur.expense_date],
+      )).rows[0].s as string;
+      const left = (await tx.query("SELECT GREATEST($1::numeric - $2::numeric, 0)::text AS v, ($2::numeric + $3::numeric > $1::numeric) AS over", [cat.per_month, used, cur.amount])).rows[0];
+      if (left.over) throw new UserError(`${cat.name} claims are limited to ${cat.per_month} a month. ${used} is already claimed for that month, so ${left.v} is left.`);
+    }
+    const needReceipt = opts.requireReceipt !== false && (cat.receipt_over === null || Number(cur.amount) > Number(cat.receipt_over));
+    if (needReceipt) {
       const files = await tx.query("SELECT 1 FROM file WHERE entity = $1 AND record_id = $2 AND deleted_at IS NULL LIMIT 1", [EXP, id]);
       if (!files.rowCount) throw new UserError("Attach the receipt before sending the claim.");
     }
