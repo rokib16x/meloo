@@ -22,7 +22,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Quality** (commercial editions) | Partial | Checks on production and delivery, sampling, quality alerts and teams | P3 |
 | **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line (timer done) | P2 |
 | **Timesheets** | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
-| **Planning** (Enterprise) | Done | Templates, swap requests, availability, planning by project | P3 |
+| **Planning** (Enterprise) | Done, with shift templates applied over a range of days | Swap requests, availability, planning by project | P3 |
 | **HR** | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
 | **Time off** | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
 | **Attendance** | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |

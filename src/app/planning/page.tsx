@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { listRoles, listSlots, plannedHours } from "@modules/planning/service";
+import { listRoles, listSlots, listTemplates, plannedHours } from "@modules/planning/service";
 import { listEmployees } from "@modules/hr/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../ui/can";
 import { Form } from "../ui/form";
 import { ControlPanel } from "../ui/kit/control-panel";
-import { claimSlotAction, copyWeekAction, createSlotAction, deleteSlotAction, publishWeekAction } from "./actions";
+import { applyTemplateAction, claimSlotAction, copyWeekAction, createSlotAction, deleteSlotAction, publishWeekAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 const day = (iso: string) => iso.slice(0, 10);
@@ -23,7 +23,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const sunday = addDays(monday, 6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const [slots, canPlan] = await orNotFound(Promise.all([listSlots(s, { from: monday, to: sunday }), userCan(s, "planning.slot", "create")]));
-  const [hours, employees, roles] = canPlan ? await Promise.all([plannedHours(s, monday, sunday), listEmployees(s, { state: "active", pageSize: 200 }), listRoles(s)]) : [[], { rows: [] }, []];
+  const [hours, employees, roles, templates] = canPlan ? await Promise.all([plannedHours(s, monday, sunday), listEmployees(s, { state: "active", pageSize: 200 }), listRoles(s), listTemplates(s)]) : [[], { rows: [] }, [], []];
   const people = [...new Map(slots.filter((x) => x.employee_id).map((x) => [x.employee_id!, x.employee_name ?? ""])).entries()];
   const open = slots.filter((x) => !x.employee_id);
   const cell = (list: typeof slots) => list.map((x) => (
@@ -52,6 +52,19 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             <Form action={publishWeekAction} submit={t("Publish this week")} className=""><input type="hidden" name="from" value={monday} /><input type="hidden" name="to" value={sunday} /></Form>
             <Form action={copyWeekAction} submit={t("Copy this week to next week")} className=""><input type="hidden" name="from" value={monday} /><input type="hidden" name="to" value={addDays(monday, 7)} /></Form>
           </div>
+          {templates.length > 0 && (
+            <div className="card" style={{ maxWidth: 520, marginTop: 12 }}><h3>{t("Add shifts from a template")}</h3>
+              <Form action={applyTemplateAction} submit={t("Add the shifts")}>
+                <label>{t("Template")}<select name="templateId" required>{templates.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.start_time}–{x.end_time}{x.role_name ? `, ${x.role_name}` : ""})</option>)}</select></label>
+                <label>{t("Who")}<select name="employeeId"><option value="">{t("Nobody (open shift)")}</option>{employees.rows.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+                <label>{t("From")}<input type="date" name="from" required defaultValue={monday} /></label>
+                <label>{t("To")}<input type="date" name="to" required defaultValue={sunday} /></label>
+                <fieldset><legend>{t("On these days")}</legend>
+                  {[[1, t("Mon")], [2, t("Tue")], [3, t("Wed")], [4, t("Thu")], [5, t("Fri")], [6, t("Sat")], [0, t("Sun")]].map(([n, l]) => <label key={n} className="inline"><input type="checkbox" name="weekday" value={n} defaultChecked={n !== 5 && n !== 6} /> {l}</label>)}
+                </fieldset>
+              </Form>
+            </div>
+          )}
           <div className="card" style={{ maxWidth: 520, marginTop: 12 }}><h3>{t("Add a shift")}</h3>
             <Form action={createSlotAction} submit={t("Add shift")}>
               <label>{t("Who")}<select name="employeeId"><option value="">{t("Nobody (open shift)")}</option>{employees.rows.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>

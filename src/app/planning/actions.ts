@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { claimOpenShift, copyWeek, createSlot, deleteRole, deleteSlot, publishSlots, saveRole } from "@modules/planning/service";
+import { applyTemplate, deleteTemplate, saveTemplate, claimOpenShift, copyWeek, createSlot, deleteRole, deleteSlot, publishSlots, saveRole } from "@modules/planning/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -59,4 +59,26 @@ export async function deleteRoleAction(_p: Result, f: FormData): Promise<Result>
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteRole(s, str(f, "id")), t("Deleted."));
+}
+
+export async function saveTemplateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveTemplate(s, { id: str(f, "id") || undefined, name: str(f, "name"), roleId: str(f, "roleId"), startTime: str(f, "startTime"), endTime: str(f, "endTime"), note: str(f, "note"), isActive: str(f, "id") ? f.get("isActive") === "on" : true }), t("Saved."));
+}
+export async function deleteTemplateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteTemplate(s, str(f, "id")), t("Deleted."));
+}
+export async function applyTemplateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    const r = await applyTemplate(s, { templateId: str(f, "templateId"), employeeId: str(f, "employeeId"), from: str(f, "from"), to: str(f, "to"), weekdays: f.getAll("weekday").map(Number) });
+    revalidatePath("/planning", "layout");
+    return { ok: true, message: t("{made} shifts made, {skipped} skipped because of clashes or time off.", { made: r.made, skipped: r.skipped }) };
+  } catch (e) {
+    return failure(e);
+  }
 }

@@ -39,7 +39,7 @@ Done: openings, applicants on stages, refuse and bring back, hire into People, h
 
 ## Planning
 
-Done: weekly shifts, roles, publish, open shifts and claiming, clash and time-off checks, copy week, planned hours. Missing: templates, swap requests, availability, planning by project or resource.
+Done: weekly shifts, roles, publish, open shifts and claiming, clash and time-off checks, copy week, planned hours. Shift templates (a role and times, applied to a person over chosen days, skipping clashes and time off) are done. Missing: swap requests, availability, planning by project or resource.
 
 ## Payroll
 

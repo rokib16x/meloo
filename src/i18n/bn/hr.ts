@@ -201,4 +201,12 @@ export const hr: Record<string, string> = {
   "Organisation chart": "সাংগঠনিক কাঠামো",
   "Nobody to show yet.": "এখনো দেখানোর কেউ নেই।",
   "Employees": "কর্মী",
+  "{made} shifts made, {skipped} skipped because of clashes or time off.": "{made}টি শিফট বানানো হয়েছে, দ্বন্দ্ব বা ছুটির কারণে {skipped}টি বাদ পড়েছে।",
+  "Add shifts from a template": "টেমপ্লেট থেকে শিফট যোগ করুন",
+  "Add the shifts": "শিফটগুলো যোগ করুন",
+  "On these days": "এই দিনগুলোতে",
+  "Shift templates": "শিফট টেমপ্লেট",
+  "A template is a start and end time (and a role). Apply it to a person over some days on the planning page. An end earlier than the start means the shift finishes the next day.": "টেমপ্লেট হলো শুরু ও শেষের সময় (এবং একটি ভূমিকা)। প্ল্যানিং পাতায় কয়েক দিনের জন্য কারও ওপর প্রয়োগ করুন। শেষ সময় শুরুর আগে হলে শিফট পরের দিন শেষ হয়।",
+  "Add a template": "টেমপ্লেট যোগ করুন",
+  "Morning": "সকাল",
 };

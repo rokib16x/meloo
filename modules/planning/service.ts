@@ -195,3 +195,78 @@ export async function plannedHours(ctx: Ctx, from: string, to: string): Promise<
     )).rows;
   });
 }
+
+// ---------------------------------------------------------------- templates
+
+const TEMPLATE = "planning.template";
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export interface Template { id: string; name: string; role_id: string | null; role_name: string | null; start_time: string; end_time: string; note: string | null; is_active: boolean }
+
+export async function listTemplates(ctx: Ctx, includeInactive = false): Promise<Template[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TEMPLATE, "read");
+    return (await tx.query(
+      "SELECT t.id, t.name, t.role_id, r.name AS role_name, to_char(t.start_time, 'HH24:MI') AS start_time, to_char(t.end_time, 'HH24:MI') AS end_time, t.note, t.is_active FROM plan_template t LEFT JOIN plan_role r ON r.id = t.role_id WHERE ($1::boolean OR t.is_active) ORDER BY t.start_time, t.name",
+      [includeInactive],
+    )).rows as Template[];
+  });
+}
+
+export async function saveTemplate(ctx: Ctx, input: { id?: string; name: string; roleId?: string; startTime: string; endTime: string; note?: string; isActive?: boolean }): Promise<void> {
+  const d = check(z.object({
+    id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    name: z.string().trim().min(1, "Give the template a name.").max(60),
+    roleId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    startTime: z.string().regex(TIME, "Enter times like 08:00."),
+    endTime: z.string().regex(TIME, "Enter times like 16:00."),
+    note: z.string().trim().max(300).optional().transform((v) => v || null),
+    isActive: z.boolean().optional(),
+  }), input, UserError);
+  if (d.startTime === d.endTime) throw new UserError("A shift can't start and end at the same time.");
+  await withTenant(ctx.tenantId, async (tx) => {
+    const vals: Record<string, unknown> = { name: d.name, role_id: d.roleId ?? null, start_time: d.startTime, end_time: d.endTime, note: d.note };
+    if (d.isActive !== undefined) vals.is_active = d.isActive;
+    if (d.id) await updateRow(tx, ctx, catalogue, TEMPLATE, d.id, vals);
+    else await insertRow(tx, ctx, catalogue, TEMPLATE, vals);
+  }).catch(friendly);
+}
+
+export async function deleteTemplate(ctx: Ctx, id: string): Promise<void> {
+  await withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, TEMPLATE, id));
+}
+
+/**
+ * Lay a template over a range of days for one person (or as open shifts) as drafts, on the chosen weekdays (0 is Sunday). A day where the person
+ * already has a shift, or is on approved time off, is skipped, as when copying a week. Returns how many were made and how many skipped.
+ */
+export async function applyTemplate(ctx: Ctx, input: { templateId: string; employeeId?: string; from: string; to: string; weekdays: number[] }): Promise<{ made: number; skipped: number }> {
+  const d = check(z.object({
+    templateId: z.string().uuid("Choose a template."),
+    employeeId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    from: isoDate, to: isoDate,
+    weekdays: z.array(z.number().int().min(0).max(6)).min(1, "Choose at least one day of the week.").max(7),
+  }), input, UserError);
+  if (d.to < d.from) throw new UserError("The last day can't be before the first.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SLOT, "create");
+    const t = (await tx.query("SELECT role_id, start_time::text AS s, end_time::text AS e, note, is_active FROM plan_template WHERE id = $1", [d.templateId])).rows[0];
+    if (!t || !t.is_active) throw new UserError("That template isn't available.");
+    const days = (await tx.query("SELECT day::date::text AS d FROM generate_series($1::date, $2::date, interval '1 day') AS g(day) WHERE extract(dow FROM day)::int = ANY($3::int[]) ORDER BY day", [d.from, d.to, d.weekdays])).rows.map((r) => r.d as string);
+    if (days.length > 93) throw new UserError("Apply a template to at most about three months at a time.");
+    const user = await ownerUser(tx, d.employeeId ?? null);
+    let made = 0;
+    let skipped = 0;
+    for (const day of days) {
+      const w = (await tx.query(
+        "SELECT (($1::date + $2::time) AT TIME ZONE 'UTC')::text AS st, ((CASE WHEN $3::time > $2::time THEN $1::date + $3::time ELSE $1::date + 1 + $3::time END) AT TIME ZONE 'UTC')::text AS en",
+        [day, t.s, t.e],
+      )).rows[0] as { st: string; en: string };
+      const startsAt = w.st;
+      const endsAt = w.en;
+      if (d.employeeId && (await conflictTx(tx, d.employeeId, startsAt, endsAt))) { skipped++; continue; }
+      await insertRow(tx, ctx, catalogue, SLOT, { employee_id: d.employeeId ?? null, user_id: user, role_id: t.role_id, starts_at: startsAt, ends_at: endsAt, note: t.note, created_by: ctx.userId });
+      made++;
+    }
+    return { made, skipped };
+  }).catch(friendly);
+}
