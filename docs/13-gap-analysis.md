@@ -32,7 +32,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Fleet** (`fleet`, `hr_fleet`) | Done | Cost indicators, contract renewals | P3 |
 | **Lunch** (`lunch`) | Missing | Orders, suppliers, balances | P3 |
 | **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, ratings (`rating`), portal, live chat, knowledge links | P1 |
-| **Documents** (Enterprise) | Done: folders, versions, tags, trash | Share links, sign, spreadsheet, OCR, workspace rules | P2 |
+| **Documents** (Enterprise) | Done: folders, versions, tags, trash, share links | Sign, spreadsheet, OCR, workspace rules | P2 |
 | **Knowledge** (Enterprise) | Done, with revisions and restore | Templates, embeds, comments | P3 |
 | **Sign** (Enterprise) | Missing | Templates, signing roles, drawn signatures, audit certificate | P2 |
 | **Subscriptions** (`mysubscription`) | Done | Renewal and upsell, payment tokens, churn reports, close reasons | P2 |
@@ -116,7 +116,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 11. Projects depth: ~~dependencies, milestones~~ done; still to do: recurring tasks, profitability; timesheet timer and approval.
 12. Helpdesk depth: ~~canned responses, merge~~ done; still to do: working-hours calendar, escalation, ratings; live chat.
 13. Report and dashboard builder, graph view; custom objects and record types.
-14. Sign and share links for documents; ~~knowledge revisions~~ done, templates still to do.
+14. ~~Share links for documents~~ done; sign still to do; ~~knowledge revisions~~ done, templates still to do.
 15. Website, blog, forms; eCommerce on top of payments and delivery.
 16. Email marketing, SMS, surveys; then events, rental, maintenance, lunch, eLearning.
 17. Territories, forecast rollups, field service, partner portal.

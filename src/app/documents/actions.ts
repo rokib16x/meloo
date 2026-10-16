@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createDocument, deleteDocument, deleteFolder, restoreDocument, saveFolder, setTrashDays, trashDocument, updateDocument } from "@modules/documents/service";
+import { revokeShare, shareDocument } from "@modules/documents/share";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -68,4 +69,21 @@ export async function setTrashDaysAction(_p: Result, f: FormData): Promise<Resul
   const s = await requireSession();
   const t = await getT();
   return run(() => setTrashDays(s, Number(str(f, "days"))), t("Saved."));
+}
+
+export async function shareDocumentAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    const r = await shareDocument(s, str(f, "id"), { days: str(f, "days") || 7, maxDownloads: str(f, "maxDownloads") });
+    revalidatePath("/documents", "layout");
+    return { ok: true, message: t("Link (valid {days} days, shown once): {url}", { days: r.days, url: `${(process.env.MELOO_BASE_URL ?? "http://localhost:3001").replace(/\/+$/, "")}${r.path}` }) };
+  } catch (e) {
+    return failure(e);
+  }
+}
+export async function revokeShareAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => revokeShare(s, str(f, "shareId")), t("Link switched off."));
 }
