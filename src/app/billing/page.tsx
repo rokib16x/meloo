@@ -7,7 +7,7 @@ import { orNotFound, userCan } from "../ui/can";
 export const dynamic = "force-dynamic";
 
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ type?: string; q?: string; unpaid?: string; page?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ type?: string; q?: string; unpaid?: string; status?: string; page?: string }> }) {
   const sp = await searchParams;
   const s = await requireSession();
   const t = await getT();
@@ -15,7 +15,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const supplier = sp.type === "supplier";
   const kinds: InvoiceKind[] = supplier ? ["in_bill", "in_refund"] : ["out_invoice", "out_refund"];
   const page = Math.max(Number(sp.page) || 1, 1);
-  const { rows, total } = await orNotFound(listInvoices(s, { kinds, q: sp.q, unpaidOnly: sp.unpaid === "1", page }));
+  const { rows, total } = await orNotFound(listInvoices(s, { kinds, q: sp.q, unpaidOnly: sp.unpaid === "1", status: sp.status === "draft" || sp.status === "posted" || sp.status === "cancelled" ? sp.status : undefined, page }));
   const canAdd = await userCan(s, "billing.invoice", "create");
   const pages = Math.max(Math.ceil(total / 25), 1);
   const today = new Date().toISOString().slice(0, 10);
