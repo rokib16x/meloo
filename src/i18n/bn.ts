@@ -229,5 +229,6 @@ import { platform } from "./bn/platform";
 import { kit } from "./bn/kit";
 import { crm } from "./bn/crm";
 import { projects } from "./bn/projects";
+import { hr } from "./bn/hr";
 
-export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects };
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr };

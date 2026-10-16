@@ -188,6 +188,12 @@ def projects(p):
             + line("M88 160L100 172L122 146", p.K, 12) + rr(130, 154, 40, 11, 5.5, p.K))
 
 
+def people(p):
+    return (circ(128, 92, 26, p.F) + path("M78 184C80 148 102 132 128 132C154 132 176 148 178 184Z", p.F, 8)
+            + circ(190, 108, 15, p.L) + path("M168 178C170 156 180 146 192 146C206 146 216 156 218 178Z", p.L, 6)
+            + circ(66, 108, 15, p.L) + path("M38 178C40 156 50 146 64 146C76 146 86 156 88 178Z", p.L, 6))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -214,6 +220,7 @@ ICONS = {
     "notes": ("Notes", "#e0a100", notes),
     "crm": ("CRM", "#8a3ffc", crm),
     "projects": ("Projects", "#0d9488", projects),
+    "people": ("People", "#c2410c", people),
 }
 
 

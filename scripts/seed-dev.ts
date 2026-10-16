@@ -21,6 +21,7 @@ import { listLocations, receiveStock } from "../modules/inventory/service";
 import { confirmPurchaseOrder, savePurchaseOrder } from "../modules/purchase/service";
 import { confirmSalesOrder, saveSalesOrder } from "../modules/sales/service";
 import { convertLead, createLead, listStages, moveStage } from "../modules/crm/service";
+import { createAllocation, createEmployee, listLeaveTypes, saveDepartment } from "../modules/hr/service";
 import { createProject as createWorkProject, createTask, listStages as taskStages, logTime, moveTask as moveProjectTask } from "../modules/projects/service";
 import * as acc from "../modules/accounting/service";
 
@@ -40,7 +41,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm", "projects"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm", "projects", "hr"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -80,6 +81,7 @@ async function main() {
   await assignRole(tenantId, owner, "Pharmacist (counter)");
   await assignRole(tenantId, owner, "Chain Manager");
   await assignRole(tenantId, owner, "Projects Manager");
+  await assignRole(tenantId, owner, "HR Officer");
   await assignRole(tenantId, owner, "Approvals Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
@@ -173,6 +175,12 @@ async function main() {
   const buyer = (await import("../modules/contacts/service").then((m) => m.listParties(actor, { role: "customer" }))).rows[0]!;
   const so = await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(14), lines: [{ productId: sku("FRY-25"), qty: "20", unitPrice: "1250", taxRate: "15" }, { productId: sku("DEL-1"), qty: "1", unitPrice: "100" }] });
   await confirmSalesOrder(actor, so.id);
+  const ops = await saveDepartment(actor, { name: "Operations" });
+  const boss0 = await createEmployee(actor, { name: "Olive Owner", userId: actor.userId, departmentId: ops.id, hireDate: "2023-01-01" });
+  const staffA = await createEmployee(actor, { name: "Rafi Ahmed", departmentId: ops.id, managerId: boss0.id, workEmail: "rafi@demo.test", hireDate: "2024-06-01" });
+  await createEmployee(actor, { name: "Nusrat Jahan", departmentId: ops.id, managerId: boss0.id, workEmail: "nusrat@demo.test", hireDate: "2025-02-15" });
+  const annual = (await listLeaveTypes(actor)).find((x) => x.name === "Annual leave")!;
+  await createAllocation(actor, { employeeId: staffA.id, typeId: annual.id, days: 18, validFrom: `${new Date().getUTCFullYear()}-01-01`, validTo: `${new Date().getUTCFullYear()}-12-31` });
   const pstages = await taskStages(actor);
   const prj = await createWorkProject(actor, { name: "Restaurant POS rollout", customerId: buyer.id, billable: true, hourlyRate: "2000", allocatedHours: "80", startDate: day(-10) });
   const t1 = await createTask(actor, { projectId: prj.id, title: "Set up menu and prices", plannedHours: "16", priority: 2, deadline: day(3) });
