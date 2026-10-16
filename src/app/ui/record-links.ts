@@ -20,3 +20,6 @@ const ROUTES: Record<string, (id: string) => string> = {
 };
 
 export const recordHref = (entity: string, id: string): string | null => ROUTES[entity]?.(id) ?? null;
+
+/** Kinds of record that have a page, for pickers. */
+export const LINKED_ENTITIES = Object.keys(ROUTES);

@@ -1,3 +1,4 @@
+import { runAutomations } from "../automation/service";
 import type { Tx } from "../db/pool";
 import type { Catalogue } from "../modules/catalogue";
 import { assertCan, assertCanCreateAt, assertRowAccess, ForbiddenError, scopedWhere, type Ctx } from "../security/authorize";
@@ -120,6 +121,7 @@ export async function insertRow<T = Record<string, unknown>>(
     params,
   );
   if (opts.audit !== false) await audit(tx, ctx, "create", entity, r.rows[0].id);
+  await runAutomations(tx, ctx, entity, "created", r.rows[0]);
   return r.rows[0] as T;
 }
 
@@ -144,6 +146,7 @@ export async function updateRow<T = Record<string, unknown>>(
   if (await hasColumn(tx, cat, entity, "updated_at")) sets.push(`"updated_at" = now()`);
   const r = await tx.query(`UPDATE ${tableOf(cat, entity)} SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, [id, ...list.map(([, v]) => v)]);
   await audit(tx, ctx, "update", entity, id, { fields: list.map(([k]) => k) });
+  await runAutomations(tx, ctx, entity, "updated", r.rows[0], list.map(([k]) => k));
   return r.rows[0] as T;
 }
 

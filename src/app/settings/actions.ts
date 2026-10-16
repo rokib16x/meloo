@@ -14,6 +14,7 @@ import { OrgError } from "@/platform/org/outlets";
 import { resetTemplate, saveTemplate } from "@/platform/mail/templates";
 import { createApiToken, revokeApiToken } from "@/platform/api/tokens";
 import { createWebhook, deleteWebhook, setWebhookActive } from "@/platform/webhooks";
+import { deleteRule, saveRule, type Condition } from "@/platform/automation/service";
 import { failure, type Result } from "../ui/result";
 import { getT } from "@/i18n/server";
 
@@ -262,4 +263,36 @@ export async function saveTemplateAction(_p: Result, form: FormData): Promise<Re
 export async function resetTemplateAction(form: FormData): Promise<void> {
   await resetTemplate(await actor(), str(form, "key"));
   revalidatePath("/settings/mail");
+}
+
+// ---------------------------------------------------------------- automation rules
+
+export async function saveRuleAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
+  const s = await requireGroup("base.security_admin");
+  const field = str(form, "condField").trim();
+  const conditions: Condition[] = field ? [{ field, op: str(form, "condOp") as Condition["op"], value: str(form, "condValue") }] : [];
+  try {
+    await saveRule(s, catalogue, {
+      id: str(form, "id") || undefined, name: str(form, "name"), entity: str(form, "entity"), trigger: str(form, "trigger"), conditions, action: str(form, "action"), kind: str(form, "kind") || "todo",
+      summary: str(form, "summary"), dueDays: Number(str(form, "dueDays") || 0), assigneeMode: str(form, "assigneeMode"), assigneeUserId: str(form, "assigneeUserId") || undefined, assigneeField: str(form, "assigneeField") || undefined,
+      isActive: form.get("isActive") === "on" || !str(form, "id"),
+    });
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/settings/automation");
+  return { ok: true, message: t("Saved.") };
+}
+
+export async function deleteRuleAction(_p: Result, form: FormData): Promise<Result> {
+  const t = await getT();
+  const s = await requireGroup("base.security_admin");
+  try {
+    await deleteRule(s, str(form, "id"));
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath("/settings/automation");
+  return { ok: true, message: t("Deleted.") };
 }
