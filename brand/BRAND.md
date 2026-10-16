@@ -13,11 +13,13 @@ Alternates if Meloo does not clear: **Hishab** (হিসাব, "accounts/recko
 Neither has been checked for availability.
 
 ## Idea behind the logo
-Two circles overlap: *two things working as one*. The overlap is the shared core that every app uses.
-The wordmark ends in the same two circles ("oo"), so the symbol and the name say the same thing.
+Three rounded bars, staggered like lines in a ledger or modules stacked on one system: each is its own thing, together they make one
+mark. Indigo, melon and ink are the three brand colours. The mark deliberately avoids overlapping circles (too close to existing
+payment-card marks).
 
-- Symbol: indigo circle + melon circle, ink where they overlap.
-- Wordmark: lower-case, rounded monoline letters drawn from circles and straight stems, so it matches the symbol.
+- Symbol: indigo, melon and ink pills (18 high, fully rounded), offset left and right on a 100-unit square.
+- Wordmark: lower-case, rounded monoline letters drawn from circles and straight stems, all in ink; the two "o" rings are spaced
+  so they do not touch or overlap.
 - All letters are drawn as paths, so the logo needs no font file.
 
 ## Logo files (`brand/logo/`)
@@ -78,7 +80,7 @@ cd brand && python3 -m http.server 8765
 
 ## App icons
 
-One system for every app, built with the logo-design skill's rules: a squircle tile in the app's own flat colour, a **solid** glyph (no hairlines) with one idea, and three tones taken from the tile (white, a light tint, a mid tint) plus the tile colour itself for cut-outs and for the thin gaps that separate overlapping shapes, echoing the overlapping circles of the Meloo mark. No gradients, filters or text. Rebuild with `python3 brand/build-app-icons.py`. The wordmark strokes are 15 on a 100-unit height (they were 11 and looked thin).
+One system for every app, built with the logo-design skill's rules: a squircle tile in the app's own flat colour, a **solid** glyph (no hairlines) with one idea, and three tones taken from the tile (white, a light tint, a mid tint) plus the tile colour itself for cut-outs and for the thin gaps that separate overlapping shapes, in the same spirit as the Meloo mark's three bars. No gradients, filters or text. Rebuild with `python3 brand/build-app-icons.py`. The wordmark strokes are 15 on a 100-unit height (they were 11 and looked thin).
 
 
 ## Screens

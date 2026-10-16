@@ -1,15 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 100" role="img" aria-label="Meloo">
-  <defs><clipPath id="a"><circle cx="34" cy="50" r="30"/></clipPath></defs>
-  <circle cx="34" cy="50" r="30" fill="#8f83ff"/>
-  <circle cx="64" cy="50" r="30" fill="#ff7f6d"/>
-  <circle cx="64" cy="50" r="30" fill="#ffffff" clip-path="url(#a)"/>
-  <g transform="translate(120 0)" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke="#ffffff">
-      <path d="M15 20V80M15 42C15 28 25 20 40 20S60 30 60 42V80M60 42C60 28 70 20 85 20S105 30 105 42V80"/>
-      <path d="M130 50H190A30 30 0 1 0 181.2 71.2"/>
-      <path d="M212 2V80"/>
-    </g>
-    <circle cx="262" cy="50" r="30" stroke="#8f83ff"/>
-    <circle cx="306" cy="50" r="30" stroke="#ff7f6d"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 508 100" role="img" aria-label="Meloo">
+  <rect x="8" y="18" width="64" height="18" rx="9" fill="#8f83ff"/><rect x="28" y="41" width="64" height="18" rx="9" fill="#ff7f6d"/><rect x="8" y="64" width="46" height="18" rx="9" fill="#ffffff"/><g transform="translate(120 0)"><g fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20V80M15 42C15 28 25 20 40 20S60 30 60 42V80M60 42C60 28 70 20 85 20S105 30 105 42V80"/><path d="M130 50H190A30 30 0 1 0 181.2 71.2"/><path d="M212 2V80"/><circle cx="262" cy="50" r="30"/><circle cx="342" cy="50" r="30"/></g></g>
 </svg>

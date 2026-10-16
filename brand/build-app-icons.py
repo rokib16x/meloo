@@ -3,7 +3,7 @@
 
 Design system (after the logo-design skill): a 256 squircle tile in one flat colour per app; a solid, filled glyph (no hairlines)
 inside a 128-unit box; one idea per mark. Every glyph uses the same three-tone palette taken from its tile, like the Meloo mark's
-overlapping circles: F = white, M = a light tint, L = a lighter-than-tile mid tone, K = the tile colour itself (for cut-outs and
+three-colour bars: F = white, M = a light tint, L = a lighter-than-tile mid tone, K = the tile colour itself (for cut-outs and
 the thin gaps that separate overlapping shapes). No gradients, no filters, no text. Rounded corners come from a round-join stroke
 in the same colour as the fill (flagged: outline them before print use).
 Run: python3 brand/build-app-icons.py
