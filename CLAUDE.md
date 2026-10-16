@@ -6,7 +6,7 @@ Modular business platform (see README and `docs/`). TypeScript, Next.js, direct 
 - `npm run db:up` / `db:down` / `db:reset`: Postgres in Docker on port 55432.
 - `npm run db:migrate`: apply all module migrations (idempotent, checksummed).
 - `npm run meloo -- <cmd>`: tenant, user and module CLI. `npm run seed:dev` makes a demo company with logins (see `scripts/seed-dev.ts`).
-- `npm test`: vitest; DB tests need `db:up`. They TRUNCATE the `tenant` table, so never point them at real data.
+- `npm test`: vitest; DB tests need `db:up`. They run in a separate `meloo_test` database (made by `tests/global-setup.ts`) and TRUNCATE its `tenant` table, so the demo company in `meloo` survives.
 - `npm run typecheck`, `npm run build`.
 
 ## Rules that matter
