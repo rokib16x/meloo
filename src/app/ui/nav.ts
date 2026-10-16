@@ -32,7 +32,7 @@ export const APP_NAV: Record<string, AppNav> = {
     color: "#7a4fd0",
     sections: [
       { label: "Customer invoices", href: "/billing?type=customer" }, { label: "Supplier bills", href: "/billing?type=supplier" }, { label: "Payments", href: "/billing/payments" },
-      { label: "Who owes whom", href: "/billing/reports/aged" }, { label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }, { label: "Follow-ups", href: "/billing/followups" }, { label: "FX revaluation", href: "/billing/revaluation" }, { label: "Taxes and terms", href: "/billing/settings" },
+      { label: "Who owes whom", href: "/billing/reports/aged" }, { label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }, { label: "Follow-ups", href: "/billing/followups" }, { label: "Statements", href: "/billing/statements" }, { label: "FX revaluation", href: "/billing/revaluation" }, { label: "Taxes and terms", href: "/billing/settings" },
     ],
   },
   "/accounting": {

@@ -28,6 +28,13 @@ export const MAIL_TEMPLATES: Record<string, TemplateDef> = {
     subject: "Your invoices from {company}",
     body: "Hello {name},\n\n{company} has given you an online account where you can see your invoices and what is still owed. Open this link within three days to choose your password:\n\n{link}\n",
   },
+  statement: {
+    label: "Customer statement",
+    about: "Sent to a customer with their account for a period: what they owed, what was invoiced and paid, and what they owe now.",
+    vars: ["name", "from", "to", "statement", "closing", "overdue"],
+    subject: "Your account statement, {from} to {to}",
+    body: "Hello {name},\n\nHere is your account with us from {from} to {to}:\n\n{statement}\n\nBalance now: {closing}\nOf which overdue: {overdue}\n\nIf anything looks wrong, reply to this message and we will check it.\n",
+  },
   followup: {
     label: "Overdue reminder",
     about: "Sent to a customer with overdue invoices.",

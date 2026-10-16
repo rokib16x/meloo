@@ -17,6 +17,7 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 | Bank statement import (CSV) and reconciliation: exact matches, automatic matching, one bank line to several entries | Done (no bank feeds, no one entry to several bank lines) |
 | Recurring entries, budgets against actual, year-end closing, period lock | Done |
 | Customer follow-ups (overdue reminders) with editable wording | Done |
+| Customer statements (opening balance, documents, running balance, emailed singly or to everyone who owes) | Done (no schedule yet) |
 | Batch payments (pay or collect many invoices at once) | Done (no bank payment file export) |
 | Fixed assets and depreciation | Done |
 | Customer portal (invoices and what is owed) | Done (no online payment) |

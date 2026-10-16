@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelInvoice, cancelPayment, deleteDraftInvoice, postInvoice, registerPayment, getInvoice, saveInvoice, saveTax, registerBatchPayments, createFiscalPosition, assignFiscalPosition, sendFollowup, takeEarlyDiscount, saveWithholding, setWithholdingActive, saveTerm, setTaxActive, setTermActive, unallocate, type InvoiceKind } from "@modules/billing/service";
+import { sendAllStatements, sendStatement } from "@modules/billing/statement";
 import { invoiceSalesOrder } from "@modules/sales_billing/service";
 import { billPurchaseOrder } from "@modules/purchase_billing/service";
 import { requireSession } from "@/platform/auth/next";
@@ -230,4 +231,20 @@ export async function toggleWithholdingAction(f: FormData): Promise<void> {
   const s = await requireSession();
   await setWithholdingActive(s, str(f, "id"), str(f, "active") === "yes");
   revalidatePath("/billing", "layout");
+}
+
+export async function sendStatementAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => sendStatement(s, str(f, "id"), { from: str(f, "from"), to: str(f, "to") }), t("Statement queued to send."));
+}
+export async function sendAllStatementsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    const r = await sendAllStatements(s, { from: str(f, "from"), to: str(f, "to") });
+    return { ok: true, message: t("{sent} statements queued. {skipped} customers have no email address.", { sent: r.sent, skipped: r.noEmail }) };
+  } catch (e) {
+    return failure(e);
+  }
 }
