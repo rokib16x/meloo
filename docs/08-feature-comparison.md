@@ -35,7 +35,7 @@ Done: bills of materials with cost roll-up, manufacturing orders (draft, confirm
 
 ## Recruitment
 
-Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
+Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Interview scorecards (rating and recommendation per interviewer, with an average) and offers (salary, draft, sent, accepted or declined) are done. Missing: job-site publishing, email gateway, talent pool.
 
 ## Planning
 

@@ -11,13 +11,13 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "recruitment",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Recruitment",
   category: "People",
   application: true,
   depends: ["hr"],
   entities: { "recruitment.opening": { table: "rec_opening", shared: true }, "recruitment.applicant": { table: "rec_applicant", shared: true }, "recruitment.stage": { table: "rec_stage", shared: true } },
-  ownedTables: ["rec_applicant", "rec_opening", "rec_stage"],
+  ownedTables: ["rec_interview", "rec_applicant", "rec_opening", "rec_stage"],
   groups: [
     { key: "recruitment.reader", label: "Recruitment: Read only", implies: ["base.user"] },
     { key: "recruitment.user", label: "Recruitment: Recruiter (applicants)", implies: ["recruitment.reader"] },

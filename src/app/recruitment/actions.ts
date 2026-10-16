@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createApplicant, createOpening, deleteApplicant, deleteOpening, deleteStage, hireApplicant, moveApplicant, refuseApplicant, reopenApplicant, saveStage, setOpeningState, updateApplicant, updateOpening } from "@modules/recruitment/service";
+import { addInterview, makeOffer, removeInterview, setOfferState, withdrawOffer } from "@modules/recruitment/interviews";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -102,4 +103,30 @@ export async function dragApplicantAction(id: string, stageId: string): Promise<
   }
   revalidatePath("/recruitment", "layout");
   return { ok: true };
+}
+
+export async function addInterviewAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => addInterview(s, str(f, "id"), { rating: Number(str(f, "rating")), recommendation: str(f, "recommendation") as "hire", heldOn: str(f, "heldOn"), strengths: str(f, "strengths"), concerns: str(f, "concerns") }), t("Saved."));
+}
+export async function removeInterviewAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await removeInterview(s, str(f, "interviewId")).catch(() => undefined);
+  revalidatePath("/recruitment", "layout");
+}
+export async function makeOfferAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => makeOffer(s, str(f, "id"), str(f, "salary")), t("Saved."));
+}
+export async function offerStateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setOfferState(s, str(f, "id"), str(f, "state") as "sent"), t("Saved."));
+}
+export async function withdrawOfferAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => withdrawOffer(s, str(f, "id")), t("Offer withdrawn."));
 }

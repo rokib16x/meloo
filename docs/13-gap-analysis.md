@@ -28,7 +28,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Attendance** | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
 | **Expenses** | Done | Receipt OCR, per-diem, card feeds (limits per claim and per month, and when a receipt is needed, done) | P3 |
 | **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, loans, payslip email, bank files, end-of-service (overtime pay from attendance done) | P2 |
-| **Recruitment** | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
+| **Recruitment** | Done | Job site, email gateway, talent pool (interview scorecards and offers are done) | P3 |
 | **Fleet** | Done | Cost indicators, contract renewals | P3 |
 | **Lunch** | Missing | Orders, suppliers, balances | P3 |
 | **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Email gateway, portal, live chat, knowledge links (customer ratings by emailed link, a rating report, and working hours for the promised times are done) | P1 |
