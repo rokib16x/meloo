@@ -182,6 +182,11 @@ def crm(p):
     return poly(funnel, p.F, 10) + rr(70, 52, 116, 14, 7, p.L) + circ(128, 100, 9, p.K)
 
 
+def appointments(p):
+    return (rr(62, 70, 132, 126, 18, p.F) + rr(62, 70, 132, 32, 18, p.L) + rr(86, 52, 14, 34, 7, p.F) + rr(158, 52, 14, 34, 7, p.F)
+            + rr(82, 118, 26, 22, 5, p.K) + rr(116, 118, 26, 22, 5, p.L) + rr(150, 118, 26, 22, 5, p.L) + rr(82, 150, 26, 22, 5, p.L) + rr(116, 150, 26, 22, 5, p.L))
+
+
 def dashboards(p):
     return (rr(62, 62, 132, 132, 18, p.F) + rr(80, 142, 22, 34, 5, p.L) + rr(117, 114, 22, 62, 5, p.K) + rr(154, 92, 22, 84, 5, p.L)
             + rr(80, 80, 96, 9, 4.5, p.M))
@@ -328,6 +333,7 @@ ICONS = {
     "sign": ("Sign", "#4f46e5", sign),
     "website": ("Website", "#0d9488", website),
     "dashboards": ("Dashboards", "#6d28d9", dashboards),
+    "appointments": ("Appointments", "#0e7490", appointments),
 }
 
 

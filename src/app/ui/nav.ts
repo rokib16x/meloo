@@ -19,6 +19,10 @@ function withMenus(icon: string, color: string, menus: NavMenu[]): AppNav {
 }
 
 export const APP_NAV: Record<string, AppNav> = {
+  "/appointments": withMenus("appointments", "#0e7490", [
+    { label: "Bookings", href: "/appointments" },
+    { label: "Kinds of appointment", href: "/appointments/types" },
+  ]),
   "/dashboards": withMenus("dashboards", "#6d28d9", [{ label: "My boards", href: "/dashboards" }]),
   "/calendar": withMenus("calendar", "#a21caf", [
     { label: "Calendar", groups: [{ items: [{ label: "Month", href: "/calendar" }, { label: "Agenda", href: "/calendar?view=list" }, { label: "My meetings", href: "/calendar?mine=1" }] }] },
