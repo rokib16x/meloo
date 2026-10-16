@@ -8,25 +8,14 @@ import { userHasGroup } from "@/platform/auth/next";
 import { APP_NAV, FALLBACK } from "./ui/nav";
 import { AppIcon } from "./ui/icons";
 import { overviewFor } from "@modules/base/overview";
-import { HeroSceneLazy } from "./ui/hero-scene-lazy";
+import { Landing } from "./landing";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const session = await currentSession();
   const t = await getT();
-  if (!session) {
-    return (
-      <>
-        <HeroSceneLazy />
-        <main className="hero">
-          <h1>{t("Everything connects.")}</h1>
-          <p className="lead">{t("Meloo is one simple system for shops, kitchens, pharmacies, warehouses and studios. Switch on the features you need; leave the rest off.")}</p>
-          <p><Link className="btn lg" href="/login">{t("Sign in")}</Link></p>
-        </main>
-      </>
-    );
-  }
+  if (!session) return <Landing />;
   if (session.mustChangePassword) redirect("/account/password");
   const menus = (await withTenant(session.tenantId, (tx) => visibleMenus(tx, session))).filter((m) => m.route && APP_NAV[m.route]);
   // A brand-new company has nothing switched on yet: offer to set it up for its kind of business.

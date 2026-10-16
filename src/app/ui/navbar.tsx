@@ -44,6 +44,9 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
     return best?.href === href;
   };
 
+  // The public front page draws its own header.
+  if (!user && path === "/") return null;
+
   return (
     <>
     {open === "apps" && <button className="scrim" aria-label={t("Close apps")} tabIndex={-1} onClick={() => setOpen(null)} />}

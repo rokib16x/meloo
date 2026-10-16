@@ -374,3 +374,59 @@ a.card:hover { border-color: var(--primary); text-decoration: none; }
 .activity li::before { content: ""; position: absolute; left: 10px; top: 28px; bottom: -8px; width: 1px; background: var(--border); }
 .activity li:last-child::before { display: none; }
 .activity .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 0.6875rem; font-weight: 700; color: var(--text-muted); border: 1px solid var(--border); }
+
+/* ---------- Public front page ---------- */
+.shell:has(> .land) { max-width: none; padding: 0; }
+.land {
+  --bg: #fff; --surface: #fff; --surface-2: #f3f5f9; --border: #e3e6ee; --border-strong: #c9ceda; --text: #1a2030; --text-muted: #586072; --fill: rgb(20 30 60 / .05);
+  --primary: #5b4bdb; --primary-hover: #4a3bc4; --on-primary: #fff;
+  background: #fff; color: var(--text); min-height: calc(100vh); overflow-x: clip;
+}
+.land a { color: inherit; }
+.land-nav { display: flex; align-items: center; gap: 28px; max-width: 1240px; margin: 0 auto; padding: 18px 24px; }
+.land-brand img { display: block; height: 28px; width: auto; }
+.land-nav nav { display: flex; gap: 6px; margin: 0 auto; }
+.land-nav nav a { padding: 6px 14px; border-radius: var(--radius); font-weight: 600; color: var(--text-muted); }
+.land-nav nav a:hover { color: var(--text); background: var(--fill); text-decoration: none; }
+.land-end { display: flex; align-items: center; gap: 14px; }
+.land-end .lang { margin: 0; }
+.land-link { font-weight: 600; }
+.land .land-cta { background: var(--primary); color: #fff; border-color: var(--primary); border-radius: 8px; }
+.land .land-cta:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.land .land-ghost { background: var(--surface-2); color: var(--primary); border-color: transparent; border-radius: 8px; }
+.land .land-ghost:hover { background: #e9ecf6; }
+.land-hero { text-align: center; max-width: 1100px; margin: 0 auto; padding: 72px 24px 96px; position: relative; }
+.land-hero h1 { font: 700 clamp(2.6rem, 7vw, 5rem)/1.15 "Caveat", "Hind Siliguri", cursive; letter-spacing: 0; margin: 0 0 8px; }
+.land-hero mark { background: none; color: inherit; position: relative; padding: 0 .18em; white-space: nowrap; z-index: 0; }
+.land-hero mark::before { content: ""; position: absolute; inset: .12em -.05em .02em; background: #ffb637; border-radius: 10px 22px 12px 26px / 18px 10px 24px 12px; transform: rotate(-1deg); z-index: -1; }
+.hand { font: 700 clamp(1.8rem, 4.2vw, 3rem)/1.2 "Caveat", "Hind Siliguri", cursive; margin: 0 0 32px; }
+.squiggle { position: relative; display: inline-block; }
+.squiggle::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -.14em; height: .22em; background: #27b3f5; border-radius: 99px; transform: rotate(-1deg); }
+.land-actions { display: inline-flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.land-actions .btn.lg { height: 52px; padding: 0 30px; font-size: 1.0625rem; }
+.note-arrow { position: absolute; right: 2%; bottom: 40px; font-size: clamp(1.2rem, 2.2vw, 1.7rem); margin: 0; text-align: left; color: #6a5d86; display: none; transform: rotate(-4deg); }
+.note-arrow svg { display: block; margin: 0 0 -6px 4px; transform: scaleX(-1) rotate(-40deg); }
+@media (min-width: 1100px) { .note-arrow { display: block; } }
+.land-curve { position: relative; background: #f3f5f9; margin-top: 40px; padding: 0 24px 96px; text-align: center; }
+.land-curve::before { content: ""; position: absolute; left: -10%; right: -10%; top: -90px; height: 180px; background: #f3f5f9; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+.land-curve > * { position: relative; }
+.land-pill { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; margin-top: 10px; background: #fff; border-radius: 99px; box-shadow: 0 2px 10px rgb(16 24 40 / .08); font-weight: 600; font-size: 0.9375rem; }
+.land-pill:hover { text-decoration: none; box-shadow: 0 4px 14px rgb(16 24 40 / .12); }
+.land-pill .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+.land-h2 { border: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); letter-spacing: -0.02em; margin: 48px auto 36px; max-width: 24ch; padding: 0; text-align: center; }
+.land-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 32px 20px; max-width: 1100px; margin: 0 auto; }
+.land-app { display: grid; gap: 12px; justify-items: center; font-weight: 600; font-size: 1rem; }
+.land-app-icon { width: 108px; height: 108px; border-radius: 22px; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgb(16 24 40 / .06), 0 8px 18px rgb(16 24 40 / .05); transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.land-app:hover .land-app-icon { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(16 24 40 / .08), 0 14px 26px rgb(16 24 40 / .1); }
+.land-section { max-width: 1100px; margin: 0 auto; padding: 88px 24px 0; text-align: center; }
+.land-sub { color: var(--text-muted); max-width: 60ch; margin: -18px auto 36px; font-size: 1.0625rem; }
+.land-industries { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; text-align: left; }
+.land-industry { border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: grid; gap: 8px; align-content: start; background: #fff; transition: border-color 140ms, box-shadow 140ms; }
+.land-industry:hover { border-color: var(--primary); box-shadow: 0 6px 20px rgb(91 75 219 / .12); }
+.land-industry h3 { margin: 6px 0 0; font-size: 1.0625rem; }
+.land-industry p { margin: 0; color: var(--text-muted); }
+.land-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px; text-align: left; padding-bottom: 88px; }
+.land-why h3 { font-size: 1.125rem; margin: 0 0 6px; }
+.land-why p { color: var(--text-muted); margin: 0; }
+.land-foot { display: flex; justify-content: space-between; max-width: 1100px; margin: 0 auto; padding: 24px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.8125rem; }
+@media (max-width: 720px) { .land-nav nav { display: none; } .land-nav { gap: 12px; } .land-end .land-link { display: none; } .land-hero { padding: 40px 18px 64px; } }
