@@ -30,6 +30,10 @@ export const APP_NAV: Record<string, AppNav> = {
   "/projects": withMenus("projects", "#0d9488", [
     { label: "Projects", href: "/projects" },
     { label: "Tasks", groups: [{ items: [{ label: "All tasks", href: "/projects/tasks" }, { label: "Timesheets", href: "/projects/time" }] }] },
+    { label: "Reporting", groups: [
+      { heading: "Tasks analysis", items: [{ label: "By project", href: "/projects/reports/tasks-project" }, { label: "By stage", href: "/projects/reports/tasks-stage" }, { label: "By assignee", href: "/projects/reports/tasks-assignee" }, { label: "By status", href: "/projects/reports/tasks-state" }] },
+      { heading: "Timesheet reports", items: [{ label: "By employee", href: "/projects/reports/time-employee" }, { label: "By project", href: "/projects/reports/time-project" }, { label: "By task", href: "/projects/reports/time-task" }, { label: "By billing type", href: "/projects/reports/time-billing" }] },
+    ] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/projects/setup" }] }] },
   ]),
   "/hr": withMenus("people", "#c2410c", [

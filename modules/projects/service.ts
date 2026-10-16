@@ -450,3 +450,50 @@ export async function listAssignees(ctx: Ctx): Promise<{ id: string; name: strin
   });
 }
 
+
+export type TaskReportBy = "project" | "stage" | "assignee" | "state";
+export interface TaskReportRow { key: string; label: string; tasks: number; open: number; overdue: number; planned: string; logged: string }
+
+/** Tasks added up by one dimension with planned and logged hours (the Tasks Analysis report). */
+export async function taskReport(ctx: Ctx, by: TaskReportBy): Promise<TaskReportRow[]> {
+  const expr = { project: "p.name", stage: "s.name", assignee: "COALESCE(u.name, '-')", state: "t.state" }[by];
+  if (!expr) throw new UserError("Cannot group by that.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TASK, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TASK, "read");
+    const { rows } = await tx.query(
+      `SELECT ${expr} AS key, ${expr} AS label, count(*)::int AS tasks, count(*) FILTER (WHERE t.state = 'open')::int AS open,
+              count(*) FILTER (WHERE t.state = 'open' AND t.deadline < current_date)::int AS overdue,
+              COALESCE(sum(t.planned_hours), 0)::numeric(12,2)::text AS planned,
+              COALESCE(sum((SELECT sum(l.hours) FROM timesheet_line l WHERE l.task_id = t.id)), 0)::numeric(12,2)::text AS logged
+         FROM (SELECT * FROM project_task WHERE ${scope.sql}) t JOIN project p ON p.id = t.project_id JOIN project_stage s ON s.id = t.stage_id LEFT JOIN app_user u ON u.id = t.assignee_id
+        GROUP BY 1 ORDER BY count(*) DESC, 1`,
+      scope.params,
+    );
+    return rows as TaskReportRow[];
+  });
+}
+
+export type TimeReportBy = "employee" | "project" | "task" | "billing";
+export interface TimeReportRow { key: string; label: string; hours: string; billable: string; unbilled: string }
+
+/** Hours added up by one dimension (the Timesheets reports). `days` limits to recent work. */
+export async function timeReport(ctx: Ctx, f: { by: TimeReportBy; days?: number }): Promise<TimeReportRow[]> {
+  const expr = { employee: "u.name", project: "p.name", task: "COALESCE(t.title, '-')", billing: "CASE WHEN l.billable THEN 'billable' ELSE 'non-billable' END" }[f.by];
+  if (!expr) throw new UserError("Cannot group by that.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TIME, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TIME, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `WHERE l.work_date > current_date - $${params.push(f.days)}::int` : "";
+    const { rows } = await tx.query(
+      `SELECT ${expr} AS key, ${expr} AS label, sum(l.hours)::numeric(12,2)::text AS hours,
+              COALESCE(sum(l.hours) FILTER (WHERE l.billable), 0)::numeric(12,2)::text AS billable,
+              COALESCE(sum(l.hours) FILTER (WHERE l.billable AND l.invoice_id IS NULL), 0)::numeric(12,2)::text AS unbilled
+         FROM (SELECT * FROM timesheet_line WHERE ${scope.sql}) l JOIN project p ON p.id = l.project_id LEFT JOIN project_task t ON t.id = l.task_id JOIN app_user u ON u.id = l.user_id
+         ${recent} GROUP BY 1 ORDER BY sum(l.hours) DESC, 1`,
+      params,
+    );
+    return rows as TimeReportRow[];
+  });
+}
