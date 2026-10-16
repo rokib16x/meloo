@@ -156,7 +156,7 @@ export const APP_NAV: Record<string, AppNav> = {
       { heading: "Taxes", items: [{ label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }] },
       { heading: "To bill", items: [{ label: "Delivered, not invoiced", href: "/billing/reports/to-invoice" }, { label: "Received, not billed", href: "/billing/reports/to-bill" }] },
     ] },
-    { label: "Configuration", groups: [{ items: [{ label: "Taxes and terms", href: "/billing/settings" }, { label: "FX revaluation", href: "/billing/revaluation" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Taxes and terms", href: "/billing/settings" }, { label: "Payment services", href: "/billing/payment-services" }, { label: "FX revaluation", href: "/billing/revaluation" }] }] },
   ]),
   "/accounting": withMenus("accounting", "#0e7a8a", [
     { label: "Overview", href: "/accounting" },

@@ -13,6 +13,8 @@ import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
+import { payLinkAction } from "../payment-services/actions";
+import { listTransactions } from "@modules/payments_online/service";
 import { cancelInvoiceAction, deleteInvoiceAction, postInvoiceAction, registerPaymentAction, takeDiscountAction, unapplyAction } from "../actions";
 import { InvoiceForm } from "../invoice-form";
 
@@ -32,6 +34,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     ? await Promise.all([listParties(s, { role: out ? "customer" : "supplier", pageSize: 300 }), listProducts(s, { pageSize: 500 }), outletChoices(s, catalogue, "billing.invoice", "create"), listDimensions(s).catch(() => []), Promise.resolve([])])
     : [{ rows: [] }, { rows: [] }, [], [], await listJournals(s).catch(() => [])];
   const [taxes, terms, currencies] = draft ? await Promise.all([listTaxes(s, { forKind: out ? "sales" : "purchase" }).catch(() => []), listTerms(s).catch(() => []), activeCurrencies(s).catch(() => [])]) : [[], [], []];
+  const canLink = inv.kind === "out_invoice" && inv.status === "posted" && Number(inv.residual) > 0 && (await userCan(s, "payments_online.transaction", "read")) && (await userCan(s, "billing.invoice", "write"));
+  const attempts = canLink ? await listTransactions(s, { invoiceId: id, limit: 10 }).catch(() => []) : [];
   const open = inv.status === "posted" && Number(inv.residual) > 0 && (inv.kind === "out_invoice" || inv.kind === "in_bill");
   const today = new Date().toISOString().slice(0, 10);
   const draftTitle = { out_invoice: t("Draft invoice"), out_refund: t("Draft credit note"), in_bill: t("Draft bill"), in_refund: t("Draft debit note") }[inv.kind];
@@ -76,6 +80,15 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             </p>
           )}
           {offer?.available && canPost && <Form action={takeDiscountAction} submit={t("Apply the early-payment discount")} className=""><input type="hidden" name="id" value={inv.id} /></Form>}
+        </div>
+      )}
+
+      {canLink && (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <h3>{t("Online payment")}</h3>
+          <Form action={payLinkAction} submit={t("Make a payment link")} className=""><input type="hidden" name="invoiceId" value={inv.id} /></Form>
+          <p className="muted">{t("Send the link to the customer. A new link replaces the old one.")}</p>
+          {attempts.length > 0 && <table className="data"><tbody>{attempts.map((a) => <tr key={a.id}><td>{a.created_at.slice(0, 16)}</td><td>{a.provider}</td><td className="num" style={{ textAlign: "right" }}>{a.amount}</td><td>{a.state}</td></tr>)}</tbody></table>}
         </div>
       )}
 

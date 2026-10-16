@@ -418,6 +418,11 @@ export async function registerPayment(ctx: Ctx, raw: PaymentInput): Promise<Paym
   return withTenant(ctx.tenantId, (tx) => registerPaymentTx(tx, ctx, d)).catch(friendly);
 }
 
+/** Register a payment inside a transaction someone else holds (online payments book the payment and their own record together). */
+export async function registerPaymentInTx(tx: Tx, ctx: Ctx, raw: PaymentInput): Promise<Payment> {
+  return registerPaymentTx(tx, ctx, check(paymentInput, raw, UserError));
+}
+
 async function registerPaymentTx(tx: Tx, ctx: Ctx, d: z.output<typeof paymentInput>): Promise<Payment> {
   {
     await assertCanActAt(tx, ctx, catalogue, PAYMENT, "pay", d.outletId);

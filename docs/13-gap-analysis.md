@@ -9,7 +9,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | App | Meloo | Gaps | Pri |
 |---|---|---|---|
 | **Accounting** | Done: ledger, invoices, bills, notes, payments, terms, taxes, multi-currency, reconciliation, assets, budgets, deferrals, statements, follow-ups | Tax groups, dimensions beyond analytic tags, cash rounding, check printing, depreciation schedules (assets exist), bank feeds, e-invoice (UBL, Peppol,), interco payments, python-expression taxes | P1 tax groups, P2 rest |
-| **Payment providers** | Missing | A provider interface plus Stripe, PayPal, SSLCommerz/bKash for Bangladesh, online invoice payment, payment tokens | P1 |
+| **Payment providers** | Partial: provider interface, Stripe and SSLCommerz adapters, a test provider, pay link per invoice, online payment booked to the ledger, retry for money received but not booked | bKash and Nagad direct, PayPal, saved payment tokens, refunds, payment on sales orders and subscriptions, payment page on the shop | P1 |
 | **Localisations** | Missing | Country packs: chart of accounts, taxes, reports. Start with Bangladesh (VAT, TDS), then India, UK, EU | P2 |
 | **Sales** | Done: quotes, templates, optional lines, price lists, share link, credit, margin, targets | Kits, delivery methods and carriers, product matrix (variants grid), PDF quote builder, signed drawn signature, blanket orders, upsell (commission plans are done) | P2 |
 | **Loyalty and coupons** | Partial: POS points, gift cards, coupons | Same programmes on sales orders and the shop | P2 |
@@ -106,7 +106,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 1. ~~Automation actions (field update, email, webhook)~~ done; still to do: create-record action and mail templates by model.
 2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
 3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
-4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.
+4. ~~Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment~~ done; still to do: payment tokens, refunds, more gateways.
 5. ~~OAuth client credentials for the API, password policy and session timeout~~ done; still to do: SSO (OIDC, SAML), authorization-code with PKCE, atomic batch endpoint.
 6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; still to do: lead conversion into account plus contact plus opportunity in one step, web-to-lead form, email-to-lead.
 7. Sales depth: ~~commissions~~ done; still to do: kits, delivery methods and carriers, volume discounts.
