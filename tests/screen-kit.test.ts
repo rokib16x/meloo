@@ -6,7 +6,7 @@ import { UserError } from "../src/platform/errors";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
 import { rootOutletId } from "../src/platform/org/outlets";
-import { addNote, completeActivity, openActivities, scheduleActivity, timeline } from "../src/platform/records/chatter";
+import { addNote, completeActivity, myActivities, openActivities, scheduleActivity, timeline } from "../src/platform/records/chatter";
 import { ForbiddenError, type Ctx } from "../src/platform/security/authorize";
 import { parseSearch, searchHref, type SearchSpec } from "../src/app/ui/kit/search";
 import { catalogue, closePools, freshDb, newTenant, newUser, withTenant } from "./helpers";
@@ -77,6 +77,22 @@ describe("conversation on a record", () => {
     const [a] = await openActivities(boss, catalogue, "sales.order", o.id);
     await expect(completeActivity(outsider, a!.id)).rejects.toBeInstanceOf(UserError);
     await completeActivity(rep, a!.id);
+  });
+
+  it("my activities lists what is assigned to me across records, with the record's name, and what I planned for others", async () => {
+    const hidden = await quote();
+    await scheduleActivity(boss, catalogue, { entity: "sales.order", recordId: hidden.id, kind: "todo", summary: "On a quote the rep cannot read", dueOn: "2020-02-02", assigneeId: rep.userId });
+    expect((await myActivities(rep, catalogue)).some((a) => a.summary === "On a quote the rep cannot read")).toBe(false);
+    const o = await saveSalesOrder(rep, { outletId: hq, customerId: customer, lines: [{ productId: fries, qty: "1", unitPrice: "10" }] });
+    await scheduleActivity(boss, catalogue, { entity: "sales.order", recordId: o.id, kind: "meeting", summary: "Walk through the offer", dueOn: "2020-02-02", assigneeId: rep.userId });
+    const mine = await myActivities(rep, catalogue);
+    const row = mine.find((a) => a.summary === "Walk through the offer");
+    expect(row).toMatchObject({ entity: "sales.order", record_id: o.id, late: true, mine: true, record_label: expect.stringMatching(/^SO-|^QUO-|\w/) });
+    const planned = await myActivities(boss, catalogue, "planned");
+    expect(planned.some((a) => a.summary === "Walk through the offer")).toBe(true);
+    expect((await myActivities(boss, catalogue)).some((a) => a.summary === "Walk through the offer")).toBe(false);
+    await completeActivity(rep, row!.id);
+    expect((await myActivities(rep, catalogue)).some((a) => a.id === row!.id)).toBe(false);
   });
 
   it("bad input is refused", async () => {

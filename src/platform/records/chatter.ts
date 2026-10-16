@@ -101,3 +101,54 @@ export async function completeActivity(ctx: Ctx, id: string): Promise<void> {
     if (r.rowCount !== 1) throw new UserError("That activity is already done, or it belongs to someone else.");
   });
 }
+
+export interface MyActivity extends ActivityRow {
+  entity: string;
+  record_id: string;
+  record_label: string | null;
+  planner: string | null;
+}
+
+/** Best name for a record of any kind: the first of number, name, title, subject or sku that the table has. */
+async function recordLabels(tx: Tx, cat: Catalogue, items: { entity: string; record_id: string }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const byEntity = new Map<string, string[]>();
+  for (const i of items) byEntity.set(i.entity, [...(byEntity.get(i.entity) ?? []), i.record_id]);
+  for (const [entity, ids] of byEntity) {
+    const table = cat.entityTable(entity);
+    if (!table) continue;
+    const cols = (await tx.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1", [table])).rows.map((r) => r.column_name as string);
+    const pick = ["number", "name", "title", "subject", "sku"].filter((c) => cols.includes(c));
+    if (!pick.length) continue;
+    const r = await tx.query(`SELECT id, COALESCE(${pick.map((c) => `NULLIF("${c}"::text, '')`).join(", ")}) AS label FROM "${table}" WHERE id = ANY($1::uuid[])`, [ids]);
+    for (const x of r.rows) out.set(`${entity}:${x.id}`, x.label as string);
+  }
+  return out;
+}
+
+/**
+ * Everything planned across all records: what is assigned to me (the default) or what I planned for others.
+ * A row only shows if I can still read its record, so planning something on a record never leaks it.
+ */
+export async function myActivities(ctx: Ctx, cat: Catalogue, scope: "mine" | "planned" = "mine"): Promise<MyActivity[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const r = await tx.query(
+      `SELECT a.id, a.entity, a.record_id, a.kind, a.summary, a.due_on::text AS due_on, a.assignee_id, u.name AS assignee, p.name AS planner, a.due_on < current_date AS late
+         FROM record_activity a LEFT JOIN app_user u ON u.id = a.assignee_id LEFT JOIN app_user p ON p.id = a.created_by
+        WHERE a.done_at IS NULL AND ${scope === "mine" ? "a.assignee_id = $1" : "a.created_by = $1 AND a.assignee_id <> $1"}
+        ORDER BY a.due_on, a.created_at LIMIT 300`,
+      [ctx.userId],
+    );
+    const rows: MyActivity[] = [];
+    for (const x of r.rows) {
+      try {
+        await assertCanRead(tx, ctx, cat, x.entity, x.record_id);
+        rows.push({ ...x, mine: x.assignee_id === ctx.userId, record_label: null });
+      } catch {
+        // Not allowed to see that record any more: leave it out.
+      }
+    }
+    const labels = await recordLabels(tx, cat, rows);
+    return rows.map((x) => ({ ...x, record_label: labels.get(`${x.entity}:${x.record_id}`) ?? null }));
+  });
+}

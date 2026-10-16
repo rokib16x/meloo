@@ -80,6 +80,7 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
               </button>
               {open === "user" && (
                 <div className="dropdown" role="menu">
+                  <Link href="/activities" role="menuitem">{t("My activities")}</Link>
                   <Link href="/account/security" role="menuitem">{t("Sign-in security")}</Link>
                   <Link href="/account/reports" role="menuitem">{t("Reports by email")}</Link>
                   <Link href="/account/password" role="menuitem">{t("Change password")}</Link>
