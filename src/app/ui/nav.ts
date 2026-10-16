@@ -12,6 +12,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Setup", href: "/hr/setup" }] },
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
   "/helpdesk": { icon: "helpdesk", color: "#0369a1", sections: [{ label: "Overview", href: "/helpdesk" }, { label: "Tickets", href: "/helpdesk/tickets" }, { label: "Setup", href: "/helpdesk/setup" }] },
+  "/manufacturing": { icon: "manufacturing", color: "#4d7c0f", sections: [{ label: "Orders", href: "/manufacturing" }, { label: "Bills of materials", href: "/manufacturing/boms" }] },
   "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
   "/inventory": {
     icon: "inventory",

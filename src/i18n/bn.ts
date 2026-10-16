@@ -232,5 +232,6 @@ import { projects } from "./bn/projects";
 import { hr } from "./bn/hr";
 import { expenses } from "./bn/expenses";
 import { helpdesk } from "./bn/helpdesk";
+import { manufacturing } from "./bn/manufacturing";
 
-export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk };
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing };

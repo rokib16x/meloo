@@ -2,7 +2,7 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "inventory",
-  version: "0.4.0",
+  version: "0.5.0",
   label: "Inventory",
   category: "Operations",
   application: true,
@@ -57,9 +57,16 @@ export default defineModule({
   /** Virtual places that movements start or end at, kept at head office. */
   async install({ tx, tenantId }) {
     const root = (await tx.query("SELECT id FROM outlet WHERE parent_id IS NULL")).rows[0].id as string;
-    for (const [name, kind] of [["Suppliers", "supplier"], ["Customers", "customer"], ["Stock adjustments", "adjustment"]] as const) {
+    for (const [name, kind] of [["Suppliers", "supplier"], ["Customers", "customer"], ["Stock adjustments", "adjustment"], ["Production", "production"]] as const) {
       await tx.query("INSERT INTO location (tenant_id, outlet_id, name, kind) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [tenantId, root, name, kind]);
     }
     await tx.query("INSERT INTO location (tenant_id, outlet_id, name, kind) VALUES ($1,$2,'Main stock','internal') ON CONFLICT DO NOTHING", [tenantId, root]);
+  },
+  /** Companies installed before manufacturing existed get its virtual place now. */
+  async upgrade({ tx, tenantId }) {
+    const root = (await tx.query("SELECT id FROM outlet WHERE parent_id IS NULL")).rows[0].id as string;
+    if (!(await tx.query("SELECT 1 FROM location WHERE kind = 'production'")).rowCount) {
+      await tx.query("INSERT INTO location (tenant_id, outlet_id, name, kind) VALUES ($1,$2,'Production','production') ON CONFLICT DO NOTHING", [tenantId, root]);
+    }
   },
 });

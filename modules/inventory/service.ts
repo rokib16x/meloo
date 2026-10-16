@@ -16,7 +16,7 @@ export interface Location {
   id: string;
   outlet_id: string;
   name: string;
-  kind: "internal" | "supplier" | "customer" | "adjustment";
+  kind: "internal" | "supplier" | "customer" | "adjustment" | "production";
   owner_party_id: string | null;
   is_active: boolean;
 }
@@ -184,6 +184,8 @@ const receiveInput = z.object({
   refType: z.string().max(40).nullable().optional(),
   refId: z.string().uuid().nullable().optional(),
   note: z.string().max(500).nullable().optional(),
+  /** Where it comes from: a supplier (the default), or the production place when it was made here. */
+  source: z.enum(["supplier", "production"]).optional(),
 });
 
 /**
@@ -196,7 +198,7 @@ export async function receiveStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof rec
     const p = await product(tx, ctx, d.productId);
     await lockProduct(tx, p.id);
     const to = await internalLocation(tx, ctx, d.toLocationId, "receiving");
-    const from = await virtualLocation(tx, ctx, to.owner_party_id ? "customer" : "supplier");
+    const from = await virtualLocation(tx, ctx, to.owner_party_id ? "customer" : (d.source ?? "supplier"));
     const owned = to.owner_party_id !== null;
     const unitCost = owned ? "0" : (d.unitCost ?? p.cost);
 
@@ -353,6 +355,8 @@ const issueInput = z.object({
   strategy: z.enum(["fefo", "fifo"]).default("fefo"),
   lotId: z.string().uuid().nullable().optional().or(z.literal("").transform(() => null)),
   allowExpired: z.boolean().default(false),
+  /** Where it goes when no place is named: a customer (the default), or the production place when used up making something. */
+  toKind: z.enum(["customer", "production"]).optional(),
   refType: z.string().max(40).nullable().optional(),
   refId: z.string().uuid().nullable().optional(),
   note: z.string().max(500).nullable().optional(),
@@ -364,8 +368,8 @@ export async function issueStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof issue
   const d = check(issueInput, input);
     const p = await product(tx, ctx, d.productId);
     const from = await internalLocation(tx, ctx, d.fromLocationId, "source");
-    const to = d.toLocationId ? await getRow<Location>(tx, ctx, catalogue, LOCATION, d.toLocationId) : await virtualLocation(tx, ctx, "customer");
-    if (to.kind !== "customer") throw new UserError("Issued stock must go to a customer place. Use a transfer to move between locations.");
+    const to = d.toLocationId ? await getRow<Location>(tx, ctx, catalogue, LOCATION, d.toLocationId) : await virtualLocation(tx, ctx, d.toKind ?? "customer");
+    if (to.kind !== "customer" && to.kind !== "production") throw new UserError("Issued stock must go to a customer place. Use a transfer to move between locations.");
     const parts = await allocate(tx, p, from, d.qty, { strategy: d.strategy, lotId: d.lotId, allowExpired: d.allowExpired });
     const moves: Move[] = [];
     for (const a of parts) moves.push(await recordMove(tx, ctx, { outletId: from.outlet_id, productId: p.id, lotId: a.lot_id, from, to, qty: a.take, unitCost: a.unit_cost, refType: d.refType, refId: d.refId, note: d.note }));
@@ -705,4 +709,14 @@ export async function issueSerials(ctx: Ctx, input: { productId: string; locatio
     }
     return { issued: serials.length };
   }).catch(mapStockError);
+}
+
+/** Parts used up making something: they go from a stock location into the production place (earliest expiry first), at the cost of each batch. */
+export function consumeStockTx(tx: Tx, ctx: Ctx, input: Omit<z.input<typeof issueInput>, "toKind" | "toLocationId"> & { toKind: "production" }): Promise<Move[]> {
+  return issueStockTx(tx, ctx, { ...input, toKind: "production" });
+}
+
+/** Finished goods come into a stock location from the production place, valued at what they cost to make. */
+export function produceStockTx(tx: Tx, ctx: Ctx, input: Omit<z.input<typeof receiveInput>, "source">): Promise<Move> {
+  return receiveStockTx(tx, ctx, { ...input, source: "production" });
 }

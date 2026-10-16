@@ -28,6 +28,10 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 Done: locations, lots and expiry (FEFO), serial numbers (receive, issue and count by serial), moves, adjustments, reversals, stock counts with a sheet and an apply step, valuation (average cost), landed cost, reorder points, suggested purchase orders from them (cheapest supplier for the quantity).
 Missing: putaway and removal rules, packages and pallets, barcode scanning screens for warehouse work, multi-step routes (pick, pack, ship).
 
+## Manufacturing
+
+Done: bills of materials with cost roll-up, manufacturing orders (draft, confirmed, done), parts availability, consumption by earliest expiry, finished goods valued at the parts' cost, work-in-progress account. Missing: work centres and operations, routings, by-products, partial production, unbuild, planning boards, shop-floor screen.
+
 ## Sales and purchase
 
 Done: quotes and orders, quotation templates, optional lines, price lists and promotions on quotes (shared with the till), a private link the customer opens to read and accept a quote by typing their name, supplier prices and requests for quotation compared side by side, receipts and deliveries, invoicing glue, approvals by amount.

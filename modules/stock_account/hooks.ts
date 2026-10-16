@@ -12,6 +12,8 @@ import type { Location, Move } from "../inventory/service";
  *   own stock -> supplier        Dr Goods received   Cr Stock                (a return to supplier, or an undone receipt)
  *   adjustment -> own stock      Dr Stock            Cr Stock adjustments    (count gain)
  *   own stock -> adjustment      Dr Stock adjustments Cr Stock               (count loss, wastage)
+ *   own stock -> production      Dr Work in progress  Cr Stock               (components used to make something)
+ *   production -> own stock      Dr Stock             Cr Work in progress    (the finished goods, at what the components cost)
  * Moves between the company's own locations, and anything involving a client's goods, change nothing.
  */
 onEvent<{ move: Move; from: Location; to: Location }>("stock.move", "stock_account", async (tx, ctx, { move, from, to }) => {
@@ -25,6 +27,8 @@ onEvent<{ move: Move; from: Location; to: Location }>("stock.move", "stock_accou
   else if (own(from) && to.kind === "supplier") [debit, credit] = [settings.goods_received_not_billed, settings.stock];
   else if (from.kind === "adjustment" && own(to)) [debit, credit] = [settings.stock, settings.stock_adjustment];
   else if (own(from) && to.kind === "adjustment") [debit, credit] = [settings.stock_adjustment, settings.stock];
+  else if (own(from) && to.kind === "production") [debit, credit] = [settings.wip, settings.stock];
+  else if (from.kind === "production" && own(to)) [debit, credit] = [settings.stock, settings.wip];
   else return;
   if (!debit || !credit) throw new UserError("The stock accounts aren't set. Ask an accounting manager to check Accounting settings.");
 

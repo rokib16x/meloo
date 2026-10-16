@@ -1,0 +1,81 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, produceOrder, setBomActive, updateBom } from "@modules/manufacturing/service";
+import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
+
+async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
+  try {
+    await work();
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    return failure(e);
+  }
+  revalidatePath("/manufacturing", "layout");
+  if (to) redirect(to);
+  return { ok: true, message: ok };
+}
+
+function parts(f: FormData) {
+  try {
+    return (JSON.parse(str(f, "parts")) as { productId: string; qty: string }[]).map((p) => ({ productId: p.productId, qty: p.qty }));
+  } catch {
+    return [];
+  }
+}
+
+export async function createBomAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let id = "";
+  const r = await run(async () => { id = (await createBom(s, { productId: str(f, "productId"), name: str(f, "name"), qtyProduced: str(f, "qtyProduced") || "1", note: str(f, "note"), lines: parts(f) })).id; }, "");
+  if (r && !r.ok) return r;
+  redirect(`/manufacturing/boms/${id}`);
+}
+export async function saveBomAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => updateBom(s, str(f, "id"), { name: str(f, "name"), qtyProduced: str(f, "qtyProduced") || undefined, note: str(f, "note"), lines: parts(f) }), t("Saved."));
+}
+export async function toggleBomAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setBomActive(s, str(f, "id"), str(f, "active") === "yes"), t("Saved."));
+}
+export async function deleteBomAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteBom(s, str(f, "id")), t("Deleted."), "/manufacturing/boms");
+}
+export async function createOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  let id = "";
+  const r = await run(async () => { id = (await createOrder(s, { bomId: str(f, "bomId"), qty: str(f, "qty"), locationId: str(f, "locationId"), scheduledDate: str(f, "scheduledDate"), deadline: str(f, "deadline"), note: str(f, "note") })).id; }, "");
+  if (r && !r.ok) return r;
+  redirect(`/manufacturing/orders/${id}`);
+}
+export async function confirmOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => confirmOrder(s, str(f, "id")), t("Order confirmed."));
+}
+export async function produceOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => produceOrder(s, str(f, "id"), { lotCode: str(f, "lotCode") || undefined, expiryDate: str(f, "expiryDate") || undefined }), t("Made. Stock is updated."));
+}
+export async function cancelOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => cancelOrder(s, str(f, "id")), t("Order cancelled."));
+}
+export async function deleteOrderAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteOrder(s, str(f, "id")), t("Deleted."), "/manufacturing");
+}

@@ -204,6 +204,11 @@ def helpdesk(p):
             + circ(104, 112, 9, p.K) + circ(128, 112, 9, p.K) + circ(152, 112, 9, p.K))
 
 
+def manufacturing(p):
+    return (rr(58, 120, 140, 70, 10, p.F) + poly([(58, 120), (92, 84), (92, 120)], p.F, 6) + poly([(98, 120), (132, 84), (132, 120)], p.F, 6)
+            + rr(160, 66, 26, 74, 8, p.L) + rr(72, 148, 20, 24, 4, p.K) + rr(104, 148, 20, 24, 4, p.K) + rr(136, 148, 20, 24, 4, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -233,6 +238,7 @@ ICONS = {
     "people": ("People", "#c2410c", people),
     "expenses": ("Expenses", "#b7791f", expenses),
     "helpdesk": ("Helpdesk", "#0369a1", helpdesk),
+    "manufacturing": ("Manufacturing", "#4d7c0f", manufacturing),
 }
 
 
