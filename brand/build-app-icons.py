@@ -187,6 +187,11 @@ def appointments(p):
             + rr(82, 118, 26, 22, 5, p.K) + rr(116, 118, 26, 22, 5, p.L) + rr(150, 118, 26, 22, 5, p.L) + rr(82, 150, 26, 22, 5, p.L) + rr(116, 150, 26, 22, 5, p.L))
 
 
+def todo(p):
+    return (rr(66, 56, 124, 144, 18, p.F) + line("M88 100L102 114L128 84", p.K, 12) + rr(138, 94, 36, 11, 5.5, p.L)
+            + line("M88 150L102 164L128 134", p.K, 12) + rr(138, 144, 36, 11, 5.5, p.L))
+
+
 def dashboards(p):
     return (rr(62, 62, 132, 132, 18, p.F) + rr(80, 142, 22, 34, 5, p.L) + rr(117, 114, 22, 62, 5, p.K) + rr(154, 92, 22, 84, 5, p.L)
             + rr(80, 80, 96, 9, 4.5, p.M))
@@ -334,6 +339,7 @@ ICONS = {
     "website": ("Website", "#0d9488", website),
     "dashboards": ("Dashboards", "#6d28d9", dashboards),
     "appointments": ("Appointments", "#0e7490", appointments),
+    "todo": ("To-do", "#16a34a", todo),
 }
 
 

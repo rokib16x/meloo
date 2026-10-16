@@ -6,7 +6,7 @@ export const SIGNUP_GROUPS: { title: string; apps: string[] }[] = [
   { title: "Money", apps: ["accounting", "billing", "assets", "approvals", "expenses"] },
   { title: "People", apps: ["hr", "payroll", "recruitment", "planning"] },
   { title: "Services", apps: ["projects", "helpdesk", "interior", "appointments"] },
-  { title: "Productivity", apps: ["contacts", "calendar", "notes", "documents", "knowledge", "sign", "dashboards"] },
+  { title: "Productivity", apps: ["contacts", "calendar", "notes", "documents", "knowledge", "sign", "dashboards", "todo"] },
 ];
 
 /** Modules that are offered through a business type, not on their own. */

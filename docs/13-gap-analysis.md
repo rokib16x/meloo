@@ -20,7 +20,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Manufacturing** | Partial: BOM, orders, availability, WIP | Partial production, planning board, subcontracting, OEE (work centres, routings, by-products, shop floor screen and unbuild are done) | P1 |
 | **Maintenance** | Done: equipment, requests, preventive plans | Spare parts, downtime and failure reports, meter-based plans | P3 |
 | **Quality** (commercial editions) | Partial: check points, checks on receipts, alerts raised by failed checks or by hand with root cause and corrective and preventive action | Checks on production and delivery, sampling, quality teams | P3 |
-| **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, to-do app, task from sale line (timer done) | P2 |
+| **Projects** | Done: projects, tasks, sub-tasks, stages, billing from time, task dependencies, milestones, reports | Recurring tasks, project updates, burndown and profitability, task from sale line (timer and a personal To-do app done) | P2 |
 | **Timesheets** | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
 | **Planning** (Enterprise) | Done, with shift templates applied over a range of days | Swap requests, availability, planning by project | P3 |
 | **HR** | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
