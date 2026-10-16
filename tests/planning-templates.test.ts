@@ -82,3 +82,12 @@ describe("shift templates", () => {
     expect(await listPlanRoles(boss)).toHaveLength(1); // the role stays
   });
 });
+
+describe("changing a shift", () => {
+  it("keeps its note when only the times change", async () => {
+    const { updateSlot } = await import("../modules/planning/service");
+    const s = await createSlot(boss, { employeeId: ann, startsAt: "2030-06-03T08:00:00Z", endsAt: "2030-06-03T12:00:00Z", note: "Bring the keys" });
+    const moved = await updateSlot(boss, s.id, { startsAt: "2030-06-03T09:00:00Z", endsAt: "2030-06-03T13:00:00Z" });
+    expect(moved.note).toBe("Bring the keys");
+  });
+});

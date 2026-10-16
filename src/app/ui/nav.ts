@@ -87,7 +87,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Reporting", groups: [{ heading: "Payslip analysis", items: [{ label: "By month", href: "/payroll/reports/month" }, { label: "By employee", href: "/payroll/reports/employee" }, { label: "By department", href: "/payroll/reports/department" }, { label: "By pay component", href: "/payroll/reports/component" }] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/payroll/setup" }] }] },
   ]),
-  "/quality": { icon: "quality", color: "#15803d", sections: [{ label: "Checks", href: "/quality" }, { label: "What to check", href: "/quality/points" }] },
+  "/quality": { icon: "quality", color: "#15803d", sections: [{ label: "Checks", href: "/quality" }, { label: "Alerts", href: "/quality/alerts" }, { label: "What to check", href: "/quality/points" }] },
   "/knowledge": { icon: "knowledge", color: "#0f766e", sections: [{ label: "Articles", href: "/knowledge" }] },
   "/documents": { icon: "documents", color: "#475569", sections: [{ label: "Documents", href: "/documents" }, { label: "Trash", href: "/documents/trash" }, { label: "Setup", href: "/documents/setup" }] },
   "/recruitment": withMenus("recruitment", "#be185d", [

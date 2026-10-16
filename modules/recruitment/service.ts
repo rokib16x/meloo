@@ -29,7 +29,7 @@ const friendly = (err: unknown): never => {
   throw err;
 };
 const optId = z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional();
-const text = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+const text = (max: number) => z.string().trim().max(max).optional().transform((v) => (v === undefined ? undefined : v || null));
 
 // ---------------------------------------------------------------- stages
 

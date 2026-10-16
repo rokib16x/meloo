@@ -103,3 +103,11 @@ describe("reminders", () => {
     await expect(createEvent(ann, { title: "x", startsAt: s, endsAt: at("2030-09-02", 10), reminderMinutes: 20000 })).rejects.toBeInstanceOf(UserError);
   });
 });
+
+describe("changing a meeting", () => {
+  it("keeps its location and description when only the title changes", async () => {
+    const e = await createEvent(ann, { title: "Planning", startsAt: at("2030-10-01", 9), endsAt: at("2030-10-01", 10), location: "Room 5", description: "Agenda attached" });
+    const after = await updateEvent(ann, e.id, { title: "Planning (renamed)" });
+    expect(after).toMatchObject({ title: "Planning (renamed)", location: "Room 5", description: "Agenda attached" });
+  });
+});

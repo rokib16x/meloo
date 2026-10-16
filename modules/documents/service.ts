@@ -62,7 +62,7 @@ const tagList = z.union([z.array(z.string()), z.string()]).transform((v) => [...
 const docInput = z.object({
   name: z.string().trim().min(1, "Give the document a name.").max(200),
   folderId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
-  description: z.string().trim().max(2000).optional().transform((v) => v || null),
+  description: z.string().trim().max(2000).optional().transform((v) => (v === undefined ? undefined : v || null)),
   tags: tagList,
 });
 export type DocInput = z.input<typeof docInput>;

@@ -47,7 +47,7 @@ Done: contracts, components, pay runs and payslips with unpaid leave, accounting
 
 ## Quality
 
-Done: check points, automatic checks on goods receipts that hold the receipt back, readings with limits, accept-anyway by a manager, pass rate. Missing: checks on production and deliveries, sampling, quality alerts and teams.
+Done: check points, automatic checks on goods receipts that hold the receipt back, readings with limits, accept-anyway by a manager, pass rate. Quality alerts (raised by a failed check or by hand, with stages and the root cause, corrective and preventive action needed to solve) are done. Missing: checks on production and deliveries, sampling, quality teams.
 
 ## Documents and knowledge
 

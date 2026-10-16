@@ -6,6 +6,7 @@ import { check, uuid } from "@/platform/data/validate";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
+import { raiseForFailedCheckTx } from "./alerts";
 
 const POINT = "quality.point";
 const CHECK = "quality.check";
@@ -131,7 +132,9 @@ export async function performCheck(ctx: Ctx, id: string, input: { result?: "pass
     }
     const note = (input.note ?? "").trim();
     if (state === "fail" && !note) throw new UserError("Say what was wrong.");
-    return updateRow<QCheck>(tx, ctx, catalogue, CHECK, id, { state, measured, note: note || null, accepted: false, accepted_by: null, checked_by: ctx.userId, checked_at: new Date().toISOString() });
+    const row = await updateRow<QCheck>(tx, ctx, catalogue, CHECK, id, { state, measured, note: note || null, accepted: false, accepted_by: null, checked_by: ctx.userId, checked_at: new Date().toISOString() });
+    if (state === "fail") await raiseForFailedCheckTx(tx, ctx, id);
+    return row;
   });
 }
 

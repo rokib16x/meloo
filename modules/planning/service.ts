@@ -42,7 +42,7 @@ const slotInput = z.object({
   employeeId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
   roleId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
   startsAt: stamp, endsAt: stamp,
-  note: z.string().trim().max(300).optional().transform((v) => v || null),
+  note: z.string().trim().max(300).optional().transform((v) => (v === undefined ? undefined : v || null)),
 });
 export type SlotInput = z.input<typeof slotInput>;
 
