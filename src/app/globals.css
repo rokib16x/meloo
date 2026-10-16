@@ -38,6 +38,21 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .sections a:hover { color: var(--text); background: var(--fill); }
 .sections a.on { color: var(--text); font-weight: 700; }
 .sections a.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--primary); border-radius: 2px 2px 0 0; }
+/* Dropdown menus in an app's top bar (ERP style: Operations > Transfers > Receipts). */
+.sections:has(.nav-menu) { overflow: visible; }
+.nav-menu { position: relative; display: flex; align-items: stretch; }
+.nav-menu-btn { all: unset; box-sizing: border-box; position: relative; padding: 0 12px; display: inline-flex; align-items: center; cursor: pointer; font: 600 0.8125rem var(--font-sans); color: var(--text-muted); white-space: nowrap; }
+.nav-menu-btn:hover, .nav-menu-btn.open { color: var(--text); background: var(--fill); }
+.nav-menu-btn.on { color: var(--text); font-weight: 700; }
+.nav-menu-btn.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--primary); border-radius: 2px 2px 0 0; }
+.nav-menu-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--focus) 70%, transparent); outline-offset: -2px; }
+.nav-panel { position: absolute; left: 0; top: calc(var(--topbar-h) - 4px); min-width: 220px; padding: 6px; display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); animation: materialize 120ms ease-out; z-index: 40; }
+.nav-group { display: grid; gap: 1px; }
+.nav-heading { padding: 6px 10px 2px; font: 700 0.6875rem var(--font-sans); letter-spacing: 0.02em; color: var(--text-muted); }
+.nav-group .nav-heading ~ a { padding-left: 18px; }
+.nav-panel a { display: block; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--text); font: 500 0.8125rem var(--font-sans); white-space: nowrap; }
+.nav-panel a:hover { background: var(--fill); text-decoration: none; }
+.nav-panel a.on { font-weight: 700; color: var(--primary); }
 .topbar-end { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .menu-wrap { position: relative; }
 .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 700; font-size: 0.6875rem; }

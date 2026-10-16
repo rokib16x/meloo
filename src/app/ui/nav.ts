@@ -1,8 +1,21 @@
 /** How each app looks in the launcher and which sections its top menu shows. Keyed by the route in the module's menu entry. */
+export interface NavLink { label: string; href: string }
+/** A top-bar menu: a plain link, or a dropdown whose items may sit under small headings (the ERP's "Operations > Transfers > Receipts"). */
+export interface NavMenu { label: string; href?: string; groups?: { heading?: string; items: NavLink[] }[] }
+
 export interface AppNav {
   icon: string;
   color: string;
-  sections: { label: string; href: string }[];
+  /** Every leaf link of the app, flat. Used for the active marker and the command palette. */
+  sections: NavLink[];
+  /** When present the top bar shows these menus instead of the flat sections. */
+  menus?: NavMenu[];
+}
+
+/** An app whose top bar has dropdown menus; `sections` is derived from them. */
+function withMenus(icon: string, color: string, menus: NavMenu[]): AppNav {
+  const sections = menus.flatMap((m) => (m.href ? [{ label: m.label, href: m.href }] : (m.groups ?? []).flatMap((g) => g.items)));
+  return { icon, color, menus, sections };
 }
 
 export const APP_NAV: Record<string, AppNav> = {
@@ -21,14 +34,20 @@ export const APP_NAV: Record<string, AppNav> = {
   "/helpdesk": { icon: "helpdesk", color: "#0369a1", sections: [{ label: "Overview", href: "/helpdesk" }, { label: "Tickets", href: "/helpdesk/tickets" }, { label: "Setup", href: "/helpdesk/setup" }] },
   "/manufacturing": { icon: "manufacturing", color: "#4d7c0f", sections: [{ label: "Orders", href: "/manufacturing" }, { label: "Bills of materials", href: "/manufacturing/boms" }] },
   "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
-  "/inventory": {
-    icon: "inventory",
-    color: "#c9731a",
-    sections: [
-      { label: "Stock", href: "/inventory" }, { label: "Receive", href: "/inventory/receive" }, { label: "Issue / move / count", href: "/inventory/move" },
-      { label: "History", href: "/inventory/history" }, { label: "Expiry", href: "/inventory/expiry" }, { label: "Reorder", href: "/inventory/reorder" }, { label: "Putaway", href: "/inventory/putaway" }, { label: "Counts", href: "/inventory/counts" }, { label: "Value", href: "/inventory/valuation" }, { label: "Locations", href: "/inventory/locations" },
-    ],
-  },
+  "/inventory": withMenus("inventory", "#c9731a", [
+    { label: "Overview", href: "/inventory" },
+    { label: "Operations", groups: [
+      { heading: "Transfers", items: [{ label: "Receipts", href: "/inventory/receipts" }, { label: "Deliveries", href: "/inventory/deliveries" }, { label: "Manufacturing", href: "/manufacturing" }] },
+      { heading: "Adjustments", items: [{ label: "Receive", href: "/inventory/receive" }, { label: "Issue / move / count", href: "/inventory/move" }, { label: "Physical inventory", href: "/inventory/counts" }] },
+      { heading: "Procurement", items: [{ label: "Replenishment", href: "/inventory/reorder" }] },
+    ] },
+    { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }, { label: "Lots / serial numbers", href: "/inventory/lots" }, { label: "Expiry", href: "/inventory/expiry" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "Stock", href: "/inventory/stock" }, { label: "Moves history", href: "/inventory/history" }, { label: "Valuation", href: "/inventory/valuation" }] }] },
+    { label: "Configuration", groups: [
+      { heading: "Warehouse management", items: [{ label: "Locations", href: "/inventory/locations" }, { label: "Putaway rules", href: "/inventory/putaway" }] },
+      { heading: "Products", items: [{ label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
+    ] },
+  ]),
   "/pos": { icon: "pos", color: "#2f9e44", sections: [{ label: "Registers", href: "/pos" }] },
   "/restaurant": { icon: "restaurant", color: "#e8590c", sections: [{ label: "Floor", href: "/restaurant" }, { label: "Kitchen", href: "/restaurant/kitchen" }, { label: "Menu setup", href: "/restaurant/menu" }] },
   "/retail": { icon: "retail", color: "#d9480f", sections: [{ label: "Price lists", href: "/retail" }, { label: "Barcodes", href: "/retail/barcodes" }, { label: "Promotions", href: "/retail/promos" }, { label: "Loyalty", href: "/retail/loyalty" }, { label: "Gift cards", href: "/retail/giftcards" }] },

@@ -5,7 +5,7 @@ import { deleteRow, getRow, insertRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, quantity, uuid } from "@/platform/data/validate";
 import { UserError, pgCode } from "@/platform/errors";
-import { assertCanCreateAt, assertRowAccess, type Ctx } from "@/platform/security/authorize";
+import { assertCan, assertCanCreateAt, assertRowAccess, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import { getSalesOrderTx, refreshSalesStatus } from "../sales/service";
 import { issueStockTx, mapStockError, type Location, type PickStrategy } from "../inventory/service";
@@ -144,5 +144,62 @@ export async function listDeliveries(ctx: Ctx, orderId: string): Promise<(Delive
       out.push({ ...d, lines: lines.rows });
     }
     return out;
+  });
+}
+
+export interface DeliveryListRow {
+  id: string;
+  number: string;
+  status: Delivery["status"];
+  created_at: string;
+  done_at: string | null;
+  order_id: string;
+  order_number: string;
+  customer_name: string;
+  location_name: string;
+  line_count: number;
+}
+
+/** Every delivery the person may see, newest first, for the Deliveries screen. */
+export async function listAllDeliveries(ctx: Ctx, f: { status?: Delivery["status"]; q?: string; limit?: number } = {}): Promise<DeliveryListRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "sales.order", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "sales.order", "read");
+    const params: unknown[] = [...scope.params];
+    const extra: string[] = [];
+    if (f.status) extra.push(`d.status = $${params.push(f.status)}`);
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      extra.push(`(d.number ILIKE ${p} OR o.number ILIKE ${p} OR c.name ILIKE ${p})`);
+    }
+    const { rows } = await tx.query(
+      `SELECT d.id, d.number, d.status, d.created_at::text AS created_at, d.done_at::text AS done_at, d.order_id, o.number AS order_number,
+              c.name AS customer_name, l.name AS location_name,
+              (SELECT count(*)::int FROM delivery_line dl WHERE dl.delivery_id = d.id) AS line_count
+         FROM delivery d
+         JOIN (SELECT * FROM sales_order WHERE ${scope.sql}) o ON o.id = d.order_id
+         JOIN party c ON c.id = o.customer_id
+         JOIN location l ON l.id = d.location_id
+        ${extra.length ? "WHERE " + extra.join(" AND ") : ""}
+        ORDER BY d.created_at DESC, d.id LIMIT ${Math.min(f.limit ?? 200, 500)}`,
+      params,
+    );
+    return rows as DeliveryListRow[];
+  });
+}
+
+/** The counts on the Delivery Orders card of the Inventory overview. */
+export async function deliverySummary(ctx: Ctx): Promise<{ toDeliver: number; waitingOrders: number; doneThisMonth: number }> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "sales.order", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "sales.order", "read");
+    const { rows } = await tx.query(
+      `SELECT count(*) FILTER (WHERE d.status = 'draft')::int AS to_deliver,
+              count(*) FILTER (WHERE d.status = 'done' AND d.done_at >= date_trunc('month', now()))::int AS done_month
+         FROM delivery d JOIN (SELECT * FROM sales_order WHERE ${scope.sql}) o ON o.id = d.order_id`,
+      scope.params,
+    );
+    const waiting = await tx.query(`SELECT count(*)::int AS n FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o WHERE o.status = 'confirmed'`, scope.params);
+    return { toDeliver: rows[0].to_deliver, waitingOrders: waiting.rows[0].n, doneThisMonth: rows[0].done_month };
   });
 }

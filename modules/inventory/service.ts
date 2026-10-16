@@ -724,3 +724,39 @@ export function consumeStockTx(tx: Tx, ctx: Ctx, input: Omit<z.input<typeof issu
 export function produceStockTx(tx: Tx, ctx: Ctx, input: Omit<z.input<typeof receiveInput>, "source">): Promise<Move> {
   return receiveStockTx(tx, ctx, { ...input, source: "production" });
 }
+
+export interface LotRow {
+  id: string;
+  code: string;
+  product_id: string;
+  product_name: string;
+  sku: string;
+  uom: string;
+  expiry_date: string | null;
+  received_on: string;
+  on_hand: string;
+}
+
+/** Batches with what is left of each, for the Lots / Serial Numbers screen. `onHand` keeps only batches with stock. */
+export async function lotsOverview(ctx: Ctx, f: { q?: string; onHand?: boolean; limit?: number } = {}): Promise<LotRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "inventory.balance", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "inventory.balance", "read");
+    const params: unknown[] = [...scope.params];
+    const extra: string[] = [];
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      extra.push(`(l.code ILIKE ${p} OR p.name ILIKE ${p} OR p.sku ILIKE ${p})`);
+    }
+    const { rows } = await tx.query(
+      `WITH b AS (SELECT lot_id, sum(qty) AS qty FROM stock_balance WHERE ${scope.sql} AND lot_id IS NOT NULL GROUP BY lot_id)
+       SELECT l.id, l.code, l.product_id, p.name AS product_name, p.sku, u.name AS uom, l.expiry_date::text AS expiry_date, l.received_on::text AS received_on,
+              coalesce(b.qty, 0)::text AS on_hand
+         FROM lot l JOIN product p ON p.id = l.product_id JOIN uom u ON u.id = p.uom_id LEFT JOIN b ON b.lot_id = l.id
+        WHERE ${f.onHand ? "coalesce(b.qty, 0) > 0" : "true"} ${extra.length ? "AND " + extra.join(" AND ") : ""}
+        ORDER BY l.received_on DESC, l.code LIMIT ${Math.min(f.limit ?? 200, 500)}`,
+      params,
+    );
+    return rows as LotRow[];
+  });
+}

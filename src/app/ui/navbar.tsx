@@ -21,15 +21,16 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
   const path = usePathname();
   const search = useSearchParams();
   const [open, setOpen] = useState<"apps" | "user" | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
   const ref = useRef<HTMLElement>(null);
   const current = appForPath(path);
   const app = current ? apps.find((a) => a.route === current) : undefined;
   const nav = current ? APP_NAV[current] ?? FALLBACK : FALLBACK;
 
-  useEffect(() => setOpen(null), [path]);
+  useEffect(() => { setOpen(null); setMenu(null); }, [path]);
   useEffect(() => {
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const away = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(null); setMenu(null); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); setMenu(null); } };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
@@ -64,9 +65,29 @@ export function Navbar({ apps, user, signOut }: { apps: NavApp[]; user: string |
         </Link>
         {user && (
           <nav className="sections" aria-label={t("Sections")}>
-            {nav.sections.map((s) => (
-              <Link key={s.href} href={s.href} className={active(s.href) ? "on" : ""} aria-current={active(s.href) ? "page" : undefined}>{t(s.label)}</Link>
-            ))}
+            {nav.menus
+              ? nav.menus.map((m) => {
+                  if (m.href) return <Link key={m.label} href={m.href} className={active(m.href) ? "on" : ""} aria-current={active(m.href) ? "page" : undefined}>{t(m.label)}</Link>;
+                  const here = (m.groups ?? []).some((g) => g.items.some((i) => active(i.href)));
+                  return (
+                    <div key={m.label} className="nav-menu">
+                      <button type="button" className={`nav-menu-btn${here ? " on" : ""}${menu === m.label ? " open" : ""}`} aria-haspopup="menu" aria-expanded={menu === m.label} onClick={() => setMenu(menu === m.label ? null : m.label)}>{t(m.label)}</button>
+                      {menu === m.label && (
+                        <div className="nav-panel" role="menu">
+                          {(m.groups ?? []).map((g, gi) => (
+                            <div key={gi} className="nav-group">
+                              {g.heading && <span className="nav-heading">{t(g.heading)}</span>}
+                              {g.items.map((i) => <Link key={i.href} href={i.href} role="menuitem" className={active(i.href) ? "on" : ""}>{t(i.label)}</Link>)}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              : nav.sections.map((s) => (
+                  <Link key={s.href} href={s.href} className={active(s.href) ? "on" : ""} aria-current={active(s.href) ? "page" : undefined}>{t(s.label)}</Link>
+                ))}
           </nav>
         )}
         <div className="topbar-end">

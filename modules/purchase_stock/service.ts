@@ -6,7 +6,7 @@ import { nextNumber } from "@/platform/data/numbering";
 import { check, optionalDate, quantity, uuid } from "@/platform/data/validate";
 import { UserError, pgCode } from "@/platform/errors";
 import { emit } from "@/platform/events";
-import { assertCanCreateAt, assertRowAccess, type Ctx } from "@/platform/security/authorize";
+import { assertCan, assertCanCreateAt, assertRowAccess, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import { getPurchaseOrderTx, refreshPurchaseStatus, type PurchaseOrder } from "../purchase/service";
 import { mapStockError, receiveStockTx, type Location } from "../inventory/service";
@@ -169,6 +169,67 @@ export async function listReceipts(ctx: Ctx, orderId: string): Promise<(Receipt 
       out.push({ ...r, lines: lines.rows });
     }
     return out;
+  });
+}
+
+export interface ReceiptListRow {
+  id: string;
+  number: string;
+  status: Receipt["status"];
+  created_at: string;
+  done_at: string | null;
+  order_id: string;
+  order_number: string;
+  supplier_name: string;
+  location_name: string;
+  line_count: number;
+  late: boolean;
+}
+
+/** Every receipt the person may see, newest first, for the Receipts screen. */
+export async function listAllReceipts(ctx: Ctx, f: { status?: Receipt["status"]; q?: string; limit?: number } = {}): Promise<ReceiptListRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "purchase.order", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "purchase.order", "read");
+    const params: unknown[] = [...scope.params];
+    const extra: string[] = [];
+    if (f.status) extra.push(`r.status = $${params.push(f.status)}`);
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      extra.push(`(r.number ILIKE ${p} OR o.number ILIKE ${p} OR s.name ILIKE ${p})`);
+    }
+    const { rows } = await tx.query(
+      `SELECT r.id, r.number, r.status, r.created_at::text AS created_at, r.done_at::text AS done_at, r.order_id, o.number AS order_number,
+              s.name AS supplier_name, l.name AS location_name,
+              (SELECT count(*)::int FROM receipt_line rl WHERE rl.receipt_id = r.id) AS line_count,
+              (r.status = 'draft' AND o.expected_date IS NOT NULL AND o.expected_date < current_date) AS late
+         FROM receipt r
+         JOIN (SELECT * FROM purchase_order WHERE ${scope.sql}) o ON o.id = r.order_id
+         JOIN party s ON s.id = o.supplier_id
+         JOIN location l ON l.id = r.location_id
+        ${extra.length ? "WHERE " + extra.join(" AND ") : ""}
+        ORDER BY r.created_at DESC, r.id LIMIT ${Math.min(f.limit ?? 200, 500)}`,
+      params,
+    );
+    return rows as ReceiptListRow[];
+  });
+}
+
+/** The counts on the Receipts card of the Inventory overview. */
+export async function receiptSummary(ctx: Ctx): Promise<{ toReceive: number; late: number; waitingOrders: number; doneThisMonth: number }> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "purchase.order", "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, "purchase.order", "read");
+    const { rows } = await tx.query(
+      `SELECT count(*) FILTER (WHERE r.status = 'draft')::int AS to_receive,
+              count(*) FILTER (WHERE r.status = 'draft' AND o.expected_date < current_date)::int AS late,
+              count(*) FILTER (WHERE r.status = 'done' AND r.done_at >= date_trunc('month', now()))::int AS done_month
+         FROM receipt r JOIN (SELECT * FROM purchase_order WHERE ${scope.sql}) o ON o.id = r.order_id`,
+      scope.params,
+    );
+    const waiting = await tx.query(`SELECT count(*)::int AS n FROM (SELECT * FROM purchase_order WHERE ${scope.sql}) o WHERE o.status = 'confirmed'`, scope.params);
+    const r = rows[0];
+    return { toReceive: r.to_receive, late: r.late, waitingOrders: waiting.rows[0].n, doneThisMonth: r.done_month };
   });
 }
 
