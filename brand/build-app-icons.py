@@ -192,6 +192,11 @@ def discuss(p):
             + rr(150, 130, 60, 56, 18, p.L) + poly([(190, 180), (190, 208), (170, 184)], p.L, 6))
 
 
+def mail(p):
+    return (rr(58, 78, 140, 100, 16, p.F) + poly([(66, 92), (128, 140), (190, 92)], p.K, 4, None, 0) + line("M66 92L128 140L190 92", p.K, 9)
+            + rr(150, 150, 62, 44, 14, p.L) + line("M164 172L178 184L200 160", p.F, 8))
+
+
 def todo(p):
     return (rr(66, 56, 124, 144, 18, p.F) + line("M88 100L102 114L128 84", p.K, 12) + rr(138, 94, 36, 11, 5.5, p.L)
             + line("M88 150L102 164L128 134", p.K, 12) + rr(138, 144, 36, 11, 5.5, p.L))
@@ -346,6 +351,7 @@ ICONS = {
     "appointments": ("Appointments", "#0e7490", appointments),
     "todo": ("To-do", "#16a34a", todo),
     "discuss": ("Discuss", "#714b67", discuss),
+    "mail": ("Inbound mail", "#0f766e", mail),
 }
 
 

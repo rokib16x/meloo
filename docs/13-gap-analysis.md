@@ -38,7 +38,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Subscriptions** | Done, with close reasons and a churn report (revenue won and lost per month, and why customers leave) | Renewal and upsell, payment tokens | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
 | **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Google and Outlook sync (repeating meetings, mailed reminders and the Appointments booking pages are done) | P2 |
-| **Discuss and mail** | Partial: chatter, activities, Discuss app with public and private channels and direct messages (unread counts, refresh every few seconds) | Mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists, file sharing and reactions in chat | P1 |
+| **Discuss and mail** | Partial: chatter, activities, inbound mail addresses that make tickets and leads, Discuss app with public and private channels and direct messages (unread counts, refresh every few seconds) | Mail templates by model, tracking of opens, mailing lists, file sharing and reactions in chat | P1 |
 | **Email marketing** | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
 | **SMS** | Missing | Gateway and templates, marketing SMS | P2 |
@@ -104,7 +104,7 @@ Meloo's tenant, outlet, role and record-rule model already matches Salesforce's 
 Each step is one tested slice, in this order. Order follows what unlocks the most.
 
 1. ~~Automation actions (field update, email, webhook)~~ done; still to do: create-record action and mail templates by model.
-2. Mail gateway (inbound aliases to lead, ticket, applicant) and tracking.
+2. ~~Mail gateway: inbound addresses to ticket and lead (Postmark, Mailgun and SendGrid style posts), replies added to the ticket they name~~ done; still to do: applicant, tracking of opens, outbound mail from an address.
 3. ~~Calendar and meetings~~ done, with repeating meetings, reminders and bookable appointment pages.
 4. ~~Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment~~ done; still to do: payment tokens, refunds, more gateways.
 5. ~~OAuth client credentials for the API, password policy and session timeout~~ done; still to do: SSO (OIDC, SAML), authorization-code with PKCE, atomic batch endpoint.
