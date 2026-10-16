@@ -60,7 +60,7 @@ describe("schema rules every module must follow", () => {
     // Business tables (those with tenant_id) created by a module must be listed in ownedTables,
     // except platform tables from `base`.
     const declared = new Set([...catalogue.modules.values()].flatMap((m) => [...(m.ownedTables ?? []), ...(m.appendOnlyTables ?? [])]));
-    const platform = new Set(["tenant", "app_user", "perm_group", "perm_group_implies", "role", "role_group", "user_role", "acl", "record_rule", "menu", "module_state", "module_data", "audit_log", "session", "outlet", "doc_sequence", "applied_bundle", "password_reset", "outbox", "user_totp", "user_recovery_code", "job", "job_schedule", "file", "api_idempotency", "record_note", "record_activity", "custom_field", "custom_value", "field_rule", "automation_rule", "saved_search", "webhook", "api_token", "mail_template", "report_subscription"]);
+    const platform = new Set(["tenant", "app_user", "perm_group", "perm_group_implies", "role", "role_group", "user_role", "acl", "record_rule", "menu", "module_state", "module_data", "audit_log", "session", "outlet", "doc_sequence", "applied_bundle", "password_reset", "outbox", "user_totp", "user_recovery_code", "job", "job_schedule", "file", "api_idempotency", "record_note", "record_activity", "custom_field", "custom_value", "field_rule", "automation_rule", "saved_search", "api_event", "webhook", "api_token", "mail_template", "report_subscription"]);
     const rows = await withAdmin(async (tx) =>
       (
         await tx.query(`

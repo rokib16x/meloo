@@ -1,5 +1,8 @@
 /** Bangla for the platform screens. Keys are the English texts used in the screens; keep {placeholders} exactly. */
 export const platform: Record<string, string> = {
+  "Areas": "এলাকা",
+  "Everything you can use": "আপনি যা ব্যবহার করতে পারেন সব",
+  "Limit to these areas (none ticked: everything you can use)": "শুধু এই এলাকায় সীমিত করুন (কিছু না বাছলে: আপনি যা ব্যবহার করতে পারেন সব)",
   "Invitation queued. They will get an email with a link to set their password (see Settings → Outbox).": "আমন্ত্রণ সারিতে রাখা হয়েছে। তিনি পাসওয়ার্ড ঠিক করার লিংকসহ একটি ইমেইল পাবেন (সেটিংস → আউটবক্স দেখুন)।",
   "Password reset. They must choose a new one when they sign in, and were signed out everywhere.": "পাসওয়ার্ড রিসেট হয়েছে। সাইন ইন করার সময় তাঁকে নতুন পাসওয়ার্ড বেছে নিতে হবে, এবং সব জায়গা থেকে তাঁকে সাইন আউট করা হয়েছে।",
   "Two-factor removed. They were signed out and can set it up again.": "টু-ফ্যাক্টর সরানো হয়েছে। তাঁকে সাইন আউট করা হয়েছে এবং তিনি আবার চালু করতে পারবেন।",

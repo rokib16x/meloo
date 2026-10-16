@@ -1,3 +1,4 @@
+import { areaOf, readFeed } from "./events";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import "@modules/index";
@@ -92,6 +93,7 @@ function checkIfMatch(req: Request, version: string | null): void {
 }
 
 async function visible(s: Session, r: ApiResource): Promise<boolean> {
+  if (s.areas.length > 0 && !s.areas.includes(areaOf(r.entity))) return false;
   return withTenant(s.tenantId, (tx) => can(tx, s, catalogue, r.entity, "read"));
 }
 
@@ -121,6 +123,14 @@ export async function handle(req: Request, segments: string[]): Promise<Response
       const mine: ApiResource[] = [];
       for (const r of allResources()) if (await visible(s, r)) mine.push(r);
       return json(openApi(mine, url.origin));
+    }
+    if (a === "events") {
+      if (req.method !== "GET") throw new ApiError(405, "bad_request", "The events feed is read-only.");
+      const after = url.searchParams.get("after");
+      const n = after === "latest" ? "latest" : Number(after ?? 0);
+      if (n !== "latest" && !(Number.isInteger(n) && n >= 0)) throw new ApiError(400, "bad_request", "after must be an event number or 'latest'.");
+      const lim = url.searchParams.get("limit");
+      return json(await readFeed(s, { after: n, limit: lim ? Number(lim) : undefined, type: url.searchParams.get("type") ?? undefined }));
     }
     if (a === "meta" && b === "resources") {
       if (!c) {

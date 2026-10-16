@@ -214,7 +214,7 @@ export async function createTokenAction(_p: Result, form: FormData): Promise<Res
   const t = await getT();
   const a = await actor();
   try {
-    const token = await createApiToken(a, str(form, "name"), str(form, "scope") === "write" ? "write" : "read");
+    const token = await createApiToken(a, str(form, "name"), str(form, "scope") === "write" ? "write" : "read", ids(form, "areas"));
     return { ok: true, message: t("Copy it now, it is not shown again: {token}", { token }) };
   } catch (err) {
     return failure(err);

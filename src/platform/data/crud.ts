@@ -31,7 +31,14 @@ function tableOf(cat: Catalogue, entity: string): string {
   return `"${table}"`;
 }
 
+const EVENT_NAME: Record<string, string> = { create: "created", update: "updated", delete: "deleted" };
+
 async function audit(tx: Tx, ctx: Ctx, action: string, entity: string, id: string, detail: object = {}): Promise<void> {
+  // The change feed (GET /api/v1/events) sees the same writes the audit trail does.
+  if (EVENT_NAME[action]) {
+    const fields = (detail as { fields?: string[] }).fields ?? null;
+    await tx.query("INSERT INTO api_event (tenant_id, type, entity, record_id, actor_id, fields) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, `${entity}.${EVENT_NAME[action]}`, entity, id, ctx.userId, fields]);
+  }
   await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,$3,$4,$5,$6)", [
     ctx.tenantId,
     ctx.userId,
