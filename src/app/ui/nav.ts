@@ -37,6 +37,10 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Requests", groups: [{ items: [{ label: "Open requests", href: "/maintenance" }, { label: "All requests", href: "/maintenance?all=1" }, { label: "My requests", href: "/maintenance?mine=1" }] }] },
     { label: "Equipment", href: "/maintenance/equipment" },
   ]),
+  "/sign": withMenus("sign", "#4f46e5", [
+    { label: "Requests", href: "/sign" },
+    { label: "New request", href: "/sign/new" },
+  ]),
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
   "/crm": withMenus("crm", "#8a3ffc", [
     { label: "Sales", groups: [{ items: [{ label: "Pipeline", href: "/crm" }, { label: "New lead", href: "/crm/new" }, { label: "Duplicates", href: "/crm/duplicates" }, { label: "Customers", href: "/contacts" }] }] },
