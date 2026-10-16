@@ -21,6 +21,10 @@ export async function findTenantId(slug: string): Promise<string | null> {
   });
 }
 
+export async function findTenantSlug(tenantId: string): Promise<string | null> {
+  return withAdmin(async (tx) => ((await tx.query("SELECT slug FROM tenant WHERE id = $1", [tenantId])).rows[0]?.slug as string | undefined) ?? null);
+}
+
 export async function createUser(tenantId: string, input: { email: string; name: string }): Promise<string> {
   return withTenant(tenantId, async (tx) => {
     const r = await tx.query("INSERT INTO app_user (tenant_id, email, name) VALUES ($1,$2,$3) RETURNING id", [tenantId, input.email.trim().toLowerCase(), input.name]);

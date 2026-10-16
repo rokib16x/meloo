@@ -45,7 +45,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Events** (`event*`, `website_event*`) | Partial: events, public registration, ticket codes, check-in | Paid tickets, booths, tracks, badges | P3 |
 | **Surveys** (`survey`) | Partial: questions, public link, results | Scoring, certification, branching | P3 |
 | **Social marketing** (`social_media`, Enterprise `social`) | Missing | Posting and statistics | P3 |
-| **Website** (`website`, `website_blog`, `website_forum`, `website_form`, `website_links`) | Missing | Page builder, blog, forum, forms to lead or ticket, SEO | P2 |
+| **Website** (`website`, `website_blog`, `website_forum`, `website_form`, `website_links`) | Partial: pages, blog, contact form | Page builder, forum, forms to lead or ticket, SEO, custom domains | P2 |
 | **eCommerce** (`website_sale*`) | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
 | **eLearning** (`website_slides*`) | Missing | Courses, quizzes, certificates | P3 |
 | **Live chat** (`im_livechat`) | Missing | Visitor chat, operators, chatbot, rating | P2 |
@@ -117,6 +117,6 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 12. Helpdesk depth: ~~canned responses, merge~~ done; still to do: working-hours calendar, escalation, ratings; live chat.
 13. Report and dashboard builder, graph view; custom objects and record types.
 14. ~~Share links for documents, sign~~ done; ~~knowledge revisions~~ done, templates still to do.
-15. Website, blog, forms; eCommerce on top of payments and delivery.
+15. ~~Website, blog, contact form~~ done; eCommerce on top of payments and delivery still to do.
 16. Email marketing, SMS, surveys; then events, rental, maintenance, lunch, eLearning.
 17. Territories, forecast rollups, field service, partner portal.

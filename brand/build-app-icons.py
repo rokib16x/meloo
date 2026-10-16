@@ -273,6 +273,11 @@ def sign(p):
             + poly([(120, 178), (176, 122), (192, 138), (136, 194)], p.K, 6) + poly([(112, 200), (120, 178), (136, 194)], p.K, 4))
 
 
+def website(p):
+    return (circ(128, 128, 70, p.F) + rr(58, 124, 140, 8, 0, p.K) + rr(124, 58, 8, 140, 0, p.K)
+            + '<ellipse cx="128" cy="128" rx="30" ry="70" fill="none" stroke="%s" stroke-width="8"/>' % p.K)
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -316,6 +321,7 @@ ICONS = {
     "events": ("Events", "#ea580c", events),
     "maintenance": ("Maintenance", "#475569", maintenance),
     "sign": ("Sign", "#4f46e5", sign),
+    "website": ("Website", "#0d9488", website),
 }
 
 
