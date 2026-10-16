@@ -141,7 +141,7 @@ export const APP_NAV: Record<string, AppNav> = {
     ] }] },
     { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }, { label: "What to buy", href: "/purchase/suggestions" }] }] },
     { label: "Reporting", groups: [{ items: [
-      { label: "Purchases", href: "/purchase/reports/month" }, { label: "Buyers", href: "/purchase/reports/buyer" }, { label: "Products", href: "/purchase/reports/product" }, { label: "Suppliers", href: "/purchase/reports/supplier" },
+      { label: "Purchases", href: "/purchase/reports/month" }, { label: "Buyers", href: "/purchase/reports/buyer" }, { label: "Products", href: "/purchase/reports/product" }, { label: "Suppliers", href: "/purchase/reports/supplier" }, { label: "Supplier performance", href: "/purchase/reports/vendors" },
     ] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Supplier prices", href: "/purchase/prices" }, { label: "Units", href: "/catalog/units" }] }] },
   ]),

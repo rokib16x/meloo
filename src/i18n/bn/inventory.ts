@@ -332,4 +332,13 @@ export const inventory: Record<string, string> = {
   "What is the problem?": "সমস্যাটা কী?",
   "What stops it happening again (preventive action)": "আবার ঘটা ঠেকাতে কী করা হবে (প্রতিরোধমূলক ব্যবস্থা)",
   "What was done about it (corrective action)": "এ নিয়ে কী করা হয়েছে (সংশোধনমূলক ব্যবস্থা)",
+  "Supplier performance": "সরবরাহকারীর কর্মক্ষমতা",
+  "An order is on time when its first goods receipt was done on or before the expected date. Orders without an expected date count only for the quantity.": "অর্ডার সময়মতো ধরা হয় যদি প্রথম পণ্য গ্রহণ প্রত্যাশিত তারিখে বা তার আগে হয়। প্রত্যাশিত তারিখ ছাড়া অর্ডার শুধু পরিমাণের হিসাবে ধরা হয়।",
+  "Orders received": "গ্রহণ করা অর্ডার",
+  "With a promised date": "প্রতিশ্রুত তারিখসহ",
+  "On time": "সময়মতো",
+  "On time %": "সময়মতো %",
+  "Average days late": "গড় দেরি (দিন)",
+  "Quantity received %": "পাওয়া পরিমাণ %",
+  "Nothing received yet.": "এখনো কিছু পাওয়া যায়নি।",
 };

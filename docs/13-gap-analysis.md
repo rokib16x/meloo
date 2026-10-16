@@ -15,7 +15,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Loyalty and coupons** | Partial: POS points, gift cards, coupons | Same programmes on sales orders and the shop | P2 |
 | **CRM** | Done: leads, pipeline, teams, lost reasons, tags, forecast | Lead scoring and assignment rules, email-to-lead gateway, lead mining and enrich, duplicate merge, partner grading | P1 |
 | **Contacts** | Done | Geolocation, address autocomplete, duplicate detection and merge | P2 |
-| **Purchase** | Done: RFQ, comparison, receipts, billing | Blanket orders and calls for tender (requisition), alternatives, vendor rating, dropship | P2 |
+| **Purchase** | Done: RFQ, comparison, receipts, billing | Blanket orders and calls for tender (requisition), alternatives, dropship (a supplier performance report, on time and quantity received, is done) | P2 |
 | **Inventory** | Done: locations, lots, serials, counts, valuation (average), landed cost, reorder, putaway | Multi-step routes, removal rules (FIFO/FEFO/LIFO), packages and pallets, FIFO and standard costing, barcode screens (GS1), batch and wave picking, dropship, repairs, shipping carriers | P1 |
 | **Manufacturing** | Partial: BOM, orders, availability, WIP | Partial production, planning board, subcontracting, OEE (work centres, routings, by-products, shop floor screen and unbuild are done) | P1 |
 | **Maintenance** | Done: equipment, requests, preventive plans | Spare parts, downtime and failure reports, meter-based plans | P3 |
