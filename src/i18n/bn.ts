@@ -241,5 +241,6 @@ import { calendar } from "./bn/calendar";
 import { surveys } from "./bn/surveys";
 import { marketing } from "./bn/marketing";
 import { events } from "./bn/events";
+import { maintenance } from "./bn/maintenance";
 
-export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing, ...events };
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing, ...events, ...maintenance };

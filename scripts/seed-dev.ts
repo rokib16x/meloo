@@ -41,7 +41,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm", "projects", "hr", "expenses", "helpdesk", "manufacturing", "subscriptions", "recruitment", "documents", "knowledge", "quality", "payroll", "planning", "calendar", "surveys", "marketing", "events"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm", "projects", "hr", "expenses", "helpdesk", "manufacturing", "subscriptions", "recruitment", "documents", "knowledge", "quality", "payroll", "planning", "calendar", "surveys", "marketing", "events", "maintenance"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -83,7 +83,7 @@ async function main() {
   await assignRole(tenantId, owner, "Projects Manager");
   await assignRole(tenantId, owner, "HR Officer");
   await assignRole(tenantId, owner, "Approvals Manager");
-  for (const r of ["Expenses Officer", "Helpdesk Manager", "Manufacturing Manager", "Subscriptions Manager", "Recruitment Manager", "Documents Manager", "Knowledge Manager", "Quality Manager", "Payroll Manager", "Planner", "Calendar Manager", "Surveys Manager", "Marketing Manager", "Events Manager"]) await assignRole(tenantId, owner, r);
+  for (const r of ["Expenses Officer", "Helpdesk Manager", "Manufacturing Manager", "Subscriptions Manager", "Recruitment Manager", "Documents Manager", "Knowledge Manager", "Quality Manager", "Payroll Manager", "Planner", "Calendar Manager", "Surveys Manager", "Marketing Manager", "Events Manager", "Maintenance Manager"]) await assignRole(tenantId, owner, r);
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
     { name: "Burger Barn", isCustomer: true, phone: "+8801711000002", city: "Chattogram" },

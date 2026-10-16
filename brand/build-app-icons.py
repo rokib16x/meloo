@@ -263,6 +263,11 @@ def events(p):
             + rr(150, 110, 8, 72, 4, p.K) + circ(100, 144, 16, p.L))
 
 
+def maintenance(p):
+    return (poly([(70, 176), (150, 96), (170, 116), (90, 196)], p.F, 8) + circ(166, 90, 34, p.F) + circ(176, 80, 16, p.K) + rr(150, 60, 40, 22, 6, p.K)
+            + circ(88, 178, 8, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -304,6 +309,7 @@ ICONS = {
     "surveys": ("Surveys", "#0891b2", surveys),
     "marketing": ("Email Marketing", "#db2777", marketing),
     "events": ("Events", "#ea580c", events),
+    "maintenance": ("Maintenance", "#475569", maintenance),
 }
 
 
