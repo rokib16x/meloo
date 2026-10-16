@@ -1,162 +1,172 @@
 import Link from "next/link";
 import { BUNDLES } from "../bundles";
 import { getT } from "@/i18n/server";
-import { AppIcon } from "./ui/icons";
 import { LanguageSwitch } from "./ui/language-switch";
 
-/** The apps, grouped by what they are for. Each line says what the app does in a few words. */
-const LANES: { title: string; blurb: string; color: string; apps: { icon: string; name: string; text: string }[] }[] = [
+/** What the apps cover, grouped the way a shop thinks about its day. Each line says what the app is for. */
+const INDEX: { title: string; apps: [string, string][] }[] = [
   {
-    title: "Sell", blurb: "From the first quote to the last receipt.", color: "#ff6b57",
+    title: "Selling",
     apps: [
-      { icon: "sales", name: "Sales", text: "Quotes, templates and orders." },
-      { icon: "pos", name: "Point of sale", text: "A fast till that works offline." },
-      { icon: "restaurant", name: "Restaurant", text: "Tables, tabs and kitchen tickets." },
-      { icon: "retail", name: "Retail", text: "Barcodes, price lists, gift cards." },
-      { icon: "pharmacy", name: "Pharmacy", text: "Batches, expiry and prescriptions." },
-      { icon: "chain", name: "Chain", text: "Many outlets, one menu." },
+      ["Sales", "Quotes, templates and orders"],
+      ["Point of sale", "A till that keeps working offline"],
+      ["Restaurant", "Tables, tabs and kitchen tickets"],
+      ["Retail", "Barcodes, price lists, gift cards"],
+      ["Pharmacy", "Batches, expiry and prescriptions"],
+      ["Chain", "Many outlets from one menu"],
     ],
   },
   {
-    title: "Stock and buy", blurb: "Know what you have and where it is.", color: "#5b4bdb",
+    title: "Stock and buying",
     apps: [
-      { icon: "catalog", name: "Products", text: "Variants, units, serial numbers." },
-      { icon: "inventory", name: "Inventory", text: "Batches, counts, reorder points." },
-      { icon: "purchase", name: "Purchasing", text: "Orders, price requests, receipts." },
-      { icon: "imports", name: "Imports", text: "Letters of credit and landed cost." },
-      { icon: "coldstorage", name: "Cold storage", text: "Rented space billed by weight." },
-      { icon: "fleet", name: "Fleet", text: "Vans, trips and crew pay." },
+      ["Products", "Variants, units, serial numbers"],
+      ["Inventory", "Batches, counts, reorder points"],
+      ["Purchasing", "Orders, price requests, receipts"],
+      ["Imports", "Letters of credit and landed cost"],
+      ["Cold storage", "Rented space billed by weight"],
+      ["Fleet", "Vans, trips and crew pay"],
     ],
   },
   {
-    title: "Money and control", blurb: "Every figure traces back to a document.", color: "#0f8f6f",
+    title: "Money",
     apps: [
-      { icon: "billing", name: "Invoicing", text: "Invoices, payments, reminders." },
-      { icon: "accounting", name: "Accounting", text: "Ledger, currencies, bank matching." },
-      { icon: "contacts", name: "Contacts", text: "Customers, suppliers, portal." },
-      { icon: "assets", name: "Assets", text: "Depreciation done for you." },
-      { icon: "approvals", name: "Approvals", text: "Big amounts need a second pair of eyes." },
-      { icon: "coldchain", name: "Cold chain reports", text: "Profit per van, per room, per line." },
+      ["Invoicing", "Invoices, payments, reminders"],
+      ["Accounting", "Ledger, currencies, bank matching"],
+      ["Contacts", "Customers, suppliers, portal"],
+      ["Assets", "Depreciation worked out for you"],
+      ["Approvals", "A second person for big amounts"],
+      ["Cold chain reports", "Profit per van, room and line"],
     ],
   },
 ];
 
-/** The front page people see before they sign in: one idea, shown working, then the apps and the kinds of business. */
+/** Things the system does on purpose, stated as plainly as they are true. */
+const DETAILS: [string, string][] = [
+  ["Exact money", "Amounts are kept as exact decimals and added up in the database, never in the browser, so a total is the same wherever you see it."],
+  ["Mistakes are reversed, not erased", "A posted entry cannot be edited. You reverse it with a new entry, and both stay on the record."],
+  ["Companies are separated in the database", "Each company's rows are walled off by the database itself, not only by the application on top of it."],
+  ["The till does not stop for the internet", "Sales rung up offline are kept on the device and sent when the connection returns. Each one is recorded once."],
+  ["Every change has a name and a time", "Open any invoice, order, contact or product and see who did what to it, and when."],
+  ["English and Bangla", "Every screen is in both languages. Numbers keep Western digits so a ledger is never ambiguous."],
+];
+
+/** The page people see before they sign in. It leads with the product's own paperwork instead of a slogan and a stock illustration. */
 export async function Landing() {
   const t = await getT();
   return (
     <div className="land">
-      <div className="land-hero-wrap">
-        <header className="land-nav">
-          <Link href="/" className="land-brand" aria-label="Meloo">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/meloo-lockup-white.svg" alt="Meloo" />
-          </Link>
-          <nav aria-label={t("Sections")}>
-            <a href="#apps">{t("Apps")}</a>
-            <a href="#industries">{t("Industries")}</a>
-            <a href="#why">{t("Why Meloo")}</a>
-          </nav>
-          <div className="land-end">
-            <LanguageSwitch />
-            <Link href="/login" className="land-link">{t("Sign in")}</Link>
-          </div>
-        </header>
+      <header className="land-nav">
+        <Link href="/" className="land-brand" aria-label="Meloo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/meloo-lockup.svg" alt="Meloo" />
+        </Link>
+        <nav aria-label={t("Sections")}>
+          <a href="#covers">{t("What it covers")}</a>
+          <a href="#kinds">{t("Kinds of business")}</a>
+          <a href="#details">{t("Details")}</a>
+        </nav>
+        <div className="land-end">
+          <LanguageSwitch />
+          <Link href="/login" className="land-signin">{t("Sign in")}</Link>
+        </div>
+      </header>
 
-        <section className="land-hero">
-          <div>
-            <p className="land-eyebrow">{t("Business software for shops, kitchens, pharmacies and studios")}</p>
-            <h1>{t("One sale.")} <em>{t("Every record updated.")}</em></h1>
-            <p className="land-lede">{t("Ring up a sale and the stock, the books and the customer's account follow in the same moment. No copying between systems, nothing to reconcile at night.")}</p>
-            <div className="land-actions">
-              <Link href="/login" className="btn lg land-cta">{t("Open Meloo")}</Link>
-              <a href="#apps" className="btn lg land-ghost">{t("See what is inside")}</a>
-            </div>
-            <div className="land-facts">
-              <div><strong>20+</strong><span>{t("apps that share one set of records")}</span></div>
-              <div><strong>8</strong><span>{t("ready-made kinds of business")}</span></div>
-              <div><strong>EN · বাং</strong><span>{t("every screen in both languages")}</span></div>
-            </div>
+      <section className="land-hero">
+        <div className="land-copy">
+          <h1>{t("Sell it once. Meloo does the paperwork.")}</h1>
+          <p>{t("Ring up a sale and the stock, the books and the customer's account are updated in the same step. These three pieces of paper are what that looks like, with real account codes.")}</p>
+          <div className="land-actions">
+            <Link href="/login" className="land-button">{t("Sign in to your company")}</Link>
+            <a href="#covers" className="land-textlink">{t("See what it covers")}</a>
           </div>
+        </div>
 
-          <div className="flow" aria-label={t("What happens when you sell something")}>
-            <div className="flow-card">
-              <small>{t("Sale R-00042")}</small>
-              <div className="flow-row"><span>2 × {t("Cola")}</span><b>160.00</b></div>
-              <div className="flow-row"><span>1 × {t("Chicken wings")}</span><b>480.00</b></div>
-              <div className="flow-row total"><span>{t("Paid in cash")}</span><b>736.00</b></div>
-            </div>
-            <div className="flow-card">
-              <small>{t("Stock")}</small>
-              <div className="flow-row"><span>{t("Cola")}</span><b>−2</b></div>
-              <div className="flow-row"><span>{t("Chicken wings")}</span><b>−1</b></div>
-              <span className="flow-ok">✓ {t("Taken from the oldest batch first")}</span>
-            </div>
-            <div className="flow-card">
-              <small>{t("Books")}</small>
-              <div className="flow-row"><span>{t("Cash")}</span><b>+736.00</b></div>
-              <div className="flow-row"><span>{t("Sales and VAT")}</span><b>−736.00</b></div>
-              <span className="flow-ok">✓ {t("Balanced and posted")}</span>
-            </div>
-          </div>
-        </section>
-      </div>
+        <div className="desk" aria-label={t("A sale, the stock movement and the journal entry it creates")}>
+          <article className="paper memo">
+            <header><b>Meloo</b><span>{t("Gulshan outlet")}</span></header>
+            <p className="meta">{t("Cash memo")} R-00042 · 16 Oct 2026 · 14:07</p>
+            <dl>
+              <div><dt>2 × {t("Cola 250 ml")}</dt><dd>160.00</dd></div>
+              <div><dt>1 × {t("Chicken wings 1 kg")}</dt><dd>480.00</dd></div>
+              <div className="sub"><dt>{t("VAT 15%")}</dt><dd>96.00</dd></div>
+              <div className="total"><dt>{t("Total, paid in cash")}</dt><dd>736.00</dd></div>
+            </dl>
+          </article>
 
-      <section className="land-section" id="apps">
-        <p className="land-kicker">{t("The apps")}</p>
-        <h2 className="land-h2">{t("Switch on the ones you need")}</h2>
-        <p className="land-sub">{t("Each app does one job well and shares its records with the others. Leave the rest off; add them when you grow.")}</p>
-        <div className="lanes">
-          {LANES.map((lane) => (
-            <article key={lane.title} className="lane" style={{ ["--lane" as string]: lane.color }}>
-              <h3>{t(lane.title)}</h3>
-              <p>{t(lane.blurb)}</p>
+          <article className="paper stock">
+            <h2>{t("Stock movement")}</h2>
+            <table>
+              <thead><tr><th>{t("Product")}</th><th>{t("Batch")}</th><th>{t("Qty")}</th></tr></thead>
+              <tbody>
+                <tr><td>{t("Cola 250 ml")}</td><td>B-0912</td><td>−2</td></tr>
+                <tr><td>{t("Chicken wings 1 kg")}</td><td>B-0877</td><td>−1</td></tr>
+              </tbody>
+            </table>
+            <p className="meta">{t("Each batch is the oldest one that has not expired.")}</p>
+          </article>
+
+          <article className="paper journal">
+            <h2>{t("Journal entry")} POS/2026-00117</h2>
+            <table>
+              <thead><tr><th>{t("Account")}</th><th>{t("Debit")}</th><th>{t("Credit")}</th></tr></thead>
+              <tbody>
+                <tr><td>1000 {t("Cash in hand")}</td><td>736.00</td><td></td></tr>
+                <tr><td>4000 {t("Sales of goods")}</td><td></td><td>640.00</td></tr>
+                <tr><td>2100 {t("VAT payable")}</td><td></td><td>96.00</td></tr>
+              </tbody>
+              <tfoot><tr><td>{t("Total")}</td><td>736.00</td><td>736.00</td></tr></tfoot>
+            </table>
+            <span className="stamp" aria-hidden="true">{t("Posted")}</span>
+          </article>
+        </div>
+      </section>
+
+      <section className="land-block" id="covers">
+        <h2>{t("What it covers")}</h2>
+        <p className="land-intro">{t("Switch on the apps you need. They share one set of records, so nothing is typed twice.")}</p>
+        <div className="index">
+          {INDEX.map((g) => (
+            <div key={g.title}>
+              <h3>{t(g.title)}</h3>
               <ul>
-                {lane.apps.map((a) => (
-                  <li key={a.icon}>
-                    <AppIcon name={a.icon} size={40} />
-                    <div><strong>{t(a.name)}</strong><span>{t(a.text)}</span></div>
-                  </li>
+                {g.apps.map(([name, text]) => (
+                  <li key={name}><span>{t(name)}</span><i aria-hidden="true" /><span className="what">{t(text)}</span></li>
                 ))}
               </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="land-block split" id="kinds">
+        <div>
+          <h2>{t("Kinds of business")}</h2>
+          <p className="land-intro">{t("Choose yours and Meloo switches on the right apps and roles, with sample data if you want it.")}</p>
+        </div>
+        <div className="kinds">
+          {BUNDLES.map((b) => (
+            <article key={b.id}>
+              <h3>{t(b.label)}</h3>
+              <p>{t(b.description)}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="land-section" id="industries">
-        <p className="land-kicker">{t("Industries")}</p>
-        <h2 className="land-h2">{t("Set up for the way you work")}</h2>
-        <p className="land-sub">{t("Pick your kind of business and Meloo switches on the right apps and roles, with sample data if you like.")}</p>
-        <div className="rows">
-          {BUNDLES.map((b, i) => (
-            <Link href="/login" key={b.id} className="row">
-              <span className="no">{String(i + 1).padStart(2, "0")}</span>
-              <h3>{t(b.label)}</h3>
-              <p>{t(b.tagline)}</p>
-              <span className="arrow" aria-hidden="true">→</span>
-            </Link>
+      <section className="land-block" id="details">
+        <h2>{t("Details we care about")}</h2>
+        <dl className="details">
+          {DETAILS.map(([head, text]) => (
+            <div key={head}><dt>{t(head)}</dt><dd>{t(text)}</dd></div>
           ))}
-        </div>
+        </dl>
       </section>
 
-      <section className="land-section" id="why">
-        <p className="land-kicker">{t("Why Meloo")}</p>
-        <h2 className="land-h2">{t("Built to be trusted with the books")}</h2>
-        <p className="land-sub">{t("Boring in the right places.")}</p>
-        <div className="land-why">
-          <div className="why"><h3>{t("Everything connects")}</h3><p>{t("A sale updates stock, the books and the customer's account in one step. No copying between systems.")}</p></div>
-          <div className="why"><h3>{t("Your company's data stays yours")}</h3><p>{t("Every company is walled off in the database itself, every change is logged, and who may see what is yours to set.")}</p></div>
-          <div className="why"><h3>{t("Works in English and Bangla")}</h3><p>{t("Every screen is in both languages, with the till working even when the internet drops.")}</p></div>
-        </div>
+      <section className="land-close">
+        <p>{t("Already have a company here?")}</p>
+        <Link href="/login" className="land-button">{t("Sign in to your company")}</Link>
       </section>
-
-      <section className="land-band">
-        <h2>{t("Start with one app. Grow into the rest.")}</h2>
-        <p>{t("Sign in to your company, or ask your administrator for an invitation.")}</p>
-        <Link href="/login" className="btn lg land-cta">{t("Open Meloo")}</Link>
-      </section>
-      <footer className="land-foot"><span>© Meloo</span><Link href="/login">{t("Sign in")}</Link></footer>
+      <footer className="land-foot"><span>Meloo</span><span>{t("Business software for shops, kitchens, pharmacies and studios")}</span></footer>
     </div>
   );
 }

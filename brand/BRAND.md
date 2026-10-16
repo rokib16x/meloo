@@ -84,3 +84,10 @@ One system for every app, built with the logo-design skill's rules: a squircle t
 ## Screens
 
 The interface follows the conventions of office systems such as ERP and SAP rather than a consumer app: a solid top bar with the app's sections as tabs and a search/jump box (Ctrl or Cmd + K); a bordered control bar above each list; dense lists with a sticky look, small type and tabular numbers; label-above forms that use two columns when there is room; a status pipeline on documents; and an Activity trail (who did what, when) under every record. Small radii (4 to 8 px), one-pixel borders, almost no shadow; colour is for meaning. Light and dark themes both exist; the user menu offers Auto, Light and Dark.
+
+
+## The public front page (and the choices behind it)
+
+Research (2026 B2B design write-ups and "AI slop" audits) agreed on two things. What is losing: indigo or purple gradients, glows and glass, the centred hero with a pill badge and two buttons, three identical rounded cards, eyebrow labels, numbered markers on content that is not a sequence, arrows on every link, invented statistics, and slogans built on "Not X. Y.". What is working: leading with the real product (real screens, real data), typography doing the structural work, a restrained palette with colour kept for meaning, a little deliberate imperfection, and one purposeful moment of motion instead of fades on everything.
+
+So the page is drawn from the product's own world: paper vouchers on a desk. The hero shows a cash memo, the stock movement and the journal entry it creates, with real account codes and arithmetic that adds up, and a rubber stamp that lands once. Ink, paper, a pale desk and one accent (stamp red). Headings in Familjen Grotesk, body in Satoshi, figures in JetBrains Mono. The app list is a ledger-style index with dotted leaders, the business types are written out in full sentences, and the closing section lists specific things the system does (exact money, reversals instead of edits, database-level separation of companies, an offline till) rather than adjectives. Nothing on it is a statistic we cannot back.
