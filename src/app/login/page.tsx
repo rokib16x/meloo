@@ -17,6 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {sp.reset && <p className="badge ok msg" role="status">{t("Your password was changed. Sign in with the new one.")}</p>}
       <LoginForm demo={process.env.NODE_ENV === "production" ? undefined : { company: DEMO_COMPANY, password: DEV_PASSWORD, accounts: DEMO_ACCOUNTS }} />
       <p className="muted"><Link href="/login/forgot">{t("Forgot your password?")}</Link></p>
+      <p className="muted">{t("New here?")} <Link href="/signup">{t("Create a company")}</Link></p>
     </AuthShell>
   );
 }

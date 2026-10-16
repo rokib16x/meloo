@@ -70,6 +70,7 @@ export async function Landing() {
         <div className="land-end">
           <LanguageSwitch />
           <Link href="/login" className="land-signin">{t("Sign in")}</Link>
+          <Link href="/signup" className="land-button">{t("Try it free")}</Link>
         </div>
       </header>
 
@@ -78,7 +79,8 @@ export async function Landing() {
           <h1>{t("Sell it once. Meloo does the paperwork.")}</h1>
           <p>{t("Ring up a sale and the stock, the books and the customer's account are updated in the same step. These three pieces of paper are what that looks like, with real account codes.")}</p>
           <div className="land-actions">
-            <Link href="/login" className="land-button">{t("Sign in to your company")}</Link>
+            <Link href="/signup" className="land-button">{t("Try it free")}</Link>
+            <Link href="/login" className="land-textlink">{t("Sign in to your company")}</Link>
             <a href="#covers" className="land-textlink">{t("See what it covers")}</a>
           </div>
         </div>
@@ -166,7 +168,8 @@ export async function Landing() {
 
       <section className="land-close">
         <p>{t("Already have a company here?")}</p>
-        <Link href="/login" className="land-button">{t("Sign in to your company")}</Link>
+        <Link href="/signup" className="land-button">{t("Try it free")}</Link>
+            <Link href="/login" className="land-textlink">{t("Sign in to your company")}</Link>
       </section>
       <footer className="land-foot"><span>Meloo</span><span>{t("Business software for shops, kitchens, pharmacies and studios")}</span></footer>
     </div>

@@ -66,6 +66,15 @@ export async function changeOwnPassword(user: SessionUser, current: string, next
   }
 }
 
+/** Open a session for someone the sign-up flow has just created and verified (their email code stands in for the password check). */
+export async function openSessionForNewUser(tenantId: string, userId: string): Promise<Login> {
+  return withTenant(tenantId, async (tx) => {
+    const u = (await tx.query("SELECT id, name, email, must_change_password FROM app_user WHERE id = $1", [userId])).rows[0];
+    if (!u) throw new Error("Unknown user");
+    return openSession(tx, tenantId, u);
+  });
+}
+
 export type LoginResult = { kind: "session"; login: Login } | { kind: "second_factor"; challenge: string };
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 

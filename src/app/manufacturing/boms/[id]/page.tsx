@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getBom } from "@modules/manufacturing/service";
-import { listOperations, listWorkCenters } from "@modules/manufacturing/routing";
+import { listByProducts, listOperations, listWorkCenters } from "@modules/manufacturing/routing";
 import { listProducts } from "@modules/catalog/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -9,7 +9,7 @@ import { userCan } from "../../../ui/can";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { BomForm } from "../../bom-form";
-import { deleteBomAction, saveBomAction, saveOperationsAction, toggleBomAction } from "../../actions";
+import { deleteBomAction, saveBomAction, saveByProductsAction, saveOperationsAction, toggleBomAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,8 @@ export default async function BomPage({ params }: { params: Promise<{ id: string
   const s = await requireSession();
   const t = await getT();
   const bom = await getBom(s, id).catch(() => notFound());
-  const [{ rows }, canEdit, canDelete, ops, centers] = await Promise.all([listProducts(s, { pageSize: 500 }), userCan(s, "manufacturing.bom", "write"), userCan(s, "manufacturing.bom", "delete"), listOperations(s, id), listWorkCenters(s)]);
+  const [{ rows }, canEdit, canDelete, ops, centers, byProducts] = await Promise.all([listProducts(s, { pageSize: 500 }), userCan(s, "manufacturing.bom", "write"), userCan(s, "manufacturing.bom", "delete"), listOperations(s, id), listWorkCenters(s), listByProducts(s, id)]);
+  const plainGoods = rows.filter((p) => p.kind === "goods" && p.tracking === "none" && p.id !== bom.product_id);
   const goods = rows.filter((p) => p.kind === "goods").map((p) => ({ id: p.id, name: p.name, sku: p.sku }));
   const idField = <input type="hidden" name="id" value={bom.id} />;
   const right = { textAlign: "right" } as const;
@@ -55,6 +56,27 @@ export default async function BomPage({ params }: { params: Promise<{ id: string
         </Form></div>
       ) : (
         <div className="scroll"><table className="data"><thead><tr><th>{t("Operation")}</th><th>{t("Work center")}</th><th style={right}>{t("Minutes for one batch")}</th></tr></thead><tbody>{ops.map((o) => <tr key={o.id}><td>{o.seq}. {o.name}</td><td>{o.work_center_name}</td><td className="num" style={right}>{Number(o.minutes)}</td></tr>)}{ops.length === 0 && <tr><td colSpan={3} className="muted">{t("No operations.")}</td></tr>}</tbody></table></div>
+      )}
+      <h2>{t("By-products")}</h2>
+      <p className="muted">{t("Extra products this bill also yields. Each takes a share of the cost of the parts; the rest goes to the main product.")}</p>
+      {canEdit ? (
+        <div className="card"><Form action={saveByProductsAction} submit={t("Save by-products")}>
+          <input type="hidden" name="id" value={bom.id} />
+          <div className="scroll"><table className="data">
+            <thead><tr><th>{t("Product")}</th><th style={right}>{t("Quantity per batch")}</th><th style={right}>{t("Share of the cost %")}</th></tr></thead>
+            <tbody>
+              {[...byProducts.map((b) => ({ product: b.product_id, qty: String(Number(b.qty)), share: String(Number(b.cost_share_pct)) })), { product: "", qty: "", share: "" }, { product: "", qty: "", share: "" }].map((b, i) => (
+                <tr key={i}>
+                  <td><select name="bpProduct" defaultValue={b.product} aria-label={t("Product")}><option value="">—</option>{plainGoods.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}</select></td>
+                  <td><input name="bpQty" defaultValue={b.qty} inputMode="decimal" aria-label={t("Quantity per batch")} style={{ textAlign: "right", width: 100 }} /></td>
+                  <td><input name="bpShare" defaultValue={b.share} inputMode="decimal" aria-label={t("Share of the cost %")} style={{ textAlign: "right", width: 100 }} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </Form></div>
+      ) : (
+        <div className="scroll"><table className="data"><thead><tr><th>{t("Product")}</th><th style={right}>{t("Quantity per batch")}</th><th style={right}>{t("Share of the cost %")}</th></tr></thead><tbody>{byProducts.map((b) => <tr key={b.id}><td>{b.product_name}</td><td className="num" style={right}>{Number(b.qty)}</td><td className="num" style={right}>{Number(b.cost_share_pct)}</td></tr>)}{byProducts.length === 0 && <tr><td colSpan={3} className="muted">{t("None.")}</td></tr>}</tbody></table></div>
       )}
     </main>
   );

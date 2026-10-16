@@ -9,7 +9,7 @@ import { assertCan, assertCanActAt, canActAt, scopedWhere, type Ctx } from "@/pl
 import { catalogue } from "../index";
 import { consumeStockTx, mapStockError, produceStockTx, type Location } from "../inventory/service";
 import type { Product } from "../catalog/service";
-import { assertWorkOrdersDoneTx, createWorkOrdersTx } from "./routing";
+import { assertWorkOrdersDoneTx, byProductsForOrderTx, createWorkOrdersTx } from "./routing";
 
 const BOM = "manufacturing.bom";
 const ORDER = "manufacturing.order";
@@ -247,8 +247,16 @@ export async function produceOrder(ctx: Ctx, id: string, extra: { lotCode?: stri
       for (const m of moves) costs.push((await tx.query("SELECT ($1::numeric * $2::numeric)::text AS c", [m.qty, m.unit_cost])).rows[0].c);
     }
     const total = (await tx.query("SELECT COALESCE(sum(x::numeric), 0)::numeric(20,2)::text AS t FROM unnest($1::text[]) x", [costs])).rows[0].t as string;
-    const unit = (await tx.query("SELECT round($1::numeric / $2::numeric, 6)::text AS u", [total, o.qty])).rows[0].u as string;
+    // By-products take their share of the cost; the main product carries the rest. Together they add up to the cost of the parts.
+    const bys = await byProductsForOrderTx(tx, o);
+    const shareTotal = bys.reduce((n, b) => n + Number(b.cost_share_pct), 0);
+    const mainCost = (await tx.query("SELECT round($1::numeric * (100 - $2::numeric) / 100, 2)::text AS c", [total, String(shareTotal)])).rows[0].c as string;
+    const unit = (await tx.query("SELECT round($1::numeric / $2::numeric, 6)::text AS u", [mainCost, o.qty])).rows[0].u as string;
     await produceStockTx(tx, ctx, { productId: o.product_id, toLocationId: o.location_id, qty: o.qty, unitCost: unit, lotCode, expiryDate: expiry, refType: "mrp_order", refId: id, note: `Made by ${o.number}` });
+    for (const b of bys) {
+      const byUnit = (await tx.query("SELECT round($1::numeric * $2::numeric / 100 / $3::numeric, 6)::text AS u", [total, b.cost_share_pct, b.qty])).rows[0].u as string;
+      await produceStockTx(tx, ctx, { productId: b.product_id, toLocationId: o.location_id, qty: b.qty, unitCost: byUnit, refType: "mrp_order", refId: id, note: `By-product of ${o.number}` });
+    }
     await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'manufacturing.produce','manufacturing.order',$3,$4)", [ctx.tenantId, ctx.userId, id, JSON.stringify({ qty: o.qty, totalCost: total })]);
     const row = await updateRow<Order>(tx, ctx, catalogue, ORDER, id, { state: "done", done_at: new Date().toISOString(), total_cost: total, lot_code: lotCode ?? null, expiry_date: expiry ?? null });
     // What the parts cost is shown only to people who may see costs.

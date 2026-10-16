@@ -204,3 +204,50 @@ export async function productionReport(ctx: Ctx, f: { by: ProductionBy; days?: n
     return rows.map((r) => (showCost ? r : { ...r, parts_cost: null })) as ProductionReportRow[];
   });
 }
+
+// ---------------------------------------------------------------- by-products
+
+export interface ByProduct { id: string; product_id: string; sku: string; product_name: string; qty: string; cost_share_pct: string }
+
+export async function listByProducts(ctx: Ctx, bomId: string): Promise<ByProduct[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await getRow(tx, ctx, catalogue, BOM, bomId);
+    return (await tx.query("SELECT b.id, b.product_id, p.sku, p.name AS product_name, b.qty::text, b.cost_share_pct::text FROM mrp_bom_byproduct b JOIN product p ON p.id = b.product_id WHERE b.bom_id = $1 ORDER BY p.name", [bomId])).rows as ByProduct[];
+  });
+}
+
+const byInput = z.array(z.object({
+  productId: uuid("Choose the by-product."),
+  qty: z.string().trim().regex(/^\d+(\.\d{1,6})?$/, "Enter the quantity as a number.").refine((v) => Number(v) > 0, "The quantity must be more than zero."),
+  costSharePct: z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter the share of the cost as a percentage.").refine((v) => Number(v) <= 100, "A share can't be more than 100%.").optional(),
+})).max(10);
+
+/** Replace a bill's by-products. Each takes a percentage of the parts' cost; together they must leave something for the main product. Batch-tracked goods can't be by-products. */
+export async function saveByProducts(ctx: Ctx, bomId: string, raw: z.input<typeof byInput>): Promise<ByProduct[]> {
+  const rows = check(byInput, raw, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, BOM, "write");
+    const bom = await getRow<{ product_id: string }>(tx, ctx, catalogue, BOM, bomId);
+    const seen = new Set<string>();
+    let share = 0;
+    for (const r of rows) {
+      if (seen.has(r.productId)) throw new UserError("A by-product can be listed only once.");
+      seen.add(r.productId);
+      if (r.productId === bom.product_id) throw new UserError("The main product can't also be its own by-product.");
+      const p = (await tx.query("SELECT name, kind, tracking FROM product WHERE id = $1", [r.productId])).rows[0];
+      if (!p) throw new UserError("That by-product doesn't exist.");
+      if (p.kind !== "goods") throw new UserError(`${p.name} is a service, so it can't be a by-product.`);
+      if (p.tracking !== "none") throw new UserError(`${p.name} is tracked by batch, so it can't be a by-product.`);
+      share += Number(r.costSharePct ?? "0");
+    }
+    if (share >= 100) throw new UserError("The by-products' shares must leave part of the cost for the main product (under 100% in total).");
+    await tx.query("DELETE FROM mrp_bom_byproduct WHERE bom_id = $1", [bomId]);
+    for (const r of rows) await tx.query("INSERT INTO mrp_bom_byproduct (tenant_id, bom_id, product_id, qty, cost_share_pct) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, bomId, r.productId, r.qty, r.costSharePct ?? "0"]);
+  });
+  return listByProducts(ctx, bomId);
+}
+
+/** What the by-products of this order's bill yield for the quantity ordered, with each share of the cost. Used when the order is made. */
+export async function byProductsForOrderTx(tx: Tx, order: { bom_id: string; qty: string }): Promise<{ product_id: string; qty: string; cost_share_pct: string }[]> {
+  return (await tx.query("SELECT b.product_id, round(b.qty * $2::numeric / m.qty_produced, 6)::text AS qty, b.cost_share_pct::text FROM mrp_bom_byproduct b JOIN mrp_bom m ON m.id = b.bom_id WHERE b.bom_id = $1", [order.bom_id, order.qty])).rows as { product_id: string; qty: string; cost_share_pct: string }[];
+}

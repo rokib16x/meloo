@@ -67,4 +67,9 @@ export const manufacturing: Record<string, string> = {
   "Work center report": "ওয়ার্ক সেন্টার প্রতিবেদন",
   "Work centers": "ওয়ার্ক সেন্টার",
   "Work orders": "ওয়ার্ক অর্ডার",
+  "By-products": "উপজাত পণ্য",
+  "Extra products this bill also yields. Each takes a share of the cost of the parts; the rest goes to the main product.": "এই তালিকা থেকে অতিরিক্ত যে পণ্য পাওয়া যায়। প্রতিটি উপকরণের খরচের একটি অংশ নেয়; বাকিটা মূল পণ্যের।",
+  "Quantity per batch": "প্রতি ব্যাচে পরিমাণ",
+  "Save by-products": "উপজাত পণ্য সংরক্ষণ করুন",
+  "Share of the cost %": "খরচের অংশ %",
 };

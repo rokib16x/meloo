@@ -2,7 +2,7 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "manufacturing",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "Manufacturing",
   category: "Operations",
   application: true,
@@ -13,7 +13,7 @@ export default defineModule({
     "manufacturing.work_center": { table: "mrp_work_center", shared: true },
     "manufacturing.work_order": { table: "mrp_work_order", shared: true },
   },
-  ownedTables: ["mrp_work_order", "mrp_operation", "mrp_work_center", "mrp_order_line", "mrp_order", "mrp_bom_line", "mrp_bom"],
+  ownedTables: ["mrp_bom_byproduct", "mrp_work_order", "mrp_operation", "mrp_work_center", "mrp_order_line", "mrp_order", "mrp_bom_line", "mrp_bom"],
   groups: [
     { key: "manufacturing.reader", label: "Manufacturing: Read only", implies: ["inventory.reader"], scopable: true },
     { key: "manufacturing.user", label: "Manufacturing: Operator (confirm and make orders)", implies: ["manufacturing.reader", "inventory.user"] },

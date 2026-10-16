@@ -49,3 +49,23 @@ export async function AuthShell({ title, lead, children }: { title: string; lead
     </div>
   );
 }
+
+/** The same header and desk without the sheet and side stage, for pages that need the whole width (sign-up). */
+export async function AuthShellFrame({ children }: { children: React.ReactNode }) {
+  const t = await getT();
+  return (
+    <div className="land auth">
+      <header className="land-nav">
+        <Link href="/" className="land-brand" aria-label="Meloo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/meloo-lockup.svg" alt="Meloo" />
+        </Link>
+        <div className="land-end">
+          <Link href="/login" className="auth-back">{t("Sign in")}</Link>
+          <LanguageSwitch />
+        </div>
+      </header>
+      <main className="su-main">{children}</main>
+    </div>
+  );
+}

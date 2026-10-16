@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelOrder, confirmOrder, createBom, createOrder, deleteBom, deleteOrder, produceOrder, setBomActive, updateBom } from "@modules/manufacturing/service";
-import { deleteWorkCenter, finishWorkOrder, saveOperations, saveWorkCenter, startWorkOrder } from "@modules/manufacturing/routing";
+import { deleteWorkCenter, finishWorkOrder, saveByProducts, saveOperations, saveWorkCenter, startWorkOrder } from "@modules/manufacturing/routing";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -109,4 +109,14 @@ export async function finishWorkOrderAction(_p: Result, f: FormData): Promise<Re
   const s = await requireSession();
   const t = await getT();
   return run(() => finishWorkOrder(s, str(f, "id"), str(f, "minutes")), t("Finished."));
+}
+
+export async function saveByProductsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const ids = f.getAll("bpProduct").map(String);
+  const qtys = f.getAll("bpQty").map(String);
+  const shares = f.getAll("bpShare").map(String);
+  const rows = ids.map((productId, i) => ({ productId, qty: (qtys[i] ?? "").trim(), costSharePct: (shares[i] ?? "").trim() || undefined })).filter((r) => r.productId && r.qty);
+  return run(() => saveByProducts(s, str(f, "id"), rows), t("Saved."));
 }
