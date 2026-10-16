@@ -249,6 +249,11 @@ def calendar(p):
             + rr(80, 122, 22, 18, 5, p.L) + rr(117, 122, 22, 18, 5, p.L) + circ(168, 131, 15, p.K) + rr(80, 152, 22, 18, 5, p.L) + rr(117, 152, 22, 18, 5, p.L))
 
 
+def surveys(p):
+    return (rr(70, 62, 116, 140, 16, p.F) + rr(104, 50, 48, 26, 8, p.L) + rr(88, 104, 18, 14, 4, p.K) + rr(114, 106, 54, 10, 5, p.L)
+            + rr(88, 134, 18, 14, 4, p.K) + rr(114, 136, 54, 10, 5, p.L) + rr(88, 164, 18, 14, 4, p.K) + rr(114, 166, 40, 10, 5, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -287,6 +292,7 @@ ICONS = {
     "payroll": ("Payroll", "#9a3412", payroll),
     "planning": ("Planning", "#4338ca", planning),
     "calendar": ("Calendar", "#a21caf", calendar),
+    "surveys": ("Surveys", "#0891b2", surveys),
 }
 
 

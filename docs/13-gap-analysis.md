@@ -43,7 +43,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
 | **SMS** (`sms`, `sms_twilio`, `*_sms`) | Missing | Gateway and templates, marketing SMS | P2 |
 | **Events** (`event*`, `website_event*`) | Missing | Events, tickets, registration, booths, tracks, badges, check-in | P3 |
-| **Surveys** (`survey`) | Missing | Questions, scoring, certification, public link | P2 |
+| **Surveys** (`survey`) | Partial: questions, public link, results | Scoring, certification, branching | P3 |
 | **Social marketing** (`social_media`, Enterprise `social`) | Missing | Posting and statistics | P3 |
 | **Website** (`website`, `website_blog`, `website_forum`, `website_form`, `website_links`) | Missing | Page builder, blog, forum, forms to lead or ticket, SEO | P2 |
 | **eCommerce** (`website_sale*`) | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
