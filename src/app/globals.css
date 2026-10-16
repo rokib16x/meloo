@@ -670,3 +670,11 @@ label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0
 .sbar-fav { display: inline-flex; gap: 2px; }
 .sbar-save { display: grid; gap: 6px; margin-top: 8px; }
 .sbar-save input[type="text"], .sbar-save input:not([type]) { min-width: 0; }
+
+/* Documents: folder column beside the list. */
+.doc-layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.doc-side { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.doc-side a { padding: 6px 8px; border-radius: 6px; text-decoration: none; }
+.doc-side a.on, .doc-side a:hover { background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
+.doc-side h4 { margin: 10px 8px 2px; }
+@media (max-width: 720px) { .doc-layout { grid-template-columns: 1fr; } }

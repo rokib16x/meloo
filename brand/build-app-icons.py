@@ -220,6 +220,11 @@ def recruitment(p):
             + circ(176, 150, 28, p.L) + line("M164 150L173 159L190 140", p.K, 9))
 
 
+def documents(p):
+    return (poly([(78, 56), (150, 56), (184, 90), (184, 200), (78, 200)], p.F, 8)
+            + poly([(150, 56), (150, 90), (184, 90)], p.L, 4) + rr(98, 118, 66, 10, 5, p.K) + rr(98, 142, 66, 10, 5, p.K) + rr(98, 166, 40, 10, 5, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -252,6 +257,7 @@ ICONS = {
     "manufacturing": ("Manufacturing", "#4d7c0f", manufacturing),
     "subscriptions": ("Subscriptions", "#7c3aed", subscriptions),
     "recruitment": ("Recruitment", "#be185d", recruitment),
+    "documents": ("Documents", "#475569", documents),
 }
 
 
