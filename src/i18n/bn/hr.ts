@@ -188,4 +188,13 @@ export const hr: Record<string, string> = {
   "Earning": "আয়",
   "Pay component": "বেতনের উপাদান",
   "Payslip analysis": "পে-স্লিপ বিশ্লেষণ",
+  "A plan adds some days of a kind of leave every month for each person who has worked long enough. Months that were missed are made up, and a month is never credited twice.": "একটি পরিকল্পনা যথেষ্ট সময় কাজ করা প্রত্যেকের জন্য প্রতি মাসে কিছু দিন ছুটি যোগ করে। বাদ পড়া মাস পূরণ হয়, এবং কোনো মাস দুবার জমা হয় না।",
+  "Credit what is due now": "এখন যা পাওনা তা জমা করুন",
+  "Credited so far: {n}": "এ পর্যন্ত জমা হয়েছে: {n}",
+  "Credited {n} times.": "{n} বার জমা হয়েছে।",
+  "Days each month": "প্রতি মাসে দিন",
+  "Kind of leave": "ছুটির ধরন",
+  "Leave that builds up": "যে ছুটি জমতে থাকে",
+  "Starts earning after (months of service)": "জমা শুরু হয় (চাকরির মাস পরে)",
+  "days a month": "দিন প্রতি মাসে",
 };

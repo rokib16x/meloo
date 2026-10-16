@@ -77,6 +77,7 @@ import "./projects_billing/hooks";
 import "./expenses_accounting/hooks";
 import "./subscriptions/jobs";
 import "./maintenance/jobs";
+import "./hr/jobs";
 import "./documents/jobs";
 import "./quality/hooks";
 import "./payroll_accounting/hooks";

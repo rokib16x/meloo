@@ -24,7 +24,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Timesheets** (`hr_timesheet`, `hr_timesheet_attendance`, `project_timesheet_holidays`) | Done: lines, billing | Timer, weekly grid, approval, attendance comparison | P2 |
 | **Planning** (Enterprise) | Done | Templates, swap requests, availability, planning by project | P3 |
 | **HR** (`hr`, `hr_skills`, `hr_work_entry`, `hr_calendar`, `hr_presence`) | Done: employees, departments, jobs, leaves, attendance | Skills and resume, org chart, work entries, contracts history, onboarding and offboarding, employee documents | P2 |
-| **Time off** (`hr_holidays`) | Done | Accrual plans, public holidays, mandatory days, approval chains | P2 |
+| **Time off** (`hr_holidays`) | Done, with monthly accrual plans | Carry-over limits, mandatory days, approval chains | P3 |
 | **Attendance** (`hr_attendance`) | Done | Kiosk and badge mode, geolocation, overtime rules | P3 |
 | **Expenses** (`hr_expense`) | Done | Receipt OCR, per-diem, policy limits, card feeds | P3 |
 | **Payroll** (Enterprise) | Done: contracts, runs, slips, accounting | Tax slabs, overtime and attendance pay, loans, payslip email, bank files, end-of-service | P2 |

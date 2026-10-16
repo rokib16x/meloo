@@ -10,7 +10,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "hr",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "People",
   category: "People",
   application: true,
@@ -26,7 +26,7 @@ export default defineModule({
     "hr.leave": { table: "hr_leave", shared: true },
     "hr.attendance": { table: "hr_attendance", shared: true },
   },
-  ownedTables: ["hr_attendance", "hr_leave", "hr_holiday", "hr_allocation", "hr_leave_type", "hr_employee_private", "hr_employee", "hr_job", "hr_department", "hr_setting"],
+  ownedTables: ["hr_accrual_run", "hr_accrual_plan", "hr_attendance", "hr_leave", "hr_holiday", "hr_allocation", "hr_leave_type", "hr_employee_private", "hr_employee", "hr_job", "hr_department", "hr_setting"],
   groups: [
     { key: "hr.user", label: "People: Employee (directory, own time off)", implies: ["base.user"] },
     { key: "hr.approver", label: "People: Team lead (decides time off of their team)", implies: ["hr.user"] },

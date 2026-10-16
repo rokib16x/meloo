@@ -6,6 +6,7 @@ import {
   addHoliday, cancelLeave, createAllocation, createEmployee, decideLeave, deleteAllocation, deleteDepartment, deleteEmployee, deleteHoliday, deleteJob, requestLeave, saveDepartment, saveJob,
   saveLeaveType, savePrivate, setEmployeeState, setWeekend, updateEmployee, type EmployeeInput,
 } from "@modules/hr/service";
+import { deleteAccrualPlan, runAccrualsNow, saveAccrualPlan } from "@modules/hr/accrual";
 import { addAttendance, checkIn, checkOut, deleteAttendance, setWorkHours } from "@modules/hr/attendance";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -151,4 +152,26 @@ export async function setWorkHoursAction(_p: Result, f: FormData): Promise<Resul
   const s = await requireSession();
   const t = await getT();
   return run(() => setWorkHours(s, Number(str(f, "hours"))), t("Saved."));
+}
+
+export async function saveAccrualPlanAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveAccrualPlan(s, { id: String(f.get("id") ?? "") || undefined, name: String(f.get("name") ?? ""), typeId: String(f.get("typeId") ?? ""), daysPerMonth: String(f.get("daysPerMonth") ?? ""), afterMonths: String(f.get("afterMonths") ?? "") || 0, startsOn: String(f.get("startsOn") ?? ""), ...(f.has("id") ? { isActive: f.get("isActive") === "on" } : {}) }), t("Saved."));
+}
+export async function deleteAccrualPlanAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteAccrualPlan(s, String(f.get("id") ?? "")), t("Deleted."));
+}
+export async function runAccrualsAction(_p: Result, _f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    const n = await runAccrualsNow(s);
+    revalidatePath("/hr", "layout");
+    return { ok: true, message: t("Credited {n} times.", { n }) };
+  } catch (e) {
+    return failure(e);
+  }
 }
