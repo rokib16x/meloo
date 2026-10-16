@@ -1329,3 +1329,72 @@ label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0
 /* Appointment booking (public) */
 .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
 .slot-grid .btn { justify-content: center; }
+
+/* Drag and drop on boards (src/app/ui/kit/kanban-dnd.tsx) */
+.kanban [data-card] { cursor: grab; }
+.kanban [data-card].dragging { opacity: 0.4; }
+.kcol.over { outline: 2px dashed var(--primary); outline-offset: -2px; }
+.kanban [data-card].moving { opacity: 0.5; }
+
+/* Board columns: quick add, clickable stars, progress bar */
+.kplus { border: 1px solid var(--border); background: var(--surface); width: 24px; height: 24px; border-radius: var(--radius); cursor: pointer; color: var(--text-muted); font-size: 1rem; line-height: 1; }
+.kplus:hover { color: var(--primary); border-color: var(--primary); }
+.kquick { display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--primary); border-radius: var(--radius); padding: 8px; }
+.kquick input { width: 100%; }
+.kquick-row { display: flex; gap: 6px; }
+.stars button { border: 0; background: none; padding: 0 1px; cursor: pointer; color: var(--text-muted); font-size: 0.9rem; }
+.stars button.on { color: #e0a100; }
+.stars button:disabled { cursor: default; }
+.kprog { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--border); margin: 2px 4px 6px; }
+.kprog i { display: block; height: 100%; }
+.kprog .ok { background: var(--success, #2e7d32); } .kprog .warn { background: #e0a100; } .kprog .bad { background: var(--danger, #b3261e); }
+.kcol > header { align-items: center; flex-wrap: wrap; gap: 4px; }
+.kcol > header .kquick { flex: 0 0 100%; order: 3; }
+.kcol > header b { flex: 1; }
+
+/* Shop floor (manufacturing/shop-floor): big targets for a tablet at the machine */
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.shop-grid.dim { opacity: 0.6; }
+.shop-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; display: grid; gap: 6px; }
+.shop-card.live { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.shop-card header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.shop-card p { margin: 0; }
+.shop-clock { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.shop-form { display: grid; gap: 8px; }
+.shop-form .btn { width: 100%; height: 44px; font-size: 1rem; }
+.shop-form input { height: 40px; font-size: 1rem; }
+.timer.live { border-color: var(--primary); }
+.timer-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.timer-row form { margin: 0; }
+.rate-stars { border: 0; padding: 0; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.rate-stars legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+
+/* Dashboards */
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.board-card { display: grid; gap: 4px; color: var(--text); text-decoration: none; }
+.board-card:hover { border-color: var(--primary); }
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.tile > header { display: flex; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.tile > header b { flex: 1; }
+.tile-tools { display: inline-flex; gap: 2px; }
+.tile-tools form { margin: 0; }
+.tile-tools button { border: 0; background: none; cursor: pointer; color: var(--text-muted); padding: 0 4px; }
+.tile-tools button:hover { color: var(--primary); }
+.tile-number { font-size: 2rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.tile-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+.tile .bars .brow { grid-template-columns: minmax(70px, 130px) 1fr auto; }
+.tile { display: block; text-align: left; min-width: 0; }
+.tile .bars { width: 100%; }
+
+/* Appointment booking (public) */
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+.slot-grid .btn { justify-content: center; }
+
+/* Organisation chart */
+.org-tree, .org-tree ul { list-style: none; margin: 0; padding-left: 28px; position: relative; }
+.org-tree { padding-left: 0; }
+.org-tree li { position: relative; padding: 6px 0 6px 0; }
+.org-tree ul { border-left: 1px solid var(--border); margin-left: 14px; }
+.org-tree ul > li::before { content: ""; position: absolute; left: -28px; top: 22px; width: 24px; border-top: 1px solid var(--border); }
+.org-card { display: inline-grid; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; color: var(--text); text-decoration: none; }
+.org-card:hover { border-color: var(--primary); }

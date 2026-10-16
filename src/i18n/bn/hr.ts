@@ -198,4 +198,7 @@ export const hr: Record<string, string> = {
   "Starts earning after (months of service)": "জমা শুরু হয় (চাকরির মাস পরে)",
   "days a month": "দিন প্রতি মাসে",
   "Overtime rate (empty: no overtime pay)": "ওভারটাইম হার (ফাঁকা: ওভারটাইম বেতন নেই)",
+  "Organisation chart": "সাংগঠনিক কাঠামো",
+  "Nobody to show yet.": "এখনো দেখানোর কেউ নেই।",
+  "Employees": "কর্মী",
 };
