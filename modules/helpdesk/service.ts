@@ -296,3 +296,42 @@ export async function listAgents(ctx: Ctx): Promise<{ id: string; name: string }
     return (await tx.query("SELECT id, name FROM app_user WHERE is_active ORDER BY name")).rows;
   });
 }
+
+export type TicketReportBy = "team" | "stage" | "assignee" | "channel" | "priority";
+export interface TicketReportRow {
+  key: string;
+  label: string;
+  tickets: number;
+  open: number;
+  closed: number;
+  avg_first_response_hours: string | null;
+  avg_resolution_hours: string | null;
+  /** First answers and resolutions that came in time, and late ones, against the promised times. */
+  on_time: number;
+  late: number;
+}
+
+/** Tickets added up by one dimension (the Tickets Analysis and SLA Status reports). `days` limits to recently opened tickets. */
+export async function ticketReport(ctx: Ctx, f: { by: TicketReportBy; days?: number }): Promise<TicketReportRow[]> {
+  const expr = { team: "tm.name", stage: "s.name", assignee: "COALESCE(u.name, '-')", channel: "t.channel", priority: "t.priority::text" }[f.by];
+  if (!expr) throw new UserError("Cannot group by that.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, TICKET, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, TICKET, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `WHERE t.created_at > now() - make_interval(days => $${params.push(f.days)}::int)` : "";
+    const { rows } = await tx.query(
+      `SELECT ${expr} AS key, ${expr} AS label, count(*)::int AS tickets,
+              count(*) FILTER (WHERE t.closed_at IS NULL)::int AS open, count(*) FILTER (WHERE t.closed_at IS NOT NULL)::int AS closed,
+              round(avg(extract(epoch FROM (t.first_response_at - t.created_at)) / 3600) FILTER (WHERE t.first_response_at IS NOT NULL)::numeric, 1)::text AS avg_first_response_hours,
+              round(avg(extract(epoch FROM (t.closed_at - t.created_at)) / 3600) FILTER (WHERE t.closed_at IS NOT NULL)::numeric, 1)::text AS avg_resolution_hours,
+              count(*) FILTER (WHERE (t.first_response_due IS NOT NULL AND t.first_response_at <= t.first_response_due) OR (t.resolution_due IS NOT NULL AND t.closed_at <= t.resolution_due))::int AS on_time,
+              count(*) FILTER (WHERE (t.first_response_due IS NOT NULL AND (t.first_response_at > t.first_response_due OR (t.first_response_at IS NULL AND now() > t.first_response_due)))
+                                  OR (t.resolution_due IS NOT NULL AND (t.closed_at > t.resolution_due OR (t.closed_at IS NULL AND now() > t.resolution_due))))::int AS late
+         FROM (SELECT * FROM helpdesk_ticket WHERE ${scope.sql}) t JOIN helpdesk_team tm ON tm.id = t.team_id JOIN helpdesk_stage s ON s.id = t.stage_id LEFT JOIN app_user u ON u.id = t.assignee_id
+         ${recent} GROUP BY 1 ORDER BY count(*) DESC, 1`,
+      params,
+    );
+    return rows as TicketReportRow[];
+  });
+}
