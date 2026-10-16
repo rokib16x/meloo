@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, moveTab, openTab, payTab, saveRecipe, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
+  addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, moveTab, openTab, payTab, saveRecipe, saveServiceCharge, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
 } from "@modules/restaurant/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
@@ -114,4 +114,10 @@ export async function payAction(input: { tabId: string; sessionId: string; metho
 export async function advanceAction(ticketId: string): Promise<Out> {
   const s = await requireSession();
   return call(() => advanceTicket(s, ticketId));
+}
+
+export async function serviceChargeAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveServiceCharge(s, { pct: str(f, "pct") || "0", productId: str(f, "productId") }), t("Saved."));
 }

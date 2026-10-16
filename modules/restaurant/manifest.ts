@@ -3,7 +3,7 @@ import { defineModule } from "@/platform/modules/define";
 /** Dine-in and takeaway service: the floor, open tabs, kitchen and bar tickets, modifiers, and recipes that use up ingredients. */
 export default defineModule({
   name: "restaurant",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Restaurant",
   category: "Sales",
   application: true,
@@ -16,7 +16,7 @@ export default defineModule({
     "restaurant.recipe": { table: "rest_recipe", shared: true },
   },
   ownedTables: [
-    "rest_ticket_line", "rest_stock_shortage", "rest_tab_line", "rest_product_group", "rest_modifier_ingredient", "rest_modifier", "rest_modifier_group",
+    "rest_setting", "rest_ticket_line", "rest_stock_shortage", "rest_tab_line", "rest_product_group", "rest_modifier_ingredient", "rest_modifier", "rest_modifier_group",
     "rest_recipe_line", "rest_recipe", "rest_item", "rest_table",
   ],
   // Tabs and tickets are the service record: they stay once they exist.

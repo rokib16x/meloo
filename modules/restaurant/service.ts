@@ -447,6 +447,13 @@ export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<P
     const lines = (await tx.query("SELECT l.id, l.product_id, l.qty::text AS qty, l.unit_price::text AS unit_price, l.modifiers, l.note FROM rest_tab_line l WHERE l.tab_id = $1 AND l.status = 'sent' AND l.paid_order_id IS NULL AND ($2::uuid[] IS NULL OR l.id = ANY($2::uuid[])) ORDER BY l.seq", [d.tabId, d.lineIds ?? null])).rows;
     if (d.lineIds && lines.length !== new Set(d.lineIds).size) throw new UserError("Some of the chosen items are already paid or are not on this tab.");
     if (!lines.length) throw new UserError("The tab is empty. Void it instead.");
+    const charge = await serviceChargeTx(tx);
+    const items = lines.map((l) => ({ productId: l.product_id as string, qty: l.qty as string, unitPrice: l.unit_price as string, discountPct: "0", description: [(l.modifiers as ChosenOption[]).map((m) => m.name).join(", "), l.note].filter(Boolean).join(" · ") || undefined }));
+    // The service charge is its own line: a share of what is being paid now (not of the whole tab), so each part payment carries its own share.
+    if (Number(charge.pct) > 0 && charge.product_id) {
+      const amount = (await tx.query("SELECT round(COALESCE(sum(round(q::numeric * u::numeric, 2)), 0) * $3::numeric / 100, 2)::text AS c FROM unnest($1::text[], $2::text[]) AS x(q, u)", [items.map((l) => l.qty), items.map((l) => l.unitPrice), charge.pct])).rows[0].c as string;
+      if (Number(amount) > 0) items.push({ productId: charge.product_id, qty: "1", unitPrice: amount, discountPct: "0", description: `Service charge ${Number(charge.pct)}%` });
+    }
     const order = await checkoutTx(
       tx,
       ctx,
@@ -454,7 +461,7 @@ export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<P
         sessionId: d.sessionId,
         customerId: d.customerId,
         note: tab.number,
-        lines: lines.map((l) => ({ productId: l.product_id, qty: l.qty, unitPrice: l.unit_price, discountPct: "0", description: [(l.modifiers as ChosenOption[]).map((m) => m.name).join(", "), l.note].filter(Boolean).join(" · ") || undefined })),
+        lines: items,
         payments: d.payments,
       },
       { trustedPrices: true },
@@ -470,4 +477,40 @@ export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<P
     await emit<TabPaidPayload>(tx, ctx, "rest.tab.paid", { tab: paid, order, partial: left > 0, lines: lines.map((l) => ({ product_id: l.product_id, qty: l.qty, modifiers: l.modifiers })) });
     return order;
   }).catch(friendly);
+}
+
+// ---------------------------------------------------------------- service charge
+
+export interface ServiceCharge { pct: string; product_id: string | null; product_name: string | null }
+
+/** The share added to every bill and the service product it is booked to. A share of zero (or no product) means no service charge. */
+export async function getServiceCharge(ctx: Ctx): Promise<ServiceCharge> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "restaurant.menu", "read");
+    return serviceChargeTx(tx);
+  });
+}
+
+async function serviceChargeTx(tx: Tx): Promise<ServiceCharge> {
+  const r = (await tx.query("SELECT s.service_charge_pct::text AS pct, s.service_product_id AS product_id, p.name AS product_name FROM (SELECT 1) x LEFT JOIN rest_setting s ON TRUE LEFT JOIN product p ON p.id = s.service_product_id")).rows[0];
+  return { pct: r.pct ?? "0", product_id: r.product_id ?? null, product_name: r.product_name ?? null };
+}
+
+export async function saveServiceCharge(ctx: Ctx, input: { pct: string; productId?: string }): Promise<void> {
+  const d = check(z.object({ pct: z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percentage like 5 or 10.").refine((v) => Number(v) <= 100, "A service charge can't be more than 100%."), productId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)) }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, "restaurant.menu", "write");
+    if (Number(d.pct) > 0 && !d.productId) throw new UserError("Choose the service product the charge is booked to.");
+    if (d.productId) {
+      const p = (await tx.query("SELECT kind, is_active FROM product WHERE id = $1", [d.productId])).rows[0];
+      if (!p || !p.is_active) throw new UserError("That product isn't available.");
+      if (p.kind !== "service") throw new UserError("The charge is booked to a Service product, not stock.");
+    }
+    await tx.query(
+      `INSERT INTO rest_setting (tenant_id, service_charge_pct, service_product_id) VALUES ($1,$2,$3)
+       ON CONFLICT (tenant_id) DO UPDATE SET service_charge_pct = $2, service_product_id = $3`,
+      [ctx.tenantId, d.pct, d.productId ?? null],
+    );
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, detail) VALUES ($1,$2,'restaurant.service_charge',$3,$4)", [ctx.tenantId, ctx.userId, "restaurant.menu", JSON.stringify({ pct: d.pct })]);
+  });
 }

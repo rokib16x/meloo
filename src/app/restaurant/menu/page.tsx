@@ -1,12 +1,12 @@
 import { catalogue } from "@modules/index";
 import { listProducts } from "@modules/catalog/service";
-import { listModifierGroups, listRecipes, listTables } from "@modules/restaurant/service";
+import { getServiceCharge, listModifierGroups, listRecipes, listTables } from "@modules/restaurant/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
-import { addGroupAction, addOptionAction, addTableAction, attachGroupAction, recipeAction, stationAction } from "../actions";
+import { serviceChargeAction, addGroupAction, addOptionAction, addTableAction, attachGroupAction, recipeAction, stationAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -14,7 +14,7 @@ const right = { textAlign: "right" } as const;
 export default async function MenuSetup() {
   const s = await requireSession();
   const t = await getT();
-  const [groups, recipes, tables, products] = await orNotFound(Promise.all([listModifierGroups(s), listRecipes(s), listTables(s), listProducts(s, { pageSize: 500 })]));
+  const [groups, recipes, tables, products, svc] = await orNotFound(Promise.all([listModifierGroups(s), listRecipes(s), listTables(s), listProducts(s, { pageSize: 500 }), getServiceCharge(s)]));
   const canEdit = await userCan(s, "restaurant.menu", "create");
   const canTables = await userCan(s, "restaurant.table", "create");
   const outlets = canTables ? await outletChoices(s, catalogue, "restaurant.table", "create") : [];
@@ -23,6 +23,17 @@ export default async function MenuSetup() {
   return (
     <main>
       <h1>{t("Menu setup")}</h1>
+
+      <h2>{t("Service charge")}</h2>
+      <p className="muted">{t("A share of the bill added as its own line when a tab is paid. It is booked to a service product and taxed like the rest. Leave at 0 for none.")}</p>
+      {canEdit ? (
+        <div className="card" style={{ maxWidth: 420, marginBottom: 16 }}>
+          <Form action={serviceChargeAction} submit={t("Save")}>
+            <label>{t("Share of the bill (%)")}<input name="pct" inputMode="decimal" defaultValue={String(Number(svc.pct))} /></label>
+            <label>{t("Booked to")}<select name="productId" defaultValue={svc.product_id ?? ""}><option value="" />{items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          </Form>
+        </div>
+      ) : <p>{Number(svc.pct) > 0 ? `${Number(svc.pct)}% · ${svc.product_name}` : t("None")}</p>}
 
       <h2>{t("Tables")}</h2>
       <p className="muted">{tables.map((tb) => `${tb.name} (${tb.seats})`).join(" · ") || t("No tables yet.")}</p>

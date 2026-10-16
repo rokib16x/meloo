@@ -13,8 +13,8 @@ export interface BoardLine { id: string; name: string; qty: string; unit: string
 
 const num = (s: string) => String(Number(s));
 
-export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts, freeTables, canVoidSent, final }: {
-  tabId: string; open: boolean; items: BoardItem[]; lines: BoardLine[]; subtotal: string; taxRate: string;
+export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, servicePct, shifts, freeTables, canVoidSent, final }: {
+  tabId: string; open: boolean; items: BoardItem[]; lines: BoardLine[]; subtotal: string; taxRate: string; servicePct: string;
   shifts: { id: string; label: string }[]; freeTables: { id: string; name: string }[]; canVoidSent: boolean; final?: { tax: string; total: string };
 }) {
   const t = useT();
@@ -35,8 +35,10 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
   // Items ticked for a part payment (split the bill): the till then charges only those.
   const picked = lines.filter((l) => split.has(l.id) && l.status === "sent" && !l.paid);
   const sub = picked.length ? picked.reduce((n, l) => n + Math.round(Number(l.total) * 100), 0) : Math.round(Number(subtotal) * 100);
-  const tax = Math.round((sub * Number(taxRate)) / 100);
-  const total = final ? Number(final.total) : (sub + tax) / 100;
+  // The service charge is its own line on the bill, taxed like the others, so its VAT is rounded on its own as the till does.
+  const charge = open && Number(servicePct) > 0 ? Math.round((sub * Number(servicePct)) / 100) : 0;
+  const tax = Math.round((sub * Number(taxRate)) / 100) + Math.round((charge * Number(taxRate)) / 100);
+  const total = final ? Number(final.total) : (sub + charge + tax) / 100;
   const taxShown = final ? final.tax : (tax / 100).toFixed(2);
 
   const act = (work: () => Promise<{ ok: boolean; message?: string }>) => {
@@ -107,6 +109,7 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
         </ul>
         <dl className="till-totals num">
           <div><dt>{picked.length ? t("Selected items") : t("Subtotal")}</dt><dd>{(sub / 100).toFixed(2)}</dd></div>
+          {charge > 0 && <div><dt>{t("Service charge {pct}%", { pct: Number(servicePct) })}</dt><dd>{(charge / 100).toFixed(2)}</dd></div>}
           <div><dt>{final ? t("VAT") : t("VAT {rate}%", { rate: taxRate })}</dt><dd>{taxShown}</dd></div>
           <div className="big"><dt>{t("Total")}</dt><dd>{total.toFixed(2)}</dd></div>
         </dl>

@@ -316,4 +316,9 @@ export const pos: Record<string, string> = {
   "Pay this item separately": "এই আইটেমের আলাদা বিল দিন",
   "Selected items": "বাছাই করা আইটেম",
   "Pay selected {amount}": "বাছাইগুলোর {amount} নিন",
+  "Service charge": "সার্ভিস চার্জ",
+  "A share of the bill added as its own line when a tab is paid. It is booked to a service product and taxed like the rest. Leave at 0 for none.": "বিল পরিশোধের সময় আলাদা লাইন হিসেবে বিলের একটি অংশ যোগ হয়। এটি একটি সেবা পণ্যে তোলা হয় এবং বাকিগুলোর মতোই করযুক্ত। না চাইলে ০ রাখুন।",
+  "Share of the bill (%)": "বিলের অংশ (%)",
+  "Booked to": "যে পণ্যে তোলা হবে",
+  "Service charge {pct}%": "সার্ভিস চার্জ {pct}%",
 };
