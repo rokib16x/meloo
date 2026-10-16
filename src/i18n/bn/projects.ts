@@ -59,4 +59,11 @@ export const projects: Record<string, string> = {
   "Timesheet": "টাইমশিট",
   "What did you do?": "আপনি কী করলেন?",
   "{pct}% of the planned hours used": "পরিকল্পিত ঘণ্টার {pct}% ব্যবহৃত",
+  "CRM Reader": "সিআরএম (শুধু দেখা)",
+  "Salesperson (CRM)": "বিক্রয়কর্মী (সিআরএম)",
+  "CRM Manager": "সিআরএম ম্যানেজার",
+  "Projects Reader": "প্রকল্প (শুধু দেখা)",
+  "Projects Team Member": "প্রকল্প দলের সদস্য",
+  "Projects Manager": "প্রকল্প ম্যানেজার",
+  "Project Invoicer": "প্রকল্পের চালানকারী",
 };

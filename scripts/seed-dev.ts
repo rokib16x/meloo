@@ -21,6 +21,7 @@ import { listLocations, receiveStock } from "../modules/inventory/service";
 import { confirmPurchaseOrder, savePurchaseOrder } from "../modules/purchase/service";
 import { confirmSalesOrder, saveSalesOrder } from "../modules/sales/service";
 import { convertLead, createLead, listStages, moveStage } from "../modules/crm/service";
+import { createProject as createWorkProject, createTask, listStages as taskStages, logTime, moveTask as moveProjectTask } from "../modules/projects/service";
 import * as acc from "../modules/accounting/service";
 
 import { DEV_PASSWORD } from "../src/platform/dev-demo";
@@ -39,7 +40,7 @@ async function main() {
   // Companies with confirmed documents and posted entries cannot be deleted row by row (that is the point of the ledger).
   if (tenantId) throw new Error('The demo company already exists. Start clean with: npm run db:reset && npm run db:migrate && npm run seed:dev');
   tenantId = await provisionTenant(catalogue, { name: "Demo Co", slug: SLUG });
-  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm"]);
+  await installModules(tenantId, catalogue, ["notes", "contacts", "catalog", "inventory", "purchase", "sales", "accounting", "billing", "pack_coldchain", "pos", "restaurant", "retail", "pharmacy", "chain", "interior", "approvals", "crm", "projects"]);
 
   // A small tree to try outlet-scoped roles on: Company > Dhaka > (Gulshan, Dhanmondi), Company > Chattogram > Agrabad.
   const root = await withTenant(tenantId, rootOutletId);
@@ -68,6 +69,7 @@ async function main() {
   await assignRole(tenantId, owner, "Goods Receiver");
   await assignRole(tenantId, owner, "Sales Manager");
   await assignRole(tenantId, owner, "CRM Manager");
+  await assignRole(tenantId, owner, "Project Manager");
   await assignRole(tenantId, owner, "Deliverer");
   await assignRole(tenantId, owner, "Chief Accountant");
   await assignRole(tenantId, owner, "Billing Manager");
@@ -77,7 +79,7 @@ async function main() {
   await assignRole(tenantId, owner, "Retail Manager");
   await assignRole(tenantId, owner, "Pharmacist (counter)");
   await assignRole(tenantId, owner, "Chain Manager");
-  await assignRole(tenantId, owner, "Project Manager");
+  await assignRole(tenantId, owner, "Projects Manager");
   await assignRole(tenantId, owner, "Approvals Manager");
   for (const p of [
     { name: "Star Kebab House", isCustomer: true, phone: "+8801711000001", city: "Dhaka", taxId: "1001" },
@@ -171,6 +173,14 @@ async function main() {
   const buyer = (await import("../modules/contacts/service").then((m) => m.listParties(actor, { role: "customer" }))).rows[0]!;
   const so = await saveSalesOrder(actor, { outletId: root, customerId: buyer.id, validUntil: day(14), lines: [{ productId: sku("FRY-25"), qty: "20", unitPrice: "1250", taxRate: "15" }, { productId: sku("DEL-1"), qty: "1", unitPrice: "100" }] });
   await confirmSalesOrder(actor, so.id);
+  const pstages = await taskStages(actor);
+  const prj = await createWorkProject(actor, { name: "Restaurant POS rollout", customerId: buyer.id, billable: true, hourlyRate: "2000", allocatedHours: "80", startDate: day(-10) });
+  const t1 = await createTask(actor, { projectId: prj.id, title: "Set up menu and prices", plannedHours: "16", priority: 2, deadline: day(3) });
+  const t2 = await createTask(actor, { projectId: prj.id, title: "Train the staff", plannedHours: "12", deadline: day(10) });
+  await moveProjectTask(actor, t1.id, pstages[1]!.id);
+  void t2;
+  await logTime(actor, { projectId: prj.id, taskId: t1.id, workDate: day(-2), hours: "6", description: "Menu import" });
+  await logTime(actor, { projectId: prj.id, taskId: t1.id, workDate: day(-1), hours: "4.5", description: "Price review" });
   const stages = await listStages(actor);
   await createLead(actor, { name: "Green Valley Grocers", companyName: "Green Valley Grocers", email: "buyer@greenvalley.example", expectedRevenue: "180000", source: "website", expectedClose: day(30) });
   const deal = await createLead(actor, { name: "Burger Barn weekly supply", kind: "opportunity", contactName: "Burger Barn", expectedRevenue: "420000", priority: 2, expectedClose: day(14), source: "referral" });

@@ -108,7 +108,7 @@ export const BUNDLES: Bundle[] = [
     description: "A pipeline of leads and deals, projects with tasks on a board, hours logged by the team on weekly timesheets, and invoices drafted from the billable hours, with the books posting along the way.",
     icon: "projects",
     modules: ["crm", "projects", "billing", "accounting"],
-    roles: ["CRM Manager", "Project Manager", "Contacts Manager", ...FINANCE],
+    roles: ["CRM Manager", "Projects Manager", "Contacts Manager", ...FINANCE],
     nextSteps: ["Add your clients in Contacts.", "Create a project, set its hourly rate and add tasks.", "Log hours on the timesheet, then invoice them from the project."],
     demo: servicesDemo,
   },

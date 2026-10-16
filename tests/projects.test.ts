@@ -22,13 +22,13 @@ beforeAll(async () => {
   boss = await newUser(t, "boss", "Owner");
   const roles = await listRoles(boss);
   const id = (n: string) => roles.find((r) => r.name === n)!.id;
-  await setUserRoles(boss, boss.userId, ["Owner", "Project Manager", "Contacts Manager"].map(id));
+  await setUserRoles(boss, boss.userId, ["Owner", "Projects Manager", "Contacts Manager"].map(id));
   ann = await newUser(t, "ann");
   bob = await newUser(t, "bob");
   reader = await newUser(t, "rae");
   nobody = await newUser(t, "nobody");
-  await setUserRoles(boss, ann.userId, [id("Project Team Member")]);
-  await setUserRoles(boss, bob.userId, [id("Project Team Member")]);
+  await setUserRoles(boss, ann.userId, [id("Projects Team Member")]);
+  await setUserRoles(boss, bob.userId, [id("Projects Team Member")]);
   await setUserRoles(boss, reader.userId, [id("Projects Reader")]);
   customer = (await createParty(boss, { name: "Star Kebab", isCustomer: true })).id;
   stages = await listStages(boss);

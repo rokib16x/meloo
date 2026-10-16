@@ -13,7 +13,7 @@ beforeAll(async () => {
   await installModules(t, catalogue, ["projects"]);
   const boss: Ctx = await newUser(t, "boss", "Owner");
   const roles = await listRoles(boss);
-  await setUserRoles(boss, boss.userId, ["Owner", "Project Manager"].map((n) => roles.find((r) => r.name === n)!.id));
+  await setUserRoles(boss, boss.userId, ["Owner", "Projects Manager"].map((n) => roles.find((r) => r.name === n)!.id));
   W = await createApiToken(boss, "w", "write");
 });
 afterAll(closePools);

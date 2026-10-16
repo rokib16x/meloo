@@ -19,9 +19,9 @@ beforeAll(async () => {
   boss = await newUser(t, "boss", "Owner");
   const roles = await listRoles(boss);
   const id = (n: string) => roles.find((r) => r.name === n)!.id;
-  await setUserRoles(boss, boss.userId, ["Owner", "Project Manager", "Contacts Manager", "Billing Manager", "Chief Accountant"].map(id));
+  await setUserRoles(boss, boss.userId, ["Owner", "Projects Manager", "Contacts Manager", "Billing Manager", "Chief Accountant"].map(id));
   ann = await newUser(t, "ann");
-  await setUserRoles(boss, ann.userId, [id("Project Team Member")]);
+  await setUserRoles(boss, ann.userId, [id("Projects Team Member")]);
   const customer = (await createParty(boss, { name: "Star Kebab", isCustomer: true })).id;
   project = (await createProject(boss, { name: "Menu redesign", customerId: customer, billable: true, hourlyRate: "1200" })).id;
   build = (await createTask(boss, { projectId: project, title: "Build" })).id;

@@ -44,8 +44,8 @@ export default defineModule({
   menus: [{ key: "projects.root", label: "Projects", route: "/projects", groups: ["projects.reader"], sequence: 26 }],
   roles: [
     { name: "Projects Reader", groups: ["projects.reader"] },
-    { name: "Project Team Member", groups: ["projects.user"] },
-    { name: "Project Manager", groups: ["projects.manager"] },
+    { name: "Projects Team Member", groups: ["projects.user"] },
+    { name: "Projects Manager", groups: ["projects.manager"] },
   ],
   async install({ tx, tenantId }) {
     await seedDefaults(tx, tenantId);
