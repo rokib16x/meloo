@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { balances, getEmployee, getPrivate, listDepartments, listEmployees, listJobs, listLeave } from "@modules/hr/service";
+import { addResumeLineAction, removeResumeLineAction, setEmployeeSkillAction } from "../../actions";
+import { employeeSkills, listResume, listSkills } from "@modules/hr/skills";
 import { requireSession } from "@/platform/auth/next";
 import { withTenant } from "@/platform/db/tx";
 import { getT } from "@/i18n/server";
@@ -23,6 +25,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     userCan(s, "hr.employee", "write"), userCan(s, "hr.employee", "delete"), getPrivate(s, id).catch(() => null), balances(s, id).catch(() => []),
     listDepartments(s), listJobs(s), listEmployees(s, { state: "active", pageSize: 200 }), listLeave(s, { employeeId: id, pageSize: 8 }).catch(() => ({ rows: [], total: 0 })),
   ]);
+  const [mySkills, allSkills, resume] = await Promise.all([employeeSkills(s, id).catch(() => []), listSkills(s).catch(() => []), listResume(s, id).catch(() => null)]);
   const accounts = canEdit ? await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT u.id, u.name FROM app_user u WHERE u.is_active AND (NOT EXISTS (SELECT 1 FROM hr_employee e WHERE e.user_id = u.id) OR u.id = $1) ORDER BY u.name", [emp.user_id])).rows as { id: string; name: string }[]) : [];
   const idField = <input type="hidden" name="id" value={emp.id} />;
   return (
@@ -39,6 +42,50 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         <div>
           {canEdit ? <div className="card"><EmployeeForm action={saveEmployeeAction} employee={emp} departments={departments} jobs={jobs} people={people.rows.map((p) => ({ id: p.id, name: p.name }))} accounts={accounts} submit={t("Save")} /></div> : (
             <div className="card"><dl className="facts"><div><dt>{t("Work email")}</dt><dd>{emp.work_email ?? "—"}</dd></div><div><dt>{t("Work phone")}</dt><dd>{emp.work_phone ?? "—"}</dd></div><div><dt>{t("Hire date")}</dt><dd>{emp.hire_date ?? "—"}</dd></div></dl></div>
+          )}
+          <h2>{t("Skills")}</h2>
+          <div className="card">
+            <div className="chips" style={{ marginBottom: 8 }}>{mySkills.map((k) => <span className="chip" key={k.skill_id}>{k.name} {"★".repeat(k.level)}{"☆".repeat(5 - k.level)}</span>)}{mySkills.length === 0 && <span className="muted">{t("No skills recorded.")}</span>}</div>
+            {canEdit && allSkills.length > 0 && (
+              <Form action={setEmployeeSkillAction} submit={t("Save")} className="inline-row">
+                <input type="hidden" name="employeeId" value={emp.id} />
+                <select name="skillId" required aria-label={t("Skill")}><option value="" />{allSkills.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
+                <select name="level" defaultValue="3" aria-label={t("Level")}><option value="1">1 ★</option><option value="2">2 ★★</option><option value="3">3 ★★★</option><option value="4">4 ★★★★</option><option value="5">5 ★★★★★</option><option value="0">{t("Remove this skill")}</option></select>
+              </Form>
+            )}
+          </div>
+          {resume && (
+            <>
+              <h2>{t("Resume")}</h2>
+              <div className="card">
+                {(["experience", "education", "certificate"] as const).map((kind) => {
+                  const rows = resume.filter((r) => r.kind === kind);
+                  return rows.length > 0 && (
+                    <div key={kind} style={{ marginBottom: 8 }}>
+                      <b>{{ experience: t("Experience"), education: t("Education"), certificate: t("Certificates") }[kind]}</b>
+                      <ul className="plain">{rows.map((r) => (
+                        <li key={r.id}>{r.title}{r.organisation ? ` · ${r.organisation}` : ""}{r.date_from || r.date_to ? <span className="muted"> · {r.date_from?.slice(0, 7) ?? "…"} – {r.date_to?.slice(0, 7) ?? t("now")}</span> : null}{r.description ? <div className="muted">{r.description}</div> : null}
+                          {canEdit && <form action={removeResumeLineAction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="btn ghost small" aria-label={t("Remove")} title={t("Remove")}>×</button></form>}</li>
+                      ))}</ul>
+                    </div>
+                  );
+                })}
+                {resume.length === 0 && <p className="muted">{t("Nothing on the resume yet.")}</p>}
+                {canEdit && (
+                  <details><summary>{t("Add to the resume")}</summary>
+                    <Form action={addResumeLineAction} submit={t("Add")}>
+                      <input type="hidden" name="employeeId" value={emp.id} />
+                      <label>{t("Kind")}<select name="kind"><option value="experience">{t("Experience")}</option><option value="education">{t("Education")}</option><option value="certificate">{t("Certificates")}</option></select></label>
+                      <label>{t("Title")}<input name="title" required maxLength={160} /></label>
+                      <label>{t("Where")}<input name="organisation" maxLength={160} /></label>
+                      <label>{t("From")}<input type="date" name="dateFrom" /></label>
+                      <label>{t("To")}<input type="date" name="dateTo" /></label>
+                      <label>{t("Notes")}<textarea name="description" rows={2} maxLength={1000} /></label>
+                    </Form>
+                  </details>
+                )}
+              </div>
+            </>
           )}
           {priv && (
             <>

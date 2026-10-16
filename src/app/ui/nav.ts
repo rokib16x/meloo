@@ -71,7 +71,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/projects/setup" }] }] },
   ]),
   "/hr": withMenus("people", "#c2410c", [
-    { label: "Directory", groups: [{ items: [{ label: "Employees", href: "/hr" }, { label: "Organisation chart", href: "/hr/org" }] }] },
+    { label: "Directory", groups: [{ items: [{ label: "Employees", href: "/hr" }, { label: "Organisation chart", href: "/hr/org" }, { label: "Skills", href: "/hr/skills" }] }] },
     { label: "Time off", href: "/hr/leave" },
     { label: "Attendance", href: "/hr/attendance" },
     { label: "Reporting", groups: [

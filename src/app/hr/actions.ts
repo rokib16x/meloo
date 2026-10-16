@@ -7,6 +7,7 @@ import {
   saveLeaveType, savePrivate, setEmployeeState, setWeekend, updateEmployee, type EmployeeInput,
 } from "@modules/hr/service";
 import { deleteAccrualPlan, runAccrualsNow, saveAccrualPlan } from "@modules/hr/accrual";
+import { addResumeLine, deleteSkill, removeResumeLine, saveSkill, setEmployeeSkill } from "@modules/hr/skills";
 import { addAttendance, checkIn, checkOut, deleteAttendance, setWorkHours } from "@modules/hr/attendance";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -174,4 +175,30 @@ export async function runAccrualsAction(_p: Result, _f: FormData): Promise<Resul
   } catch (e) {
     return failure(e);
   }
+}
+
+export async function saveSkillAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveSkill(s, { id: str(f, "id") || undefined, name: str(f, "name"), isActive: str(f, "id") ? f.get("isActive") === "on" : undefined }), t("Saved."));
+}
+export async function deleteSkillAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteSkill(s, str(f, "id")), t("Deleted."));
+}
+export async function setEmployeeSkillAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setEmployeeSkill(s, str(f, "employeeId"), str(f, "skillId"), Number(str(f, "level") || 0)), t("Saved."));
+}
+export async function addResumeLineAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => addResumeLine(s, str(f, "employeeId"), { kind: str(f, "kind") as "experience", title: str(f, "title"), organisation: str(f, "organisation"), dateFrom: str(f, "dateFrom"), dateTo: str(f, "dateTo"), description: str(f, "description") }), t("Saved."));
+}
+export async function removeResumeLineAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await removeResumeLine(s, str(f, "id")).catch(() => undefined);
+  revalidatePath("/hr", "layout");
 }

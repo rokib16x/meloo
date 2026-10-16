@@ -10,7 +10,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "hr",
-  version: "0.3.0",
+  version: "0.4.0",
   label: "People",
   category: "People",
   application: true,
@@ -25,8 +25,10 @@ export default defineModule({
     "hr.holiday": { table: "hr_holiday", shared: true },
     "hr.leave": { table: "hr_leave", shared: true },
     "hr.attendance": { table: "hr_attendance", shared: true },
+    "hr.skill": { table: "hr_skill", shared: true },
+    "hr.resume": { table: "hr_resume_line", shared: true },
   },
-  ownedTables: ["hr_accrual_run", "hr_accrual_plan", "hr_attendance", "hr_leave", "hr_holiday", "hr_allocation", "hr_leave_type", "hr_employee_private", "hr_employee", "hr_job", "hr_department", "hr_setting"],
+  ownedTables: ["hr_resume_line", "hr_employee_skill", "hr_skill", "hr_accrual_run", "hr_accrual_plan", "hr_attendance", "hr_leave", "hr_holiday", "hr_allocation", "hr_leave_type", "hr_employee_private", "hr_employee", "hr_job", "hr_department", "hr_setting"],
   groups: [
     { key: "hr.user", label: "People: Employee (directory, own time off)", implies: ["base.user"] },
     { key: "hr.approver", label: "People: Team lead (decides time off of their team)", implies: ["hr.user"] },
@@ -46,6 +48,11 @@ export default defineModule({
     ...["hr.department", "hr.job", "hr.leave_type", "hr.holiday", "hr.allocation"].map((entity) => ({ group: "hr.officer", entity, read: true, write: true, create: true, delete: true })),
     { group: "hr.officer", entity: "hr.leave", read: true, write: true, create: true, delete: true, actions: ["approve", "export"] },
     { group: "hr.officer", entity: "hr.attendance", read: true, write: true, create: true, delete: true, actions: ["adjust", "export"] },
+    // Skills are in the directory for everyone; the resume is read by the people who manage others, and kept by HR.
+    { group: "hr.user", entity: "hr.skill", read: true },
+    { group: "hr.approver", entity: "hr.resume", read: true },
+    { group: "hr.officer", entity: "hr.skill", read: true, write: true, create: true, delete: true },
+    { group: "hr.officer", entity: "hr.resume", read: true, write: true, create: true, delete: true },
   ],
   rules: [
     { name: "People see their own private details", entity: "hr.private", group: "hr.user", predicate: { all: [{ field: "user_id", op: "eq", value: "$user.id" }] } },
