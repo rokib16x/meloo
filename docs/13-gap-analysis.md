@@ -38,7 +38,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Subscriptions** | Done, with close reasons and a churn report (revenue won and lost per month, and why customers leave) | Renewal and upsell, payment tokens | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
 | **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Google and Outlook sync (repeating meetings, mailed reminders and the Appointments booking pages are done) | P2 |
-| **Discuss and mail** | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |
+| **Discuss and mail** | Partial: chatter, activities, Discuss app with public and private channels and direct messages (unread counts, refresh every few seconds) | Mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists, file sharing and reactions in chat | P1 |
 | **Email marketing** | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
 | **SMS** | Missing | Gateway and templates, marketing SMS | P2 |

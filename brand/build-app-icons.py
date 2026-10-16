@@ -187,6 +187,11 @@ def appointments(p):
             + rr(82, 118, 26, 22, 5, p.K) + rr(116, 118, 26, 22, 5, p.L) + rr(150, 118, 26, 22, 5, p.L) + rr(82, 150, 26, 22, 5, p.L) + rr(116, 150, 26, 22, 5, p.L))
 
 
+def discuss(p):
+    return (rr(58, 62, 140, 92, 22, p.F) + poly([(88, 150), (88, 190), (126, 150)], p.F, 6) + rr(80, 90, 96, 11, 5.5, p.K) + rr(80, 114, 62, 11, 5.5, p.L)
+            + rr(150, 130, 60, 56, 18, p.L) + poly([(190, 180), (190, 208), (170, 184)], p.L, 6))
+
+
 def todo(p):
     return (rr(66, 56, 124, 144, 18, p.F) + line("M88 100L102 114L128 84", p.K, 12) + rr(138, 94, 36, 11, 5.5, p.L)
             + line("M88 150L102 164L128 134", p.K, 12) + rr(138, 144, 36, 11, 5.5, p.L))
@@ -340,6 +345,7 @@ ICONS = {
     "dashboards": ("Dashboards", "#6d28d9", dashboards),
     "appointments": ("Appointments", "#0e7490", appointments),
     "todo": ("To-do", "#16a34a", todo),
+    "discuss": ("Discuss", "#714b67", discuss),
 }
 
 

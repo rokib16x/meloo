@@ -35,7 +35,7 @@ The command line manages companies, users and apps: `npm run meloo -- modules li
 | People | People (time off, accruals, attendance), Payroll, Recruitment, Planning, Expenses |
 | Services | Projects and timesheets, Helpdesk, Calendar, Appointments (public booking pages) |
 | Marketing | Email Marketing, Surveys, Events, Website |
-| Documents | Documents (versions, share links), Knowledge (articles with history), Sign, Dashboards (boards of live tiles from any app), To-do |
+| Documents | Documents (versions, share links), Knowledge (articles with history), Sign, Dashboards (boards of live tiles from any app), To-do, Discuss (channels and direct messages) |
 
 Every app has its own menu with Reporting and Configuration entries, search and filters on lists, status bars and conversation threads on records, and permissions down to single fields. [docs/15-feature-status.md](docs/15-feature-status.md) lists every feature, where its code lives and what is not built.
 
