@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { billSubscriptionNow, closeSubscription, createSubscription, deletePlan, deleteSubscription, pauseSubscription, resumeSubscription, savePlan, startSubscription, updateSubscription, type SubscriptionInput } from "@modules/subscriptions/service";
+import { deleteCloseReason, saveCloseReason, billSubscriptionNow, closeSubscription, createSubscription, deletePlan, deleteSubscription, pauseSubscription, resumeSubscription, savePlan, startSubscription, updateSubscription, type SubscriptionInput } from "@modules/subscriptions/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -67,7 +67,7 @@ export async function resumeAction(_p: Result, f: FormData): Promise<Result> {
 export async function closeAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => closeSubscription(s, str(f, "id"), str(f, "reason")), t("Closed."));
+  return run(() => closeSubscription(s, str(f, "id"), { reasonId: str(f, "reasonId"), detail: str(f, "reason") }), t("Closed."));
 }
 export async function billNowAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
@@ -90,4 +90,15 @@ export async function deletePlanAction(_p: Result, f: FormData): Promise<Result>
   const s = await requireSession();
   const t = await getT();
   return run(() => deletePlan(s, str(f, "id")), t("Deleted."));
+}
+
+export async function saveCloseReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveCloseReason(s, { id: str(f, "id") || undefined, name: str(f, "name"), isActive: str(f, "id") ? f.get("isActive") === "on" : true }), t("Saved."));
+}
+export async function deleteCloseReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteCloseReason(s, str(f, "id")), t("Deleted."));
 }

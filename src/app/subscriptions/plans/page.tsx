@@ -1,17 +1,17 @@
-import { listPlans } from "@modules/subscriptions/service";
+import { listCloseReasons, listPlans } from "@modules/subscriptions/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
-import { deletePlanAction, savePlanAction } from "../actions";
+import { deleteCloseReasonAction, deletePlanAction, saveCloseReasonAction, savePlanAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Plans() {
   const s = await requireSession();
   const t = await getT();
-  const [plans, canEdit] = await orNotFound(Promise.all([listPlans(s, true), userCan(s, "subscriptions.plan", "write")]));
+  const [plans, canEdit, reasons] = await orNotFound(Promise.all([listPlans(s, true), userCan(s, "subscriptions.plan", "write"), listCloseReasons(s, true)]));
   const units = (v: string) => <>{[["week", t("Weeks")], ["month", t("Months")], ["year", t("Years")]].map(([k, l]) => <option key={k} value={k} selected={k === v}>{l}</option>)}</>;
   return (
     <main style={{ maxWidth: 760 }}>
@@ -38,6 +38,24 @@ export default async function Plans() {
         <label>{t("Every")}<input name="intervalCount" type="number" min={1} defaultValue={1} /></label>
         <label>{t("Unit")}<select name="intervalUnit">{units("month")}</select></label>
       </Form></div>}
+      <h2>{t("Why customers leave")}</h2>
+      <p className="muted">{t("People pick one of these when they close a subscription. The churn report adds them up.")}</p>
+      {reasons.map((r) => (
+        <div className="card" key={r.id} style={{ marginBottom: 8 }}>
+          {canEdit ? (
+            <>
+              <Form action={saveCloseReasonAction} submit={t("Save")} className="inline-row">
+                <input type="hidden" name="id" value={r.id} />
+                <input name="name" defaultValue={r.name} required maxLength={80} />
+                <label className="inline"><input type="checkbox" name="isActive" defaultChecked={r.is_active} /> {t("In use")}</label>
+                <span className="muted">{t("{n} closed", { n: r.used })}</span>
+              </Form>
+              {r.used === 0 && <Form action={deleteCloseReasonAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={r.id} /></Form>}
+            </>
+          ) : <p>{r.name}</p>}
+        </div>
+      ))}
+      {canEdit && <div className="card"><Form action={saveCloseReasonAction} submit={t("Add a reason")}><label>{t("Name")}<input name="name" required maxLength={80} /></label></Form></div>}
     </main>
   );
 }

@@ -35,7 +35,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Documents** (Enterprise) | Done: folders, versions, tags, trash, share links | Sign, spreadsheet, OCR, workspace rules | P2 |
 | **Knowledge** (Enterprise) | Done, with revisions and restore | Templates, embeds, comments | P3 |
 | **Sign** (Enterprise) | Partial: requests, drawn or typed signatures, certificate with file fingerprint | Templates, signing order, fields placed on pages | P3 |
-| **Subscriptions** | Done | Renewal and upsell, payment tokens, churn reports, close reasons | P2 |
+| **Subscriptions** | Done, with close reasons and a churn report (revenue won and lost per month, and why customers leave) | Renewal and upsell, payment tokens | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
 | **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Recurrence, reminders, appointment booking, availability pages, Google and Outlook sync | P2 |
 | **Discuss and mail** | Partial: chatter, activities | Channels and direct messages, mail aliases and inbound gateway, mail templates by model, tracking of opens, mailing lists | P1 |

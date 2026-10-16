@@ -90,7 +90,7 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Reporting", groups: [{ heading: "Applicant analysis", items: [{ label: "By opening", href: "/recruitment/reports/opening" }, { label: "By stage", href: "/recruitment/reports/stage" }, { label: "By month", href: "/recruitment/reports/month" }, { label: "By source", href: "/recruitment/reports/source" }, { label: "By refusal reason", href: "/recruitment/reports/refusal" }] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/recruitment/setup" }] }] },
   ]),
-  "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Plans", href: "/subscriptions/plans" }] },
+  "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Churn", href: "/subscriptions/reports" }, { label: "Plans", href: "/subscriptions/plans" }] },
   "/helpdesk": withMenus("helpdesk", "#0369a1", [
     { label: "Overview", href: "/helpdesk" },
     { label: "Tickets", groups: [{ items: [{ label: "All tickets", href: "/helpdesk/tickets" }, { label: "New ticket", href: "/helpdesk/tickets/new" }] }] },

@@ -55,7 +55,7 @@ Done: document folders, versioned files, tags, search, trash with delay; knowled
 
 ## Subscriptions
 
-Done: plans, subscriptions with lines, start, pause, resume, close, scheduled invoicing with catch-up (draft or automatic posting), bill now, end dates, monthly recurring revenue. Missing: renewal and upsell quotes, charging by payment token, retention and cohort reports, close reasons list.
+Done: plans, subscriptions with lines, start, pause, resume, close, scheduled invoicing with catch-up (draft or automatic posting), bill now, end dates, monthly recurring revenue. Close reasons (a list the company keeps) and a churn report per month and per reason are done. Missing: renewal and upsell quotes, charging by payment token, cohort reports.
 
 ## Sales and purchase
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getSubscription, listPlans } from "@modules/subscriptions/service";
+import { listCloseReasons, getSubscription, listPlans } from "@modules/subscriptions/service";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -19,7 +19,7 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
   const s = await requireSession();
   const t = await getT();
   const sub = await getSubscription(s, id).catch(() => notFound());
-  const [plans, { rows: customers }, canWrite, canDelete, canBill] = await Promise.all([listPlans(s, true), listParties(s, { pageSize: 300 }), userCan(s, "subscriptions.subscription", "write"), userCan(s, "subscriptions.subscription", "delete"), userCan(s, "subscriptions.subscription", "bill")]);
+  const [plans, { rows: customers }, canWrite, canDelete, canBill, reasons] = await Promise.all([listPlans(s, true), listParties(s, { pageSize: 300 }), userCan(s, "subscriptions.subscription", "write"), userCan(s, "subscriptions.subscription", "delete"), userCan(s, "subscriptions.subscription", "bill"), listCloseReasons(s).catch(() => [])]);
   const idField = <input type="hidden" name="id" value={sub.id} />;
   const draft = sub.state === "draft";
   const live = sub.state !== "closed";
@@ -31,7 +31,7 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
           {canBill && sub.state === "active" && <Form action={billNowAction} submit={t("Invoice next period now")} className="">{idField}</Form>}
           {canWrite && sub.state === "active" && <Form action={pauseAction} submit={t("Pause")} className="">{idField}</Form>}
           {canWrite && sub.state === "paused" && <Form action={resumeAction} submit={t("Resume")} className="">{idField}</Form>}
-          {canWrite && live && <Form action={closeAction} submit={t("Close")} className="">{idField}</Form>}
+          {canWrite && live && <Form action={closeAction} submit={t("Close")} className="inline-row">{idField}<select name="reasonId" aria-label={t("Why is it closing?")}><option value="">{t("Why is it closing?")}</option>{reasons.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select><input name="reason" maxLength={150} placeholder={t("A few words (optional)")} aria-label={t("A few words (optional)")} /></Form>}
           {canDelete && draft && <Form action={deleteSubscriptionAction} submit={t("Delete")} className="">{idField}</Form>}
         </div><StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "active", label: t("Active") }, { key: "paused", label: t("Paused") }, { key: "closed", label: t("Closed") }]} current={sub.state} /></div>
       </ControlPanel>

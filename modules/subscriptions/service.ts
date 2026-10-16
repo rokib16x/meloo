@@ -12,11 +12,12 @@ import { postInvoiceTx, saveInvoiceTx } from "../billing/service";
 
 const SUB = "subscriptions.subscription";
 const PLAN = "subscriptions.plan";
+const REASON = "subscriptions.close_reason";
 
 export interface Plan { id: string; name: string; interval_count: number; interval_unit: "week" | "month" | "year"; is_active: boolean }
 export interface Subscription {
   id: string; number: string; customer_id: string; plan_id: string; state: "draft" | "active" | "paused" | "closed"; start_date: string; next_invoice_date: string; end_date: string | null;
-  auto_post: boolean; terms_days: number; closed_at: string | null; close_reason: string | null; last_error: string | null; created_by: string; created_at: string; updated_at: string;
+  auto_post: boolean; terms_days: number; closed_at: string | null; close_reason: string | null; close_reason_id: string | null; last_error: string | null; created_by: string; created_at: string; updated_at: string;
 }
 export interface SubLine { id: string; product_id: string | null; description: string; qty: string; unit_price: string; tax_rate: string; line_total: string }
 export interface SubscriptionRow extends Subscription { customer_name: string; plan_name: string; interval_count: number; interval_unit: Plan["interval_unit"]; amount: string; mrr: string; invoices: number }
@@ -123,8 +124,89 @@ export async function resumeSubscription(ctx: Ctx, id: string): Promise<Subscrip
     return updateRow<Subscription>(tx, ctx, catalogue, SUB, id, { state: "active", next_invoice_date: next });
   });
 }
-export async function closeSubscription(ctx: Ctx, id: string, reason?: string): Promise<Subscription> {
-  return setState(ctx, id, ["draft", "active", "paused"], "closed", { closed_at: new Date().toISOString(), close_reason: reason?.trim().slice(0, 200) || null });
+/** Close a subscription. The reason can be one from the company's list (and a few words of detail), or just free text as before. */
+export async function closeSubscription(ctx: Ctx, id: string, reason?: string | { reasonId?: string; detail?: string }): Promise<Subscription> {
+  const r = typeof reason === "string" || reason === undefined ? { detail: reason } : reason;
+  const reasonId = r.reasonId && r.reasonId !== "" ? check(uuid("Choose a reason."), r.reasonId, UserError) : undefined;
+  const detail = r.detail?.trim().slice(0, 200);
+  return withTenant(ctx.tenantId, async (tx) => {
+    let name: string | undefined;
+    if (reasonId) {
+      const row = (await tx.query("SELECT name FROM sub_close_reason WHERE id = $1 AND is_active", [reasonId])).rows[0];
+      if (!row) throw new UserError("That reason isn't available.");
+      name = row.name as string;
+    }
+    const cur = await getRow<Subscription>(tx, ctx, catalogue, SUB, id);
+    if (!["draft", "active", "paused"].includes(cur.state)) throw new UserError(`This subscription is ${cur.state}, so that isn't possible.`);
+    return updateRow<Subscription>(tx, ctx, catalogue, SUB, id, { state: "closed", closed_at: new Date().toISOString(), close_reason_id: reasonId ?? null, close_reason: [name, detail].filter(Boolean).join(": ") || null });
+  });
+}
+
+export interface CloseReason { id: string; name: string; is_active: boolean; used: number }
+
+export const listCloseReasons = (ctx: Ctx, includeInactive = false) =>
+  withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, REASON, "read");
+    return (await tx.query("SELECT r.id, r.name, r.is_active, (SELECT count(*)::int FROM sub_subscription s WHERE s.close_reason_id = r.id) AS used FROM sub_close_reason r WHERE ($1::boolean OR r.is_active) ORDER BY r.name", [includeInactive])).rows as CloseReason[];
+  });
+
+export async function saveCloseReason(ctx: Ctx, input: { id?: string; name: string; isActive?: boolean }): Promise<void> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(80), isActive: z.boolean().optional() }), input, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    const vals: Record<string, unknown> = { name: d.name };
+    if (d.isActive !== undefined) vals.is_active = d.isActive;
+    if (d.id) await updateRow(tx, ctx, catalogue, REASON, d.id, vals);
+    else await insertRow(tx, ctx, catalogue, REASON, vals);
+  }).catch(friendly);
+}
+
+export const deleteCloseReason = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, REASON, id)).catch(friendly);
+
+export interface ChurnRow { key: string; label: string; closed: number; mrr_lost: string; share_pct: string }
+export interface ChurnMonth { month: string; new_subscriptions: number; new_mrr: string; closed_subscriptions: number; closed_mrr: string; net_mrr: string }
+
+/** Who left and why: closed subscriptions per reason with the monthly revenue they took away. `days` limits to recent closings. */
+export async function churnByReason(ctx: Ctx, f: { days?: number } = {}): Promise<ChurnRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SUB, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, SUB, "read");
+    const params: unknown[] = [...scope.params];
+    const recent = f.days ? `AND s.closed_at > now() - make_interval(days => $${params.push(f.days)}::int)` : "";
+    const rows = (await tx.query(
+      `WITH c AS (
+         SELECT COALESCE(r.name, CASE WHEN s.close_reason IS NULL THEN '-' ELSE 'Other' END) AS label, round(${MRR}, 2) AS mrr
+           FROM (SELECT * FROM sub_subscription WHERE ${scope.sql}) s JOIN sub_plan p ON p.id = s.plan_id LEFT JOIN sub_close_reason r ON r.id = s.close_reason_id
+          WHERE s.state = 'closed' AND s.start_date IS NOT NULL ${recent}
+       )
+       SELECT label AS key, label, count(*)::int AS closed, COALESCE(sum(mrr), 0)::numeric(20,2)::text AS mrr_lost,
+              round(100 * COALESCE(sum(mrr), 0) / NULLIF((SELECT sum(mrr) FROM c), 0), 0)::text AS share_pct
+         FROM c GROUP BY label ORDER BY sum(mrr) DESC, count(*) DESC, label`,
+      params,
+    )).rows as ChurnRow[];
+    return rows;
+  });
+}
+
+/** Recurring revenue gained and lost per month: subscriptions that started against those that closed (a draft that never started counts for neither). */
+export async function churnByMonth(ctx: Ctx, f: { months?: number } = {}): Promise<ChurnMonth[]> {
+  const n = Math.min(Math.max(f.months ?? 12, 1), 36);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SUB, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, SUB, "read");
+    const params: unknown[] = [...scope.params, n];
+    return (await tx.query(
+      `WITH months AS (SELECT date_trunc('month', current_date - make_interval(months => g))::date AS m FROM generate_series(0, $${params.length}::int - 1) g),
+            s AS (SELECT s.*, round(${MRR}, 2) AS mrr FROM (SELECT * FROM sub_subscription WHERE ${scope.sql}) s JOIN sub_plan p ON p.id = s.plan_id WHERE s.state <> 'draft' OR s.closed_at IS NOT NULL)
+       SELECT to_char(months.m, 'YYYY-MM') AS month,
+              count(s.id) FILTER (WHERE date_trunc('month', s.start_date) = months.m)::int AS new_subscriptions,
+              COALESCE(sum(s.mrr) FILTER (WHERE date_trunc('month', s.start_date) = months.m), 0)::numeric(20,2)::text AS new_mrr,
+              count(s.id) FILTER (WHERE s.state = 'closed' AND date_trunc('month', s.closed_at) = months.m)::int AS closed_subscriptions,
+              COALESCE(sum(s.mrr) FILTER (WHERE s.state = 'closed' AND date_trunc('month', s.closed_at) = months.m), 0)::numeric(20,2)::text AS closed_mrr,
+              (COALESCE(sum(s.mrr) FILTER (WHERE date_trunc('month', s.start_date) = months.m), 0) - COALESCE(sum(s.mrr) FILTER (WHERE s.state = 'closed' AND date_trunc('month', s.closed_at) = months.m), 0))::numeric(20,2)::text AS net_mrr
+         FROM months LEFT JOIN s ON true GROUP BY months.m ORDER BY months.m DESC`,
+      params,
+    )).rows as ChurnMonth[];
+  });
 }
 export async function deleteSubscription(ctx: Ctx, id: string): Promise<void> {
   await withTenant(ctx.tenantId, async (tx) => {
@@ -232,7 +314,7 @@ export async function listSubscriptions(ctx: Ctx, f: SubFilter = {}): Promise<{ 
     const size = Math.min(f.pageSize ?? 25, 200);
     const src = `(SELECT * FROM sub_subscription WHERE ${scope.sql}) s JOIN party c ON c.id = s.customer_id JOIN sub_plan p ON p.id = s.plan_id`;
     const rows = await tx.query(
-      `SELECT s.id, s.number, s.customer_id, s.plan_id, s.state, s.start_date::text, s.next_invoice_date::text, s.end_date::text, s.auto_post, s.terms_days, s.closed_at::text, s.close_reason, s.last_error, s.created_by, s.created_at::text, s.updated_at::text,
+      `SELECT s.id, s.number, s.customer_id, s.plan_id, s.state, s.start_date::text, s.next_invoice_date::text, s.end_date::text, s.auto_post, s.terms_days, s.closed_at::text, s.close_reason, s.close_reason_id, s.last_error, s.created_by, s.created_at::text, s.updated_at::text,
               c.name AS customer_name, p.name AS plan_name, p.interval_count, p.interval_unit,
               COALESCE((SELECT sum(l.line_total) FROM sub_line l WHERE l.subscription_id = s.id), 0)::numeric(20,2)::text AS amount,
               round(${MRR}, 2)::text AS mrr, (SELECT count(*)::int FROM sub_invoice i WHERE i.subscription_id = s.id) AS invoices
