@@ -4,7 +4,7 @@ Goal: anything a person can do on screen, a program can do over HTTP, with the s
 
 Related files: [docs/api/](api/README.md) (every resource, its fields, states and actions, 165 in total), [docs/features/](features/) (every option each app should offer, 600+ items), [09-feature-spec](09-feature-spec.md), [10-screen-catalogue](10-screen-catalogue.md).
 
-Today (v1, live): bearer tokens (read or write), `GET/POST /api/v1/products`, `GET /api/v1/contacts`, `GET /api/v1/stock`, signed webhooks for 8 events, CSV export, file upload and download. This document is the plan for the rest.
+Built so far (v1): the declared-resource engine (sections 3 to 6 and 9, without cursors, OAuth, per-area scopes and the events feed) serving `contacts`, `products`, `product-categories`, `units` and `quotations` with list, filter, sort, paging, fields, expand, count, aggregate, create, patch, delete, actions, batch, idempotency keys, If-Match versions, `/meta/resources` and `/openapi.json`; plus `GET /api/v1/stock`, signed webhooks for 8 events, CSV export, and file upload and download. Declarations live in `modules/<module>/api.ts` and are listed in `modules/api.ts`. The rest of this document is the plan.
 
 ## 1. Principles
 
@@ -84,7 +84,7 @@ List response: `{ "data": [...], "page": 1, "pageSize": 25, "total": 312, "nextC
 
 - **Create/patch** validate in the service (zod) and return the saved record. Unknown fields are an error, not silently dropped.
 - **Actions** are verbs on one record: `POST /api/v1/quotations/{id}/confirm`. Body is the action's own input (for example `{ "locationId": "…" }`). The response is the record after the action. An action that is not allowed in the current status returns `409 invalid_state` naming the current status and the allowed actions. Action lists per resource are in [api/](api/README.md).
-- **Batch**: `POST /api/v1/{resource}/batch` with `{ "operations": [{ "op": "create|patch|action", "id"?, "action"?, "body": {…} }], "atomic": true }`. Atomic batches commit all or none (one transaction); non-atomic return a result per item.
+- **Batch**: `POST /api/v1/{resource}/batch` with `{ "operations": [{ "op": "create|patch|action", "id"?, "action"?, "body": {…} }], "atomic": true }`. Each operation is applied on its own and reported in the result list; atomic (all-or-nothing) batches are planned and currently refused with 422.
 - **Idempotency**: send `Idempotency-Key: <uuid>` on any `POST`/`PATCH`; the first result is stored for 24 h and returned again on a retry with the same key and body (a different body with the same key returns `422 idempotency_mismatch`). The till already does this with `clientId`; the API generalises it.
 - **Long work** (reports, big imports, statement runs) returns `202` with `{ "job": { "id", "status": "queued" } }`; poll `GET /api/v1/jobs/{id}` or subscribe to `job.finished`.
 

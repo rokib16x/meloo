@@ -96,8 +96,8 @@ describe("api writes", () => {
     await setUserRoles(boss, boss.userId, ["Owner", "Products Manager", "Contacts Manager"].map((n) => roles.find((r) => r.name === n)!.id));
     const write = await createApiToken(boss, "w", "write");
     const read = await createApiToken(boss, "r");
-    const { POST, GET } = await import("../src/app/api/v1/contacts/route");
-    const call = (token: string, body: unknown, fn: typeof POST = POST) => fn(new Request("http://x/api/v1/contacts", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }));
+    const { handle } = await import("../src/platform/api/http");
+    const call = (token: string, body: unknown) => handle(new Request("http://x/api/v1/contacts", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }), ["contacts"]);
     expect((await call(read, { name: "A" })).status).toBe(403);
     expect((await call("nonsense", { name: "A" })).status).toBe(401);
     const ok = await call(write, { name: "Api Co", isCustomer: true, email: "a@api.test" });
@@ -105,8 +105,8 @@ describe("api writes", () => {
     expect((await ok.json()).data.name).toBe("Api Co");
     const bad = await call(write, { name: "", email: "x" });
     expect(bad.status).toBe(422);
-    expect((await bad.json()).error).toMatch(/name/i);
-    const list = await GET(new Request("http://x/api/v1/contacts?q=Api", { headers: { authorization: `Bearer ${read}` } }));
+    expect((await bad.json()).error.message).toMatch(/name/i);
+    const list = await handle(new Request("http://x/api/v1/contacts?q=Api", { headers: { authorization: `Bearer ${read}` } }), ["contacts"]);
     expect((await list.json()).total).toBe(1);
   });
 });
