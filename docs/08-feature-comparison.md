@@ -26,7 +26,7 @@ Meloo borrows the *structure* of ERP (core apps, glue modules, roles), not its c
 ## Inventory
 
 Done: locations, lots and expiry (FEFO), serial numbers (receive, issue and count by serial), moves, adjustments, reversals, stock counts with a sheet and an apply step, valuation (average cost), landed cost, reorder points, suggested purchase orders from them (cheapest supplier for the quantity).
-Missing: putaway and removal rules, packages and pallets, barcode scanning screens for warehouse work, multi-step routes (pick, pack, ship).
+Done also: putaway rules. Missing: removal rules, packages and pallets, barcode scanning screens for warehouse work, multi-step routes (pick, pack, ship).
 
 ## Manufacturing
 
@@ -35,6 +35,10 @@ Done: bills of materials with cost roll-up, manufacturing orders (draft, confirm
 ## Recruitment
 
 Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
+
+## Quality
+
+Done: check points, automatic checks on goods receipts that hold the receipt back, readings with limits, accept-anyway by a manager, pass rate. Missing: checks on production and deliveries, sampling, quality alerts and teams.
 
 ## Documents and knowledge
 

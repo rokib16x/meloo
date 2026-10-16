@@ -5,6 +5,7 @@ import { deleteRow, getRow, insertRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, optionalDate, quantity, uuid } from "@/platform/data/validate";
 import { UserError, pgCode } from "@/platform/errors";
+import { emit } from "@/platform/events";
 import { assertCanCreateAt, assertRowAccess, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import { getPurchaseOrderTx, refreshPurchaseStatus, type PurchaseOrder } from "../purchase/service";
@@ -96,6 +97,8 @@ export async function createReceipt(ctx: Ctx, raw: ReceiptInput): Promise<Receip
         l.expiryDate ?? null,
       ]);
     }
+    const prods = await tx.query("SELECT DISTINCT pl.product_id FROM receipt_line rl JOIN purchase_line pl ON pl.id = rl.order_line_id WHERE rl.receipt_id = $1", [receipt.id]);
+    await emit(tx, ctx, "receipt.created", { receiptId: receipt.id, number: receipt.number, productIds: prods.rows.map((x) => x.product_id as string) });
     return receipt;
   }).catch(friendly);
 }
@@ -117,6 +120,7 @@ export async function validateReceipt(ctx: Ctx, id: string): Promise<Receipt> {
          FROM receipt_line rl JOIN purchase_line pl ON pl.id = rl.order_line_id WHERE rl.receipt_id = $1 ORDER BY pl.seq`,
       [id],
     );
+    await emit(tx, ctx, "receipt.validating", { receiptId: r.id, number: r.number, productIds: [...new Set(lines.rows.map((x) => x.product_id as string))] });
     for (const l of lines.rows) {
       await receiveStockTx(tx, ctx, {
         productId: l.product_id,

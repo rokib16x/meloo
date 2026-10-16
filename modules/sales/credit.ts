@@ -3,19 +3,9 @@ import { withTenant } from "@/platform/db/tx";
 import { UserError } from "@/platform/errors";
 import { assertCan, assertCanActAt, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
+import { exposureProviders } from "./exposure";
 
 const ORDER = "sales.order";
-
-/**
- * Other apps add to what a customer owes. Invoicing registers the unpaid invoices here (see sales_billing), and the provider only counts
- * for companies that have that app switched on. Sales on its own counts what was ordered and not yet invoiced.
- */
-type Exposure = (tx: Tx, customerId: string) => Promise<string>;
-const holder = globalThis as unknown as { __salesExposure?: { module: string; fn: Exposure }[] };
-const providers = () => (holder.__salesExposure ??= []);
-export function registerCreditExposure(module: string, fn: Exposure): void {
-  if (!providers().some((p) => p.module === module)) providers().push({ module, fn });
-}
 
 export interface CreditStatus {
   customerId: string;
@@ -38,7 +28,7 @@ async function sums(tx: Tx, customerId: string): Promise<{ orders: string; recei
   );
   const on = new Set((await tx.query("SELECT module FROM module_state WHERE state = 'installed'")).rows.map((r) => r.module as string));
   let receivables = "0.00";
-  for (const p of providers()) if (on.has(p.module)) receivables = (await tx.query("SELECT ($1::numeric + $2::numeric)::numeric(20,2)::text AS n", [receivables, await p.fn(tx, customerId)])).rows[0].n;
+  for (const p of exposureProviders()) if (on.has(p.module)) receivables = (await tx.query("SELECT ($1::numeric + $2::numeric)::numeric(20,2)::text AS n", [receivables, await p.fn(tx, customerId)])).rows[0].n;
   return { orders: o.rows[0].n, receivables };
 }
 

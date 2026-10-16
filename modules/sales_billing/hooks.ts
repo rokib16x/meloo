@@ -1,7 +1,7 @@
 import { onEvent } from "@/platform/events";
 import { UserError, pgCode } from "@/platform/errors";
 import { refreshSalesStatus } from "../sales/service";
-import { registerCreditExposure } from "../sales/credit";
+import { registerCreditExposure } from "../sales/exposure";
 
 interface Payload {
   invoiceId: string;

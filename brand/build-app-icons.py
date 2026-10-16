@@ -230,6 +230,11 @@ def knowledge(p):
             + rr(76, 96, 36, 8, 4, p.K) + rr(76, 116, 36, 8, 4, p.K) + rr(144, 96, 36, 8, 4, p.K) + rr(144, 116, 36, 8, 4, p.K))
 
 
+def quality(p):
+    return (path("M128 52L196 78L196 128C196 162 166 186 128 202C90 186 60 162 60 128L60 78Z", p.F, 8)
+            + line("M98 128L120 150L162 104", p.K, 14))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -264,6 +269,7 @@ ICONS = {
     "recruitment": ("Recruitment", "#be185d", recruitment),
     "documents": ("Documents", "#475569", documents),
     "knowledge": ("Knowledge", "#0f766e", knowledge),
+    "quality": ("Quality", "#15803d", quality),
 }
 
 
