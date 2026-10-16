@@ -31,7 +31,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Recruitment** (`hr_recruitment`, `hr_recruitment_survey`, `website_hr_recruitment`) | Done | Job site, email gateway, scorecards, offers, talent pool | P3 |
 | **Fleet** (`fleet`, `hr_fleet`) | Done | Cost indicators, contract renewals | P3 |
 | **Lunch** (`lunch`) | Missing | Orders, suppliers, balances | P3 |
-| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA | Working-hours calendar, email gateway, ratings (`rating`), canned responses, merge, portal, live chat, knowledge links | P1 |
+| **Helpdesk** (Enterprise) | Done: tickets, teams, SLA, saved replies, merge, reports | Working-hours calendar, email gateway, ratings (`rating`), portal, live chat, knowledge links | P1 |
 | **Documents** (Enterprise) | Done: folders, versions, tags, trash | Share links, sign, spreadsheet, OCR, workspace rules | P2 |
 | **Knowledge** (Enterprise) | Done | Revisions, templates, embeds, comments | P3 |
 | **Sign** (Enterprise) | Missing | Templates, signing roles, drawn signatures, audit certificate | P2 |
@@ -70,7 +70,7 @@ Meloo's tenant, outlet, role and record-rule model already matches Salesforce's 
 | **Einstein-style scoring** | Lead scoring, next best action | Partial: rule-based scoring | Next best action, ML scoring (later) | P3 |
 | **CPQ** | Product rules, bundles, quote templates, approvals, discount schedules | Partial: quotes, templates, optional lines, approvals | Bundles and kits, product rules, volume discounts, contracted prices | P2 |
 | **Revenue Cloud and billing** | Subscriptions, usage billing, invoices, revenue recognition | Partial: subscriptions, deferrals | Usage-based billing, amendments, renewals | P2 |
-| **Service Cloud: cases** | Case queues, assignment, escalation rules, entitlements, milestones | Done (helpdesk, SLA) | Escalation rules, queues, entitlements, case merge, omni-channel routing | P1 |
+| **Service Cloud: cases** | Case queues, assignment, escalation rules, entitlements, milestones | Done (helpdesk, SLA) | Escalation rules, queues, entitlements, omni-channel routing (case merge is done) | P1 |
 | **Knowledge** | Articles, data categories, article feedback | Done (basic) | Categories, feedback and suggestions on cases | P2 |
 | **Digital engagement** (chat, messaging, voice) | Chat, WhatsApp, SMS, CTI | Missing | Live chat, WhatsApp and SMS gateways | P2 |
 | **Field Service** | Work orders, scheduling, mobile, parts | Missing | Work orders from cases, dispatch board, mobile checklist, inventory van | P3 |
@@ -114,7 +114,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 9. Manufacturing depth: work centres, routings, by-products, partial production, unbuild, shop floor, subcontracting.
 10. Finance depth: tax groups, dimensions, cash rounding, bank feeds, per-line deferral, e-invoicing, Bangladesh country pack.
 11. Projects depth: dependencies, recurring tasks, milestones, profitability; timesheet timer and approval.
-12. Helpdesk depth: working-hours calendar, escalation, ratings, canned responses, merge; live chat.
+12. Helpdesk depth: ~~canned responses, merge~~ done; still to do: working-hours calendar, escalation, ratings; live chat.
 13. Report and dashboard builder, graph view; custom objects and record types.
 14. Sign and share links for documents; knowledge revisions and templates.
 15. Website, blog, forms; eCommerce on top of payments and delivery.

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getTicket, listAgents, listStages, listTeams } from "@modules/helpdesk/service";
+import { getTicket, listAgents, listStages, listTeams, listTickets } from "@modules/helpdesk/service";
+import { cannedFor } from "@modules/helpdesk/replies";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -10,7 +11,8 @@ import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { Attachments } from "../../../ui/attachments";
 import { TicketForm } from "../../ticket-form";
-import { closeTicketAction, deleteTicketAction, reopenTicketAction, respondAction, saveTicketAction, takeTicketAction } from "../../actions";
+import { ReplyPicker } from "../../reply-picker";
+import { closeTicketAction, deleteTicketAction, mergeTicketsAction, reopenTicketAction, respondAction, saveTicketAction, takeTicketAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 const when = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 16).replace("T", " ") : "—");
@@ -21,6 +23,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const t = await getT();
   const tk = await getTicket(s, id).catch(() => notFound());
   const [stages, teams, agents, { rows: customers }, canWork, canDelete] = await Promise.all([listStages(s), listTeams(s), listAgents(s), listParties(s, { pageSize: 300 }), userCan(s, "helpdesk.ticket", "write"), userCan(s, "helpdesk.ticket", "delete")]);
+  const canMerge = canWork && !tk.is_closed && (await userCan(s, "helpdesk.ticket", "merge"));
+  const [replies, others] = await Promise.all([canWork && !tk.is_closed ? cannedFor(s, id).catch(() => []) : [], canMerge ? listTickets(s, { open: true, pageSize: 50, customerId: tk.customer_id ?? undefined }).then((r) => r.rows.filter((x) => x.id !== id)).catch(() => []) : []]);
   const idField = <input type="hidden" name="id" value={tk.id} />;
   const label = { none: "", ok: t("On track"), at_risk: t("Due soon"), failed: t("Overdue"), met: t("Kept"), missed: t("Missed") } as const;
   const tone = (x: string) => (x === "met" || x === "ok" ? "ok" : x === "at_risk" ? "warn" : "bad");
@@ -43,7 +47,16 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       <div className="rec">
         <div>
           {canWork && !tk.is_closed && (
-            <div className="card"><h3>{t("Reply to the customer")}</h3><Form action={respondAction} submit={t("Send reply")}>{idField}<textarea name="body" rows={4} required placeholder={t("Write your answer…")} /></Form></div>
+            <div className="card"><h3>{t("Reply to the customer")}</h3><Form action={respondAction} submit={t("Send reply")}>{idField}<ReplyPicker replies={replies} target="reply-body" /><textarea id="reply-body" name="body" rows={4} required placeholder={t("Write your answer…")} /></Form></div>
+          )}
+          {canMerge && others.length > 0 && (
+            <div className="card"><h3>{t("Merge duplicates")}</h3>
+              <p className="muted">{t("Other open tickets from the same customer. The ones you tick are closed and their conversation is copied here.")}</p>
+              <Form action={mergeTicketsAction} submit={t("Merge into this ticket")}>
+                <input type="hidden" name="keepId" value={tk.id} />
+                {others.map((o) => <label key={o.id} className="inline"><input type="checkbox" name="mergeId" value={o.id} /> {o.number} {o.subject}</label>)}
+              </Form>
+            </div>
           )}
           {canWork ? <><h2>{t("Details")}</h2><div className="card"><TicketForm action={saveTicketAction} ticket={tk} teams={teams} agents={agents} customers={customers.map((c) => ({ id: c.id, name: c.name }))} submit={t("Save")} /></div></> : <p className="muted">{tk.description}</p>}
           <Attachments session={s} entity="helpdesk.ticket" recordId={id} />

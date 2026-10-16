@@ -76,4 +76,13 @@ export const helpdesk: Record<string, string> = {
   "Promises kept": "প্রতিশ্রুতি রক্ষিত",
   "Promises missed": "প্রতিশ্রুতি ভঙ্গ",
   "Tickets analysis": "টিকিট বিশ্লেষণ",
+  "Add a saved reply": "সংরক্ষিত উত্তর যোগ করুন",
+  "Answers agents can drop into a reply. Use {customer}, {agent}, {number} and {subject} to fill in the ticket's details.": "এজেন্টরা উত্তরে বসাতে পারে এমন উত্তর। টিকিটের তথ্য বসাতে {customer}, {agent}, {number} ও {subject} ব্যবহার করুন।",
+  "Insert…": "বসান…",
+  "Merge duplicates": "সদৃশ টিকিট মেলান",
+  "Merge into this ticket": "এই টিকিটে মিলিয়ে দিন",
+  "No saved replies yet.": "এখনও কোনো সংরক্ষিত উত্তর নেই।",
+  "Other open tickets from the same customer. The ones you tick are closed and their conversation is copied here.": "একই গ্রাহকের অন্যান্য খোলা টিকিট। যেগুলো টিক দেবেন সেগুলো বন্ধ হবে এবং তাদের কথোপকথন এখানে কপি হবে।",
+  "Saved replies": "সংরক্ষিত উত্তর",
+  "Saved reply": "সংরক্ষিত উত্তর",
 };

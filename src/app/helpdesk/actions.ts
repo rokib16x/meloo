@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assignTicket, closeTicket, createTicket, deleteSla, deleteStage, deleteTeam, deleteTicket, moveTicket, reopenTicket, respondToTicket, saveSla, saveStage, saveTeam, updateTicket } from "@modules/helpdesk/service";
+import { deleteCanned, mergeTickets, saveCanned } from "@modules/helpdesk/replies";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -93,4 +94,20 @@ export async function deleteSlaAction(_p: Result, f: FormData): Promise<Result> 
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteSla(s, str(f, "id")), t("Deleted."));
+}
+
+export async function saveCannedAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveCanned(s, { id: str(f, "id") || undefined, name: str(f, "name"), body: str(f, "body"), isActive: f.has("id") ? f.get("isActive") === "on" : undefined }), t("Saved."));
+}
+export async function deleteCannedAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteCanned(s, str(f, "id")), t("Deleted."));
+}
+export async function mergeTicketsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => mergeTickets(s, str(f, "keepId"), f.getAll("mergeId").map(String)), t("Merged."));
 }

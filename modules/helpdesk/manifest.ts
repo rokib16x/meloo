@@ -10,7 +10,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "helpdesk",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Helpdesk",
   category: "Services",
   application: true,
@@ -20,18 +20,19 @@ export default defineModule({
     "helpdesk.team": { table: "helpdesk_team", shared: true },
     "helpdesk.stage": { table: "helpdesk_stage", shared: true },
     "helpdesk.sla": { table: "helpdesk_sla", shared: true },
+    "helpdesk.canned": { table: "helpdesk_canned", shared: true },
   },
-  ownedTables: ["helpdesk_ticket", "helpdesk_sla", "helpdesk_team_member", "helpdesk_team", "helpdesk_stage"],
+  ownedTables: ["helpdesk_canned", "helpdesk_ticket", "helpdesk_sla", "helpdesk_team_member", "helpdesk_team", "helpdesk_stage"],
   groups: [
     { key: "helpdesk.reader", label: "Helpdesk: Read only", implies: ["base.user", "contacts.reader"], scopable: true },
     { key: "helpdesk.agent", label: "Helpdesk: Agent (work tickets)", implies: ["helpdesk.reader", "contacts.user"] },
     { key: "helpdesk.manager", label: "Helpdesk: Manager (teams, stages, service levels)", implies: ["helpdesk.agent"] },
   ],
   acl: [
-    ...["helpdesk.ticket", "helpdesk.team", "helpdesk.stage", "helpdesk.sla"].map((entity) => ({ group: "helpdesk.reader", entity, read: true })),
-    { group: "helpdesk.agent", entity: "helpdesk.ticket", read: true, write: true, create: true, actions: ["export"] },
-    { group: "helpdesk.manager", entity: "helpdesk.ticket", read: true, write: true, create: true, delete: true, actions: ["export"] },
-    ...["helpdesk.team", "helpdesk.stage", "helpdesk.sla"].map((entity) => ({ group: "helpdesk.manager", entity, read: true, write: true, create: true, delete: true })),
+    ...["helpdesk.ticket", "helpdesk.team", "helpdesk.stage", "helpdesk.sla", "helpdesk.canned"].map((entity) => ({ group: "helpdesk.reader", entity, read: true })),
+    { group: "helpdesk.agent", entity: "helpdesk.ticket", read: true, write: true, create: true, actions: ["export", "merge"] },
+    { group: "helpdesk.manager", entity: "helpdesk.ticket", read: true, write: true, create: true, delete: true, actions: ["export", "merge"] },
+    ...["helpdesk.team", "helpdesk.stage", "helpdesk.sla", "helpdesk.canned"].map((entity) => ({ group: "helpdesk.manager", entity, read: true, write: true, create: true, delete: true })),
   ],
   menus: [{ key: "helpdesk.root", label: "Helpdesk", route: "/helpdesk", groups: ["helpdesk.reader"], sequence: 29 }],
   roles: [

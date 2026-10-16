@@ -1,17 +1,18 @@
 import { listAgents, listSlas, listStages, listTeams } from "@modules/helpdesk/service";
+import { listCanned } from "@modules/helpdesk/replies";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
-import { deleteSlaAction, deleteStageAction, deleteTeamAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
+import { deleteCannedAction, deleteSlaAction, deleteStageAction, deleteTeamAction, saveCannedAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function HelpdeskSetup() {
   const s = await requireSession();
   const t = await getT();
-  const [teams, stages, slas, agents, canEdit] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), userCan(s, "helpdesk.team", "write")]));
+  const [teams, stages, slas, agents, canned, canEdit] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), listCanned(s, true), userCan(s, "helpdesk.team", "write")]));
   const del = (action: (p: never, f: FormData) => never, id: string) => <Form action={action as never} submit={t("Delete")} className=""><input type="hidden" name="id" value={id} /></Form>;
   return (
     <main style={{ maxWidth: 860 }}>
@@ -47,6 +48,26 @@ export default async function HelpdeskSetup() {
         <label>{t("Team")}<select name="teamId"><option value="">{t("Every team")}</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label>{t("From priority")}<select name="minPriority"><option value="0">{t("Normal")}</option><option value="1">{t("Medium")}</option><option value="2">{t("High")}</option><option value="3">{t("Urgent")}</option></select></label>
       </Form></div>}
+
+      <h2>{t("Saved replies")}</h2>
+      <p className="muted">{t("Answers agents can drop into a reply. Use {customer}, {agent}, {number} and {subject} to fill in the ticket's details.")}</p>
+      {canned.map((c) => (
+        <div className="card" key={c.id}>
+          {canEdit ? (
+            <>
+              <Form action={saveCannedAction} submit={t("Save")}>
+                <input type="hidden" name="id" value={c.id} />
+                <label>{t("Name")}<input name="name" defaultValue={c.name} required maxLength={80} /></label>
+                <label>{t("Text")}<textarea name="body" rows={3} defaultValue={c.body} required maxLength={2000} /></label>
+                <label className="inline"><input type="checkbox" name="isActive" defaultChecked={c.is_active} /> {t("In use")}</label>
+              </Form>
+              {del(deleteCannedAction as never, c.id)}
+            </>
+          ) : <p><b>{c.name}</b>: {c.body}</p>}
+        </div>
+      ))}
+      {canned.length === 0 && <p className="muted">{t("No saved replies yet.")}</p>}
+      {canEdit && <div className="card"><Form action={saveCannedAction} submit={t("Add a saved reply")}><label>{t("Name")}<input name="name" required maxLength={80} /></label><label>{t("Text")}<textarea name="body" rows={3} required maxLength={2000} /></label></Form></div>}
     </main>
   );
 }
