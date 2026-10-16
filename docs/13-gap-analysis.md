@@ -11,7 +11,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Accounting** (`account`, `analytic`, `account_payment`, `account_debit_note`, `account_check_printing`, `account_tax_python`) | Done: ledger, invoices, bills, notes, payments, terms, taxes, multi-currency, reconciliation, assets, budgets, deferrals, statements, follow-ups | Tax groups, dimensions beyond analytic tags, cash rounding, check printing, depreciation schedules (assets exist), bank feeds, e-invoice (UBL, Peppol, `account_edi*`), interco payments, python-expression taxes | P1 tax groups, P2 rest |
 | **Payment providers** (22 `payment_*`) | Missing | A provider interface plus Stripe, PayPal, SSLCommerz/bKash for Bangladesh, online invoice payment, payment tokens | P1 |
 | **Localisations** (229 `l10n_*`) | Missing | Country packs: chart of accounts, taxes, reports. Start with Bangladesh (VAT, TDS), then India, UK, EU | P2 |
-| **Sales** (`sale`, `sale_management`, `sale_margin`, `sale_pdf_quote_builder`, `sales_team`, `product_matrix`, `sale_expense`, `sale_timesheet`) | Done: quotes, templates, optional lines, price lists, share link, credit, margin, targets | Teams and commissions, kits (`sale_mrp`), delivery methods and carriers (`delivery`, `stock_delivery`), product matrix (variants grid), PDF quote builder, signed drawn signature, blanket orders, upsell | P1 |
+| **Sales** (`sale`, `sale_management`, `sale_margin`, `sale_pdf_quote_builder`, `sales_team`, `product_matrix`, `sale_expense`, `sale_timesheet`) | Done: quotes, templates, optional lines, price lists, share link, credit, margin, targets | Kits (`sale_mrp`), delivery methods and carriers (`delivery`, `stock_delivery`), product matrix (variants grid), PDF quote builder, signed drawn signature, blanket orders, upsell (commission plans are done) | P2 |
 | **Loyalty and coupons** (`loyalty`, `sale_loyalty`, `pos_loyalty`) | Partial: POS points, gift cards, coupons | Same programmes on sales orders and the shop | P2 |
 | **CRM** (`crm`, `crm_iap_*`, `crm_mail_plugin`, `crm_livechat`, `partnership`) | Done: leads, pipeline, teams, lost reasons, tags, forecast | Lead scoring and assignment rules, email-to-lead gateway, lead mining and enrich, duplicate merge, partner grading | P1 |
 | **Contacts** (`contacts`, `base_geolocalize`, `partner_autocomplete`) | Done | Geolocation, address autocomplete, duplicate detection and merge | P2 |
@@ -109,7 +109,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.
 5. SSO (OIDC, SAML), OAuth for the API, atomic batch endpoint, password policy and session timeout.
 6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; still to do: lead conversion into account plus contact plus opportunity in one step, web-to-lead form, email-to-lead.
-7. Sales depth: teams and commissions, kits, delivery methods and carriers, volume discounts.
+7. Sales depth: ~~commissions~~ done; still to do: kits, delivery methods and carriers, volume discounts.
 8. Inventory depth: multi-step routes, removal rules, packages, FIFO and standard costing, barcode screens, dropship.
 9. Manufacturing depth: work centres, routings, by-products, partial production, unbuild, shop floor, subcontracting.
 10. Finance depth: tax groups, dimensions, cash rounding, bank feeds, per-line deferral, e-invoicing, Bangladesh country pack.

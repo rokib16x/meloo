@@ -121,9 +121,9 @@ export const APP_NAV: Record<string, AppNav> = {
     ] }] },
     { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }] }] },
     { label: "Reporting", groups: [{ items: [
-      { label: "Sales", href: "/sales/reports/month" }, { label: "Salespersons", href: "/sales/reports/salesperson" }, { label: "Products", href: "/sales/reports/product" }, { label: "Customers", href: "/sales/reports/customer" }, { label: "Pivot", href: "/sales?view=pivot" },
+      { label: "Sales", href: "/sales/reports/month" }, { label: "Salespersons", href: "/sales/reports/salesperson" }, { label: "Products", href: "/sales/reports/product" }, { label: "Customers", href: "/sales/reports/customer" }, { label: "Commissions", href: "/sales/commissions" }, { label: "Pivot", href: "/sales?view=pivot" },
     ] }] },
-    { label: "Configuration", groups: [{ items: [{ label: "Quotation templates", href: "/sales/templates" }, { label: "Credit", href: "/sales/credit" }, { label: "Targets", href: "/sales/targets" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Quotation templates", href: "/sales/templates" }, { label: "Credit", href: "/sales/credit" }, { label: "Targets", href: "/sales/targets" }, { label: "Commission plans", href: "/sales/commission-plans" }] }] },
   ]),
   "/billing": withMenus("billing", "#7a4fd0", [
     { label: "Customers", groups: [{ items: [{ label: "Customer invoices", href: "/billing?type=customer" }, { label: "Payments", href: "/billing/payments" }, { label: "Statements", href: "/billing/statements" }, { label: "Customers", href: "/contacts" }] }] },

@@ -2,13 +2,13 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "sales",
-  version: "0.4.0",
+  version: "0.5.0",
   label: "Sales",
   category: "Sales",
   application: true,
   depends: ["contacts", "catalog"],
   entities: { "sales.order": { table: "sales_order", outletColumn: "outlet_id" }, "sales.template": { table: "sales_template", shared: true } },
-  ownedTables: ["sales_target", "sales_credit", "sales_setting", "sales_line_label", "quote_share", "sales_template"],
+  ownedTables: ["sales_commission_member", "sales_commission_plan", "sales_target", "sales_credit", "sales_setting", "sales_line_label", "quote_share", "sales_template"],
   appendOnlyTables: ["sales_line", "sales_order"],
   groups: [
     { key: "sales.reader", label: "Sales: Read only", implies: ["catalog.user", "contacts.reader", "base.user"], scopable: true },
@@ -23,7 +23,7 @@ export default defineModule({
     { group: "sales.manager", entity: "sales.template", read: true, create: true, write: true, delete: true },
     { group: "sales.user", entity: "sales.order", read: true, write: true, create: true, delete: true, actions: ["confirm"] },
     // discount = give a discount on a line; cancel = withdraw a confirmed order.
-    { group: "sales.manager", entity: "sales.order", read: true, write: true, create: true, delete: true, actions: ["confirm", "cancel", "discount", "credit", "targets"] },
+    { group: "sales.manager", entity: "sales.order", read: true, write: true, create: true, delete: true, actions: ["confirm", "cancel", "discount", "credit", "targets", "commissions"] },
   ],
   rules: [
     { name: "Salespeople see their own orders", entity: "sales.order", group: "sales.user", predicate: { all: [{ field: "created_by", op: "eq", value: "$user.id" }] } },

@@ -6,6 +6,7 @@ import { cancelSalesOrder, chooseOptionalLine, confirmSalesOrder, deleteSalesOrd
 import { createDelivery, deleteDraftDelivery, validateDelivery } from "@modules/sales_stock/service";
 import { setCreditLimit, setCreditSettings } from "@modules/sales/credit";
 import { setSalesTarget } from "@modules/sales/targets";
+import { deleteCommissionPlan, saveCommissionPlan } from "@modules/sales/commission";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -176,4 +177,27 @@ export async function setTargetAction(_p: Result, f: FormData): Promise<Result> 
   }
   revalidatePath("/sales", "layout");
   return { ok: true, message: t("Saved.") };
+}
+
+export async function saveCommissionPlanAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await saveCommissionPlan(s, { id: str(f, "id") || undefined, name: str(f, "name"), rate: str(f, "rate"), basis: str(f, "basis") === "delivered" ? "delivered" : "ordered", memberIds: f.getAll("memberId").map(String), isActive: f.has("id") ? f.get("isActive") === "on" : undefined });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: t("Saved.") };
+}
+export async function deleteCommissionPlanAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await deleteCommissionPlan(s, str(f, "id"));
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/sales", "layout");
+  return { ok: true, message: t("Deleted.") };
 }
