@@ -8,6 +8,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertRowAccess, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
 import { createParty } from "../contacts/service";
+import { pickTeamOwnerTx, scoreLeadTx } from "./depth";
 
 const LEAD = "crm.lead";
 const STAGE = "crm.stage";
@@ -45,6 +46,7 @@ export interface Lead {
   created_by: string;
   created_at: string;
   updated_at: string;
+  score: number;
 }
 export interface LeadRow extends Lead {
   stage_name: string | null;
@@ -196,9 +198,15 @@ export async function createLead(ctx: Ctx, raw: LeadInput): Promise<Lead> {
       vals.stage_id = stage.id;
       if (d.probability === undefined) vals.probability = stage.probability;
     } else if (d.stageId) vals.stage_id = null;
+    // A lead with no salesperson, on a team that hands leads out, goes to the member with the fewest open deals.
+    if ((vals.owner_id === undefined || vals.owner_id === null) && d.teamId) {
+      const picked = await pickTeamOwnerTx(tx, d.teamId);
+      if (picked) vals.owner_id = picked;
+    }
     const lead = await insertRow<Lead>(tx, ctx, catalogue, LEAD, { owner_id: ctx.userId, ...vals, kind, number: await nextNumber(tx, ctx.tenantId, "crm.lead", "L"), created_by: ctx.userId });
     if (d.tagIds) await setTags(tx, ctx, lead.id, d.tagIds);
-    return lead;
+    await scoreLeadTx(tx, lead.id);
+    return { ...lead, score: (await tx.query("SELECT score FROM crm_lead WHERE id = $1", [lead.id])).rows[0].score } as Lead;
   }).catch(friendly);
 }
 
@@ -217,7 +225,8 @@ export async function updateLead(ctx: Ctx, id: string, raw: Partial<LeadInput>):
     }
     const lead = Object.keys(vals).length ? await updateRow<Lead>(tx, ctx, catalogue, LEAD, id, vals) : cur;
     if (d.tagIds) await setTags(tx, ctx, id, d.tagIds);
-    return lead;
+    await scoreLeadTx(tx, id);
+    return { ...lead, score: (await tx.query("SELECT score FROM crm_lead WHERE id = $1", [id])).rows[0].score } as Lead;
   }).catch(friendly);
 }
 
@@ -299,14 +308,14 @@ export interface LeadFilter {
   mine?: boolean;
   unassigned?: boolean;
   closeBefore?: string;
-  sort?: "recent" | "revenue" | "close";
+  sort?: "recent" | "revenue" | "close" | "score";
   page?: number;
   pageSize?: number;
 }
 
 const SELECT = `SELECT l.id, l.number, l.name, l.kind, l.stage_id, l.contact_id, l.contact_name, l.company_name, l.email, l.phone,
        l.expected_revenue::text, l.probability::text, l.priority, l.owner_id, l.team_id, l.expected_close::text, l.state, l.lost_reason_id,
-       l.closed_at::text, l.source, l.notes, l.created_by, l.created_at::text, l.updated_at::text,
+       l.closed_at::text, l.source, l.notes, l.created_by, l.created_at::text, l.updated_at::text, l.score,
        s.name AS stage_name, u.name AS owner_name, t.name AS team_name, COALESCE(p.name, l.company_name, l.contact_name) AS contact_display, r.name AS lost_reason,
        round(l.expected_revenue * l.probability / 100, 2)::text AS weighted,
        COALESCE((SELECT array_agg(tg.name ORDER BY tg.name) FROM crm_lead_tag lt JOIN crm_tag tg ON tg.id = lt.tag_id WHERE lt.lead_id = l.id), '{}') AS tags`;
@@ -339,7 +348,7 @@ export async function listLeads(ctx: Ctx, f: LeadFilter = {}): Promise<{ rows: L
     const params: unknown[] = [...scope.params];
     const w = where(f, ctx, "TRUE", params);
     const size = Math.min(f.pageSize ?? 25, 200);
-    const order = f.sort === "revenue" ? "l.expected_revenue DESC" : f.sort === "close" ? "l.expected_close ASC NULLS LAST" : "l.created_at DESC";
+    const order = f.sort === "score" ? "l.score DESC, l.created_at DESC" : f.sort === "revenue" ? "l.expected_revenue DESC" : f.sort === "close" ? "l.expected_close ASC NULLS LAST" : "l.created_at DESC";
     const src = `(SELECT * FROM crm_lead WHERE ${scope.sql}) l ${JOINS}`;
     const rows = await tx.query(`${SELECT} FROM ${src} WHERE ${w} ORDER BY ${order}, l.id LIMIT ${size} OFFSET ${((f.page ?? 1) - 1) * size}`, params);
     const total = await tx.query(`SELECT count(*)::int AS n FROM ${src} WHERE ${w}`, params);

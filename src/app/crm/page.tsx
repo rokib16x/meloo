@@ -102,7 +102,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       {state.view === "list" && (
         <div className="scroll">
           <table className="data">
-            <thead><tr><th>{t("Deal")}</th><th>{t("Contact")}</th><th>{t("Stage")}</th><th>{t("Salesperson")}</th><th>{t("Expected close")}</th><th style={{ textAlign: "right" }}>{t("Expected revenue")}</th><th style={{ textAlign: "right" }}>%</th></tr></thead>
+            <thead><tr><th>{t("Deal")}</th><th>{t("Contact")}</th><th>{t("Stage")}</th><th>{t("Salesperson")}</th><th>{t("Expected close")}</th><th style={{ textAlign: "right" }}>{t("Expected revenue")}</th><th style={{ textAlign: "right" }}>%</th><th style={{ textAlign: "right" }}>{t("Score")}</th></tr></thead>
             <tbody>
               {list.rows.map((l) => (
                 <tr key={l.id}>
@@ -113,9 +113,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   <td>{l.expected_close ?? ""}</td>
                   <td className="num" style={{ textAlign: "right" }}>{l.expected_revenue}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.probability)}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{l.score || ""}</td>
                 </tr>
               ))}
-              {list.rows.length === 0 && <tr><td colSpan={7} className="muted">{t("Nothing matches.")}</td></tr>}
+              {list.rows.length === 0 && <tr><td colSpan={8} className="muted">{t("Nothing matches.")}</td></tr>}
             </tbody>
           </table>
         </div>

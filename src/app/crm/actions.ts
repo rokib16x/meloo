@@ -6,6 +6,7 @@ import {
   convertLead, createLead, createTag, deleteLead, deleteLostReason, deleteStage, deleteTag, loseLead, moveStage, restoreLead, saveLostReason, saveStage, saveTeam, deleteTeam, updateLead, winLead,
   type LeadInput,
 } from "@modules/crm/service";
+import { deleteScoreRule, mergeLeads, saveScoreRule, setTeamMembers } from "@modules/crm/depth";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -129,4 +130,26 @@ export async function deleteTeamAction(_p: Result, f: FormData): Promise<Result>
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteTeam(s, str(f, "id")), t("Deleted."));
+}
+
+export async function setTeamMembersAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setTeamMembers(s, str(f, "id"), { memberIds: f.getAll("memberId").map(String), assignment: str(f, "assignment") === "balanced" ? "balanced" : "manual" }), t("Saved."));
+}
+export async function saveScoreRuleAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveScoreRule(s, { id: str(f, "id") || undefined, name: str(f, "name"), field: str(f, "field") as never, value: str(f, "value"), points: str(f, "points") as never }), t("Saved."));
+}
+export async function deleteScoreRuleAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteScoreRule(s, str(f, "id")), t("Deleted."));
+}
+export async function mergeLeadsAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const keep = str(f, "keepId");
+  return run(() => mergeLeads(s, keep, f.getAll("mergeId").map(String)), t("Merged."), str(f, "back") === "lead" ? `/crm/leads/${keep}` : "/crm/duplicates");
 }

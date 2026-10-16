@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getLead, listLostReasons, listOwners, listStages, listTags, listTeams } from "@modules/crm/service";
+import { duplicateGroups } from "@modules/crm/depth";
 import { listParties } from "@modules/contacts/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -13,7 +14,7 @@ import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { CustomFieldsCard } from "../../../ui/custom-fields";
 import { Attachments } from "../../../ui/attachments";
 import { LeadForm } from "../../lead-form";
-import { convertLeadAction, deleteLeadAction, loseLeadAction, restoreLeadAction, saveLeadAction, winLeadAction } from "../../actions";
+import { convertLeadAction, deleteLeadAction, loseLeadAction, mergeLeadsAction, restoreLeadAction, saveLeadAction, winLeadAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     listStages(s), listLostReasons(s), listOwners(s), listTeams(s), listTags(s), listParties(s, { pageSize: 200 }), userCan(s, "crm.lead", "write"), userCan(s, "crm.lead", "delete"),
   ]);
   const open = lead.state === "open";
+  const dups = open ? (await duplicateGroups(s, id).catch(() => [])).flatMap((g) => g.leads).filter((l) => l.id !== id) : [];
+  const dupList = [...new Map(dups.map((l) => [l.id, l])).values()];
   const idField = <input type="hidden" name="id" value={lead.id} />;
   return (
     <main>
@@ -54,6 +57,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <StatButtons stats={[
         ...(lead.contact_id ? [{ label: t("Contact"), count: 1, href: `/contacts/${lead.contact_id}` }] : []),
         { label: t("Forecast"), count: lead.weighted, href: "#" },
+        ...(lead.score ? [{ label: t("Score"), count: lead.score, href: "#" }] : []),
       ]} always />
       <p className="lead">{lead.number} · {lead.contact_display ?? t("No contact yet")} · {t("expected {amount}", { amount: lead.expected_revenue })}</p>
       <div className="rec">
@@ -66,6 +70,15 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <div><dt>{t("Salesperson")}</dt><dd>{lead.owner_name ?? "—"}</dd></div><div><dt>{t("Email")}</dt><dd>{lead.email ?? "—"}</dd></div>
               <div><dt>{t("Phone")}</dt><dd>{lead.phone ?? "—"}</dd></div><div><dt>{t("Notes")}</dt><dd>{lead.notes ?? "—"}</dd></div>
             </dl></div>
+          )}
+          {canWrite && open && dupList.length > 0 && (
+            <div className="card"><h3>{t("Possible duplicates")}</h3>
+              <p className="muted">{t("These open leads share this lead's email or phone number. Merge the ones that are the same person into this lead.")}</p>
+              <Form action={mergeLeadsAction} submit={t("Merge into this lead")}>
+                <input type="hidden" name="keepId" value={lead.id} /><input type="hidden" name="back" value="lead" />
+                {dupList.map((d) => <label key={d.id} className="inline"><input type="checkbox" name="mergeId" value={d.id} /> <Link href={`/crm/leads/${d.id}`}>{d.number}</Link> {d.name}{d.owner_name ? ` · ${d.owner_name}` : ""}</label>)}
+              </Form>
+            </div>
           )}
           <CustomFieldsCard session={s} entity="crm.lead" recordId={id} />
           <Attachments session={s} entity="crm.lead" recordId={id} />

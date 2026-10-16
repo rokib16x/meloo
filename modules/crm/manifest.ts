@@ -13,7 +13,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "crm",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "CRM",
   category: "Sales",
   application: true,
@@ -24,20 +24,21 @@ export default defineModule({
     "crm.lost_reason": { table: "crm_lost_reason", shared: true },
     "crm.tag": { table: "crm_tag", shared: true },
     "crm.team": { table: "crm_team", shared: true },
+    "crm.score_rule": { table: "crm_score_rule", shared: true },
   },
   // Children first.
-  ownedTables: ["crm_lead_tag", "crm_lead", "crm_team", "crm_tag", "crm_lost_reason", "crm_stage"],
+  ownedTables: ["crm_lead_tag", "crm_lead", "crm_team_member", "crm_score_rule", "crm_team", "crm_tag", "crm_lost_reason", "crm_stage"],
   groups: [
     { key: "crm.reader", label: "CRM: Read only", implies: ["base.user", "contacts.reader"], scopable: true },
     { key: "crm.user", label: "CRM: Salesperson (add and work leads)", implies: ["crm.reader", "contacts.user"] },
     { key: "crm.manager", label: "CRM: Manager (delete, pipeline setup)", implies: ["crm.user"] },
   ],
   acl: [
-    ...["crm.lead", "crm.stage", "crm.lost_reason", "crm.tag", "crm.team"].map((entity) => ({ group: "crm.reader", entity, read: true })),
-    { group: "crm.user", entity: "crm.lead", read: true, write: true, create: true, actions: ["export"] },
+    ...["crm.lead", "crm.stage", "crm.lost_reason", "crm.tag", "crm.team", "crm.score_rule"].map((entity) => ({ group: "crm.reader", entity, read: true })),
+    { group: "crm.user", entity: "crm.lead", read: true, write: true, create: true, actions: ["export", "merge"] },
     { group: "crm.user", entity: "crm.tag", read: true, write: true, create: true },
-    { group: "crm.manager", entity: "crm.lead", read: true, write: true, create: true, delete: true, actions: ["export"] },
-    ...["crm.stage", "crm.lost_reason", "crm.tag", "crm.team"].map((entity) => ({ group: "crm.manager", entity, read: true, write: true, create: true, delete: true })),
+    { group: "crm.manager", entity: "crm.lead", read: true, write: true, create: true, delete: true, actions: ["export", "merge"] },
+    ...["crm.stage", "crm.lost_reason", "crm.tag", "crm.team", "crm.score_rule"].map((entity) => ({ group: "crm.manager", entity, read: true, write: true, create: true, delete: true })),
   ],
   menus: [{ key: "crm.root", label: "CRM", route: "/crm", groups: ["crm.reader"], sequence: 25 }],
   roles: [

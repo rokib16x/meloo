@@ -66,8 +66,8 @@ Meloo's tenant, outlet, role and record-rule model already matches Salesforce's 
 | **Sales Cloud: leads, accounts, contacts, opportunities** | Lead conversion, opportunity stages, products on opportunities, teams | Done (CRM, contacts, sales) | Lead conversion into account plus contact plus opportunity in one step, account hierarchy, opportunity splits, competitor and campaign influence | P1 |
 | **Forecasting** | Quota, forecast categories, rollups by manager | Partial: forecast, targets | Rollup by role hierarchy, forecast categories, adjustments | P2 |
 | **Territory management** | Territories by rules | Missing | Territory model, rule-based assignment | P3 |
-| **Lead and opportunity assignment, web-to-lead** | Assignment rules, queues, web forms | Missing | Assignment rules and queues, public lead form | P1 |
-| **Einstein-style scoring** | Lead scoring, next best action | Missing | Rule-based scoring first (no ML) | P2 |
+| **Lead and opportunity assignment, web-to-lead** | Assignment rules, queues, web forms | Partial: balanced team assignment | Queues, rule-based assignment by criteria, public lead form | P2 |
+| **Einstein-style scoring** | Lead scoring, next best action | Partial: rule-based scoring | Next best action, ML scoring (later) | P3 |
 | **CPQ** | Product rules, bundles, quote templates, approvals, discount schedules | Partial: quotes, templates, optional lines, approvals | Bundles and kits, product rules, volume discounts, contracted prices | P2 |
 | **Revenue Cloud and billing** | Subscriptions, usage billing, invoices, revenue recognition | Partial: subscriptions, deferrals | Usage-based billing, amendments, renewals | P2 |
 | **Service Cloud: cases** | Case queues, assignment, escalation rules, entitlements, milestones | Done (helpdesk, SLA) | Escalation rules, queues, entitlements, case merge, omni-channel routing | P1 |
@@ -108,7 +108,7 @@ Each step is one tested slice, in this order. Order follows what unlocks the mos
 3. ~~Calendar and meetings~~ done; still to do: recurrence, reminders, appointments.
 4. Payment provider interface with Stripe and one Bangladesh gateway; online invoice payment.
 5. SSO (OIDC, SAML), OAuth for the API, atomic batch endpoint, password policy and session timeout.
-6. CRM depth: lead assignment rules and queues, scoring, lead conversion, duplicate merge, web-to-lead form.
+6. ~~CRM depth: assignment, scoring, duplicate merge~~ done; still to do: lead conversion into account plus contact plus opportunity in one step, web-to-lead form, email-to-lead.
 7. Sales depth: teams and commissions, kits, delivery methods and carriers, volume discounts.
 8. Inventory depth: multi-step routes, removal rules, packages, FIFO and standard costing, barcode screens, dropship.
 9. Manufacturing depth: work centres, routings, by-products, partial production, unbuild, shop floor, subcontracting.
