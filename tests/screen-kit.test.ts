@@ -133,7 +133,7 @@ describe("search spec", () => {
   const spec: SearchSpec = { filters: [{ key: "status:draft", label: "Quote" }, { key: "status:done", label: "Done" }], groupBy: [{ key: "status", label: "Status" }], views: ["list", "kanban"] };
   it("reads the address and ignores what it does not know", () => {
     const s = parseSearch(spec, { q: "kebab", f: "status:draft,bogus", g: "nope", view: "graph", page: "3" });
-    expect(s).toEqual({ q: "kebab", filters: ["status:draft"], groupBy: "", view: "list", page: 3 });
+    expect(s).toEqual({ q: "kebab", filters: ["status:draft"], groupBy: "", view: "list", defaultView: "list", page: 3 });
   });
   it("writes it back, resetting the page when anything but the page changes", () => {
     const s = parseSearch(spec, { q: "a", page: "2", view: "kanban" });

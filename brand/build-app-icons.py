@@ -177,6 +177,11 @@ def notes(p):
             + rr(98, 124, 68, 11, 5.5, p.K) + rr(98, 148, 68, 11, 5.5, p.K) + rr(98, 172, 42, 11, 5.5, p.K))
 
 
+def crm(p):
+    funnel = [(58, 70), (198, 70), (148, 130), (148, 190), (108, 168), (108, 130)]
+    return poly(funnel, p.F, 10) + rr(70, 52, 116, 14, 7, p.L) + circ(128, 100, 9, p.K)
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -201,6 +206,7 @@ ICONS = {
     "interior": ("Interior projects", "#a0522d", interior),
     "approvals": ("Approvals", "#2b8a3e", approvals),
     "notes": ("Notes", "#e0a100", notes),
+    "crm": ("CRM", "#8a3ffc", crm),
 }
 
 

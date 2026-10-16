@@ -28,6 +28,7 @@ import chain_pos from "./chain_pos/manifest";
 import chain_billing from "./chain_billing/manifest";
 import pharmacy from "./pharmacy/manifest";
 import pharmacy_pos from "./pharmacy_pos/manifest";
+import crm from "./crm/manifest";
 import retail from "./retail/manifest";
 import retail_pos from "./retail_pos/manifest";
 import restaurant_stock from "./restaurant_stock/manifest";
@@ -56,4 +57,4 @@ import "./base/reports";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm]);

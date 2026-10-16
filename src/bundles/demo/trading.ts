@@ -1,5 +1,6 @@
 import { createParty } from "../../../modules/contacts/service";
 import { confirmPurchaseOrder, savePurchaseOrder } from "../../../modules/purchase/service";
+import { convertLead, createLead, moveStage, listStages } from "../../../modules/crm/service";
 import { confirmSalesOrder, saveSalesOrder } from "../../../modules/sales/service";
 import type { Ctx } from "@/platform/security/authorize";
 import { day, product, rootOutlet, stock, units } from "./helpers";
@@ -19,4 +20,11 @@ export async function tradingDemo(ctx: Ctx): Promise<void> {
   await confirmPurchaseOrder(ctx, po.id);
   const so = await saveSalesOrder(ctx, { outletId: root, customerId: customer.id, lines: [{ productId: made["TR-FLOUR"]!, qty: "20", unitPrice: "2600", taxRate: "15" }, { productId: made["TR-OIL"]!, qty: "30", unitPrice: "980", taxRate: "15" }] });
   await confirmSalesOrder(ctx, so.id);
+  // A small pipeline: one new enquiry, and two deals at different stages.
+  const stages = await listStages(ctx);
+  await createLead(ctx, { name: "Green Valley Grocers", companyName: "Green Valley Grocers", email: "buyer@greenvalley.example", expectedRevenue: "180000", source: "website", expectedClose: day(30) });
+  const deal = await createLead(ctx, { name: "Rose Mart monthly supply", kind: "opportunity", contactName: "Rose Mart", expectedRevenue: "420000", priority: 2, expectedClose: day(14), source: "referral" });
+  await moveStage(ctx, deal.id, stages[2]!.id);
+  const second = await createLead(ctx, { name: "Hotel Lakeview kitchen order", companyName: "Hotel Lakeview", expectedRevenue: "260000", expectedClose: day(45), source: "event" });
+  await convertLead(ctx, second.id);
 }

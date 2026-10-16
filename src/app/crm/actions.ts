@@ -1,0 +1,132 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  convertLead, createLead, createTag, deleteLead, deleteLostReason, deleteStage, deleteTag, loseLead, moveStage, restoreLead, saveLostReason, saveStage, saveTeam, deleteTeam, updateLead, winLead,
+  type LeadInput,
+} from "@modules/crm/service";
+import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
+import { failure, type Result } from "../ui/result";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
+
+function leadFields(f: FormData): LeadInput {
+  const num = (k: string) => (str(f, k) === "" ? undefined : Number(str(f, k)));
+  return {
+    name: str(f, "name"), contactId: str(f, "contactId"), contactName: str(f, "contactName"), companyName: str(f, "companyName"), email: str(f, "email"), phone: str(f, "phone"),
+    expectedRevenue: str(f, "expectedRevenue") || "0", probability: str(f, "probability") || undefined, priority: num("priority"), ownerId: str(f, "ownerId"), teamId: str(f, "teamId"),
+    expectedClose: str(f, "expectedClose"), source: str(f, "source"), notes: str(f, "notes"), tagIds: f.getAll("tagId").map(String).filter(Boolean),
+  };
+}
+
+export async function createLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  try {
+    const l = await createLead(s, { ...leadFields(f), kind: str(f, "kind") === "opportunity" ? "opportunity" : "lead" });
+    revalidatePath("/crm", "layout");
+    redirect(`/crm/leads/${l.id}`);
+  } catch (e) {
+    if (isRedirect(e)) throw e;
+    return failure(e);
+  }
+}
+
+export async function saveLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await updateLead(s, str(f, "id"), leadFields(f));
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/crm", "layout");
+  return { ok: true, message: t("Saved.") };
+}
+
+async function run(work: () => Promise<unknown>, ok: string, to?: string): Promise<Result> {
+  try {
+    await work();
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath("/crm", "layout");
+  if (to) redirect(to);
+  return { ok: true, message: ok };
+}
+
+export async function convertLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => convertLead(s, str(f, "id"), { createContact: f.get("createContact") === "on" }), t("Converted to an opportunity."));
+}
+export async function winLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => winLead(s, str(f, "id")), t("Marked as won."));
+}
+export async function loseLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => loseLead(s, str(f, "id"), str(f, "reasonId") || undefined), t("Marked as lost."));
+}
+export async function restoreLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => restoreLead(s, str(f, "id")), t("Reopened."));
+}
+export async function deleteLeadAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteLead(s, str(f, "id")), t("Deleted."), "/crm");
+}
+
+/** The small arrows on a board card. */
+export async function moveStageAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await moveStage(s, str(f, "id"), str(f, "stageId")).catch(() => undefined);
+  revalidatePath("/crm", "layout");
+}
+
+export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, probability: str(f, "probability") || undefined }), t("Saved."));
+}
+export async function deleteStageAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteStage(s, str(f, "id")), t("Deleted."));
+}
+export async function saveReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveLostReason(s, { id: str(f, "id") || undefined, name: str(f, "name") }), t("Saved."));
+}
+export async function deleteReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteLostReason(s, str(f, "id")), t("Deleted."));
+}
+export async function createTagAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => createTag(s, str(f, "name")), t("Saved."));
+}
+export async function deleteTagAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteTag(s, str(f, "id")), t("Deleted."));
+}
+export async function saveTeamAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveTeam(s, { id: str(f, "id") || undefined, name: str(f, "name"), leaderId: str(f, "leaderId") || null }), t("Saved."));
+}
+export async function deleteTeamAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteTeam(s, str(f, "id")), t("Deleted."));
+}

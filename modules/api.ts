@@ -2,6 +2,7 @@ import type { ApiResource } from "@/platform/api/resource";
 import { contacts } from "./contacts/api";
 import { products, productCategories, units } from "./catalog/api";
 import { quotations } from "./sales/api";
+import { leads, crmStages, lostReasons, crmTags, salesTeams } from "./crm/api";
 
 /** Every resource the public API serves. Add a module's declarations here; the router, discovery, OpenAPI document and contract tests pick them up. */
-export const RESOURCES: ApiResource[] = [contacts, products, productCategories, units, quotations];
+export const RESOURCES: ApiResource[] = [contacts, products, productCategories, units, quotations, leads, crmStages, lostReasons, crmTags, salesTeams];

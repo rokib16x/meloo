@@ -15,6 +15,8 @@ export interface SearchState {
   filters: string[];
   groupBy: string;
   view: ViewKind;
+  /** The screen's first view; it is left out of the address because it is what you get without one. */
+  defaultView: ViewKind;
   page: number;
 }
 type Params = Record<string, string | string[] | undefined>;
@@ -27,7 +29,7 @@ export function parseSearch(spec: SearchSpec, sp: Params): SearchState {
   const filters = one(sp.f).split(",").filter((k) => known.has(k));
   const g = one(sp.g);
   const view = spec.views.find((v) => v === one(sp.view)) ?? spec.views[0] ?? "list";
-  return { q: one(sp.q).slice(0, 200), filters: [...new Set(filters)], groupBy: spec.groupBy.some((x) => x.key === g) ? g : "", view, page: Math.max(Number(one(sp.page)) || 1, 1) };
+  return { q: one(sp.q).slice(0, 200), filters: [...new Set(filters)], groupBy: spec.groupBy.some((x) => x.key === g) ? g : "", view, defaultView: spec.views[0] ?? "list", page: Math.max(Number(one(sp.page)) || 1, 1) };
 }
 
 /** An address for the same screen with some parts of the search changed. Changing anything but the page goes back to page 1. */
@@ -37,7 +39,7 @@ export function searchHref(base: string, state: SearchState, patch: Partial<Sear
   if (s.q) p.set("q", s.q);
   if (s.filters.length) p.set("f", s.filters.join(","));
   if (s.groupBy) p.set("g", s.groupBy);
-  if (s.view !== "list") p.set("view", s.view);
+  if (s.view !== s.defaultView) p.set("view", s.view);
   if (s.page > 1) p.set("page", String(s.page));
   const qs = p.toString();
   return qs ? `${base}?${qs}` : base;

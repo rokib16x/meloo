@@ -645,3 +645,21 @@ tr.ghead td { background: var(--fill); font-weight: 700; }
 
 .auth .land-nav { justify-content: space-between; width: 100%; }
 @media (max-width: 900px) { .auth-sheet { max-width: 520px; width: 100%; } }
+
+/* CRM board cards, small helpers shared by setup screens */
+.kcard.lead .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.kcard.lead .tags .chip { padding: 0 8px; }
+.kmove { display: flex; gap: 4px; justify-content: flex-end; }
+.kmove form { margin: 0; }
+.kmove button { border: 1px solid var(--border); background: var(--surface); width: 24px; height: 24px; border-radius: var(--radius); cursor: pointer; color: var(--text-muted); }
+.kmove button:hover { color: var(--primary); border-color: var(--primary); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 20px; margin: 0; }
+.facts div { display: grid; gap: 2px; }
+.facts dt { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
+.facts dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; display: grid; gap: 4px; margin: 0 0 8px; }
+ul.plain li { display: flex; gap: 10px; align-items: center; }
+.inline-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0.8125rem; }
+.toolbar form { display: flex; gap: 8px; align-items: center; margin: 0; }
+.toolbar form div { display: contents; }

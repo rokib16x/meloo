@@ -1,0 +1,144 @@
+import Link from "next/link";
+import { crmStats, leadSummary, listLeads, listStages, pipelineBoard, type LeadFilter, type LeadGroup, type LeadRow } from "@modules/crm/service";
+import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
+import { orNotFound, userCan } from "../ui/can";
+import { ControlPanel } from "../ui/kit/control-panel";
+import { ListBanner } from "../ui/kit/dashboard";
+import { parseSearch, searchHref, type SearchSpec } from "../ui/kit/search";
+import { moveStageAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+const PAGE = 25;
+
+const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
+
+export default async function CrmPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requireSession();
+  const t = await getT();
+  const spec: SearchSpec = {
+    filters: [
+      { key: "mine", label: t("My deals"), group: "who" }, { key: "unassigned", label: t("Unassigned"), group: "who" }, { key: "high", label: t("High priority"), group: "who" },
+      { key: "kind:lead", label: t("Leads"), group: "kind" }, { key: "kind:opportunity", label: t("Opportunities"), group: "kind" },
+      { key: "state:open", label: t("Open"), group: "state" }, { key: "state:won", label: t("Won"), group: "state" }, { key: "state:lost", label: t("Lost"), group: "state" },
+    ],
+    groupBy: [{ key: "stage", label: t("Stage") }, { key: "owner", label: t("Salesperson") }, { key: "team", label: t("Team") }, { key: "month", label: t("Expected close") }, { key: "source", label: t("Source") }, { key: "state", label: t("Result") }],
+    views: ["kanban", "list", "graph"],
+  };
+  const state = parseSearch(spec, await searchParams);
+  const has = (k: string) => state.filters.includes(k);
+  const kinds = ["lead", "opportunity"].filter((k) => has(`kind:${k}`));
+  const states = (["open", "won", "lost"] as const).filter((k) => has(`state:${k}`));
+  const filter: LeadFilter = { q: state.q, mine: has("mine"), unassigned: has("unassigned"), priority: has("high") ? 2 : undefined, kind: kinds.length === 1 ? (kinds[0] as "lead" | "opportunity") : undefined, states: states.length ? [...states] : state.view === "kanban" ? undefined : ["open"] };
+  const [canAdd, stats, stages] = await Promise.all([userCan(s, "crm.lead", "create"), orNotFound(crmStats(s)), orNotFound(listStages(s))]);
+  const base = "/crm";
+  const LABEL = (g: string, key: string) => (g === "state" ? ({ open: t("Open"), won: t("Won"), lost: t("Lost") } as Record<string, string>)[key] ?? key : key);
+
+  let board: Awaited<ReturnType<typeof pipelineBoard>> = [];
+  let list: { rows: LeadRow[]; total: number } = { rows: [], total: 0 };
+  let summary: Awaited<ReturnType<typeof leadSummary>> = [];
+  if (state.view === "kanban") board = await orNotFound(pipelineBoard(s, filter));
+  else if (state.view === "list") list = await orNotFound(listLeads(s, { ...filter, page: state.page, pageSize: PAGE }));
+  else summary = await orNotFound(leadSummary(s, (state.groupBy || "stage") as LeadGroup, filter));
+  const groupBy = state.groupBy || "stage";
+
+  const card = (l: LeadRow, idx: number, col: typeof board) => {
+    const here = stages.findIndex((x) => x.id === l.stage_id);
+    return (
+      <article className="kcard lead" key={l.id}>
+        <Link href={`/crm/leads/${l.id}`}><b>{l.name}</b></Link>
+        {l.contact_display && <span>{l.contact_display}</span>}
+        <span className="amt">{l.expected_revenue}</span>
+        <span className="muted">{l.probability}% · {stars(l.priority)}</span>
+        {l.tags.length > 0 && <span className="tags">{l.tags.map((x) => <i className="chip" key={x}>{x}</i>)}</span>}
+        <span className="muted">{l.owner_name ?? t("Unassigned")}{l.expected_close ? ` · ${l.expected_close}` : ""}</span>
+        {canAdd && (
+          <span className="kmove">
+            {here > 0 && <form action={moveStageAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="stageId" value={stages[here - 1]!.id} /><button aria-label={t("Move to the previous stage")} title={stages[here - 1]!.name}>‹</button></form>}
+            {here >= 0 && here < stages.length - 1 && <form action={moveStageAction}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="stageId" value={stages[here + 1]!.id} /><button aria-label={t("Move to the next stage")} title={stages[here + 1]!.name}>›</button></form>}
+          </span>
+        )}
+        {void idx}{void col}
+      </article>
+    );
+  };
+
+  return (
+    <main>
+      <ControlPanel
+        crumbs={[{ label: t("Pipeline") }]}
+        actions={canAdd && <Link className="btn" href="/crm/new">{t("New")}</Link>}
+        search={{ base, spec, state, placeholder: t("Search deals, contacts, companies") }}
+        pager={state.view === "list" ? { base, state, total: list.total, pageSize: PAGE } : undefined}
+        views={{ base, spec, state }}
+      />
+      <ListBanner
+        tiles={[
+          { label: t("Open deals"), count: stats.openDeals, href: searchHref(base, state, { filters: ["kind:opportunity", "state:open"], view: "kanban" }), tone: "info" },
+          { label: t("New leads"), count: stats.newLeads, href: searchHref(base, state, { filters: ["kind:lead", "state:open"], view: "list" }), tone: "warn" },
+          { label: t("My open deals"), count: stats.mineOpen, href: searchHref(base, state, { filters: ["mine", "state:open"], view: "kanban" }), tone: "ok" },
+        ]}
+        kpis={[
+          { label: t("Expected revenue"), value: stats.openRevenue },
+          { label: t("Forecast (weighted)"), value: stats.forecast },
+          { label: t("Won this month"), value: stats.wonRevenueThisMonth },
+          ...(stats.winRate !== null ? [{ label: t("Win rate"), value: `${stats.winRate}%` }] : []),
+        ]}
+      />
+
+      {state.view === "kanban" && (
+        <div className="kanban">
+          {board.filter((c) => !state.filters.some((f) => f.startsWith("state:")) || true).map((c) => (
+            <section className="kcol" key={c.stage.id} aria-label={c.stage.name}>
+              <header><b>{c.stage.name}</b><span>{c.count} · {c.revenue}</span></header>
+              {c.leads.map((l, i) => card(l, i, board))}
+              {c.count === 0 && <p className="muted">{t("Nothing here.")}</p>}
+              {c.count > 0 && <span className="muted">{t("Forecast")}: {c.weighted}</span>}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {state.view === "list" && (
+        <div className="scroll">
+          <table className="data">
+            <thead><tr><th>{t("Deal")}</th><th>{t("Contact")}</th><th>{t("Stage")}</th><th>{t("Salesperson")}</th><th>{t("Expected close")}</th><th style={{ textAlign: "right" }}>{t("Expected revenue")}</th><th style={{ textAlign: "right" }}>%</th></tr></thead>
+            <tbody>
+              {list.rows.map((l) => (
+                <tr key={l.id}>
+                  <td><Link href={`/crm/leads/${l.id}`}>{l.name}</Link> <span className="muted">{l.number}</span> {l.state !== "open" && <span className={`badge ${l.state === "won" ? "ok" : "bad"}`}>{l.state === "won" ? t("Won") : t("Lost")}</span>}</td>
+                  <td>{l.contact_display ?? ""}</td>
+                  <td>{l.kind === "lead" ? <span className="badge info">{t("Lead")}</span> : l.stage_name}</td>
+                  <td>{l.owner_name ?? ""}</td>
+                  <td>{l.expected_close ?? ""}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{l.expected_revenue}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{Number(l.probability)}</td>
+                </tr>
+              ))}
+              {list.rows.length === 0 && <tr><td colSpan={7} className="muted">{t("Nothing matches.")}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {state.view === "graph" && (
+        <div className="card">
+          <h3>{t("Expected revenue by {group}", { group: spec.groupBy.find((g) => g.key === groupBy)?.label.toLowerCase() ?? "" })}</h3>
+          <div className="bars">
+            {summary.map((x) => {
+              const max = Math.max(...summary.map((y) => Number(y.revenue)), 1);
+              return (
+                <div className="brow" key={x.key}>
+                  <span>{LABEL(groupBy, x.key)}</span>
+                  <span className="bar" style={{ width: `${(Number(x.revenue) / max) * 100}%` }} />
+                  <span className="num" style={{ textAlign: "right" }}>{x.revenue} · {x.count}</span>
+                </div>
+              );
+            })}
+            {summary.length === 0 && <p className="muted">{t("Nothing matches.")}</p>}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
