@@ -199,6 +199,11 @@ def expenses(p):
             + rr(92, 92, 72, 11, 5.5, p.K) + rr(92, 118, 72, 11, 5.5, p.K) + rr(92, 144, 44, 11, 5.5, p.K) + circ(176, 176, 22, p.L) + rr(166, 172, 20, 8, 4, p.K))
 
 
+def helpdesk(p):
+    return (path("M72 96C72 74 90 60 128 60C166 60 184 74 184 96L184 128C184 150 166 164 128 164L108 164L84 188L88 160C76 154 72 142 72 128Z", p.F, 8)
+            + circ(104, 112, 9, p.K) + circ(128, 112, 9, p.K) + circ(152, 112, 9, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -227,6 +232,7 @@ ICONS = {
     "projects": ("Projects", "#0d9488", projects),
     "people": ("People", "#c2410c", people),
     "expenses": ("Expenses", "#b7791f", expenses),
+    "helpdesk": ("Helpdesk", "#0369a1", helpdesk),
 }
 
 

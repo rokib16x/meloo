@@ -1,0 +1,52 @@
+import { listAgents, listSlas, listStages, listTeams } from "@modules/helpdesk/service";
+import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
+import { orNotFound, userCan } from "../../ui/can";
+import { Form } from "../../ui/form";
+import { ControlPanel } from "../../ui/kit/control-panel";
+import { deleteSlaAction, deleteStageAction, deleteTeamAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function HelpdeskSetup() {
+  const s = await requireSession();
+  const t = await getT();
+  const [teams, stages, slas, agents, canEdit] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), userCan(s, "helpdesk.team", "write")]));
+  const del = (action: (p: never, f: FormData) => never, id: string) => <Form action={action as never} submit={t("Delete")} className=""><input type="hidden" name="id" value={id} /></Form>;
+  return (
+    <main style={{ maxWidth: 860 }}>
+      <ControlPanel crumbs={[{ label: t("Helpdesk"), href: "/helpdesk" }, { label: t("Setup") }]} />
+      <h2>{t("Teams")}</h2>
+      {teams.map((x) => (
+        <div className="card" key={x.id} style={{ marginBottom: 12 }}>
+          {canEdit ? (
+            <Form action={saveTeamAction} submit={t("Save")}>
+              <input type="hidden" name="id" value={x.id} />
+              <label>{t("Name")}<input name="name" defaultValue={x.name} required /></label>
+              <label>{t("New tickets go to")}<select name="assignment" defaultValue={x.assignment}><option value="manual">{t("Whoever picks them up")}</option><option value="balanced">{t("The member with the fewest open tickets")}</option></select></label>
+              <label>{t("Members")}<select name="memberId" multiple size={Math.min(Math.max(agents.length, 2), 6)} defaultValue={x.members.map((m) => m.id)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            </Form>
+          ) : <p>{x.name} · {x.members.map((m) => m.name).join(", ")}</p>}
+          {canEdit && del(deleteTeamAction as never, x.id)}
+        </div>
+      ))}
+      {canEdit && <div className="card"><Form action={saveTeamAction} submit={t("Add a team")}><label>{t("Name")}<input name="name" required /></label></Form></div>}
+
+      <h2>{t("Stages")}</h2>
+      <ul className="plain">{stages.map((x) => <li key={x.id}>{canEdit ? <Form action={saveStageAction} submit={t("Save")} className="inline-row"><input type="hidden" name="id" value={x.id} /><input name="name" defaultValue={x.name} required /><input name="seq" type="number" defaultValue={x.seq} style={{ width: 80 }} /><label className="inline"><input type="checkbox" name="isClosing" defaultChecked={x.is_closing} /> {t("Closes the ticket")}</label></Form> : x.name}{canEdit && del(deleteStageAction as never, x.id)}</li>)}</ul>
+      {canEdit && <div className="card"><Form action={saveStageAction} submit={t("Add a stage")}><label>{t("Name")}<input name="name" required /></label><label className="inline"><input type="checkbox" name="isClosing" /> {t("Closes the ticket")}</label></Form></div>}
+
+      <h2>{t("Service levels")}</h2>
+      <p className="muted">{t("A promise to answer, or to solve, within so many hours of a ticket being opened. The tightest one that fits a ticket's team and priority counts.")}</p>
+      <div className="scroll"><table className="data"><thead><tr><th>{t("Name")}</th><th>{t("Promise")}</th><th>{t("Hours")}</th><th>{t("Team")}</th><th>{t("From priority")}</th><th /></tr></thead>
+        <tbody>{slas.map((x) => <tr key={x.id}><td>{x.name}</td><td>{x.kind === "first_response" ? t("First answer") : t("Solution")}</td><td className="num">{x.target_hours}</td><td>{teams.find((tm) => tm.id === x.team_id)?.name ?? t("Every team")}</td><td>{x.min_priority}</td><td>{canEdit && del(deleteSlaAction as never, x.id)}</td></tr>)}{slas.length === 0 && <tr><td colSpan={6} className="muted">{t("No service levels yet.")}</td></tr>}</tbody></table></div>
+      {canEdit && <div className="card" style={{ maxWidth: 560, marginTop: 12 }}><Form action={saveSlaAction} submit={t("Add a service level")}>
+        <label>{t("Name")}<input name="name" required placeholder={t("First answer in 4 hours")} /></label>
+        <label>{t("Promise")}<select name="kind"><option value="first_response">{t("First answer")}</option><option value="resolution">{t("Solution")}</option></select></label>
+        <label>{t("Hours")}<input name="targetHours" inputMode="decimal" required /></label>
+        <label>{t("Team")}<select name="teamId"><option value="">{t("Every team")}</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+        <label>{t("From priority")}<select name="minPriority"><option value="0">{t("Normal")}</option><option value="1">{t("Medium")}</option><option value="2">{t("High")}</option><option value="3">{t("Urgent")}</option></select></label>
+      </Form></div>}
+    </main>
+  );
+}

@@ -1,0 +1,55 @@
+import { notFound } from "next/navigation";
+import { getTicket, listAgents, listStages, listTeams } from "@modules/helpdesk/service";
+import { listParties } from "@modules/contacts/service";
+import { requireSession } from "@/platform/auth/next";
+import { getT } from "@/i18n/server";
+import { Form } from "../../../ui/form";
+import { userCan } from "../../../ui/can";
+import { StatusBar } from "../../../ui/page-header";
+import { ControlPanel } from "../../../ui/kit/control-panel";
+import { Chatter } from "../../../ui/kit/chatter";
+import { Attachments } from "../../../ui/attachments";
+import { TicketForm } from "../../ticket-form";
+import { closeTicketAction, deleteTicketAction, reopenTicketAction, respondAction, saveTicketAction, takeTicketAction } from "../../actions";
+
+export const dynamic = "force-dynamic";
+const when = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 16).replace("T", " ") : "—");
+
+export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = await requireSession();
+  const t = await getT();
+  const tk = await getTicket(s, id).catch(() => notFound());
+  const [stages, teams, agents, { rows: customers }, canWork, canDelete] = await Promise.all([listStages(s), listTeams(s), listAgents(s), listParties(s, { pageSize: 300 }), userCan(s, "helpdesk.ticket", "write"), userCan(s, "helpdesk.ticket", "delete")]);
+  const idField = <input type="hidden" name="id" value={tk.id} />;
+  const label = { none: "", ok: t("On track"), at_risk: t("Due soon"), failed: t("Overdue"), met: t("Kept"), missed: t("Missed") } as const;
+  const tone = (x: string) => (x === "met" || x === "ok" ? "ok" : x === "at_risk" ? "warn" : "bad");
+  return (
+    <main>
+      <ControlPanel crumbs={[{ label: t("Helpdesk"), href: "/helpdesk" }, { label: tk.number }]}>
+        <div className="rec-head no-print"><div className="toolbar">
+          {canWork && !tk.assignee_id && <Form action={takeTicketAction} submit={t("Take it")} className="">{idField}</Form>}
+          {canWork && !tk.is_closed && <Form action={closeTicketAction} submit={t("Close ticket")} className="">{idField}</Form>}
+          {canWork && tk.is_closed && <Form action={reopenTicketAction} submit={t("Reopen")} className="">{idField}</Form>}
+          {canDelete && <Form action={deleteTicketAction} submit={t("Delete")} className="">{idField}</Form>}
+        </div><StatusBar steps={stages.filter((x) => !x.is_closing).map((x) => ({ key: x.id, label: x.name })).concat(stages.filter((x) => x.is_closing).slice(0, 1).map((x) => ({ key: x.id, label: x.name })))} current={tk.stage_id} /></div>
+      </ControlPanel>
+      <p className="lead">
+        <strong>{tk.subject}</strong> · {tk.team_name}{tk.customer_name ? ` · ${tk.customer_name}` : ""}{tk.assignee_name ? ` · ${tk.assignee_name}` : ` · ${t("Unassigned")}`}
+      </p>
+      <p>
+        {tk.first_response_due && <span className={`badge ${tone(tk.response_status)}`}>{t("First answer")}: {label[tk.response_status]} ({t("by {time}", { time: when(tk.first_response_due) })})</span>} {tk.resolution_due && <span className={`badge ${tone(tk.resolution_status)}`}>{t("Solution")}: {label[tk.resolution_status]} ({t("by {time}", { time: when(tk.resolution_due) })})</span>}
+      </p>
+      <div className="rec">
+        <div>
+          {canWork && !tk.is_closed && (
+            <div className="card"><h3>{t("Reply to the customer")}</h3><Form action={respondAction} submit={t("Send reply")}>{idField}<textarea name="body" rows={4} required placeholder={t("Write your answer…")} /></Form></div>
+          )}
+          {canWork ? <><h2>{t("Details")}</h2><div className="card"><TicketForm action={saveTicketAction} ticket={tk} teams={teams} agents={agents} customers={customers.map((c) => ({ id: c.id, name: c.name }))} submit={t("Save")} /></div></> : <p className="muted">{tk.description}</p>}
+          <Attachments session={s} entity="helpdesk.ticket" recordId={id} />
+        </div>
+        <Chatter session={s} entity="helpdesk.ticket" recordId={id} />
+      </div>
+    </main>
+  );
+}
