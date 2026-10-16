@@ -97,6 +97,8 @@ Each app gets the same shell: menus left to right, groups inside dropdowns, `Rep
 
 ## 5. Rollout
 
+Done so far: shell dropdown menus; Inventory (overview cards, receipts, deliveries, lots); Sales (menus, reports by month, salesperson, product, customer); Purchase (menus, search and filters, reports by month, buyer, product, supplier); Billing, Accounting, CRM, Manufacturing, Projects, People, Helpdesk, Payroll, Recruitment (menu structure only). Still to bring to the full pattern: forms with status bar and smart buttons, Reporting menus for CRM, Projects, Helpdesk, HR, and the missing screens listed in `13-gap-analysis.md`.
+
 1. Shell: grouped dropdown menus (this slice).
 2. Inventory (this slice), then Sales, Purchase, Accounting, CRM, Manufacturing, Project, HR set, Helpdesk, POS, rest.
 3. For each app: restructure menus to the tree above, add the Overview and Reporting entries, bring list screens to the control-panel pattern (search, filters, group by, pager), forms to status bar plus smart buttons plus tabs, and add the missing filters listed above.

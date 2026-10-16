@@ -20,19 +20,46 @@ function withMenus(icon: string, color: string, menus: NavMenu[]): AppNav {
 
 export const APP_NAV: Record<string, AppNav> = {
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
-  "/crm": { icon: "crm", color: "#8a3ffc", sections: [{ label: "Pipeline", href: "/crm" }, { label: "Setup", href: "/crm/setup" }] },
-  "/projects": { icon: "projects", color: "#0d9488", sections: [{ label: "Projects", href: "/projects" }, { label: "Tasks", href: "/projects/tasks" }, { label: "Timesheet", href: "/projects/time" }, { label: "Setup", href: "/projects/setup" }] },
-  "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Attendance", href: "/hr/attendance" }, { label: "Setup", href: "/hr/setup" }] },
+  "/crm": withMenus("crm", "#8a3ffc", [
+    { label: "Sales", groups: [{ items: [{ label: "Pipeline", href: "/crm" }, { label: "New lead", href: "/crm/new" }] }] },
+    { label: "Customers", groups: [{ items: [{ label: "Customers", href: "/contacts" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Stages, tags and lost reasons", href: "/crm/setup" }] }] },
+  ]),
+  "/projects": withMenus("projects", "#0d9488", [
+    { label: "Projects", href: "/projects" },
+    { label: "Tasks", groups: [{ items: [{ label: "All tasks", href: "/projects/tasks" }, { label: "Timesheets", href: "/projects/time" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/projects/setup" }] }] },
+  ]),
+  "/hr": withMenus("people", "#c2410c", [
+    { label: "Directory", href: "/hr" },
+    { label: "Time off", href: "/hr/leave" },
+    { label: "Attendance", href: "/hr/attendance" },
+    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/hr/setup" }] }] },
+  ]),
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
   "/planning": { icon: "planning", color: "#4338ca", sections: [{ label: "Schedule", href: "/planning" }, { label: "Setup", href: "/planning/setup" }] },
-  "/payroll": { icon: "payroll", color: "#9a3412", sections: [{ label: "Payslips", href: "/payroll" }, { label: "Pay runs", href: "/payroll/runs" }, { label: "Contracts", href: "/payroll/contracts" }, { label: "Setup", href: "/payroll/setup" }] },
+  "/payroll": withMenus("payroll", "#9a3412", [
+    { label: "Payslips", groups: [{ items: [{ label: "Payslips", href: "/payroll" }, { label: "Pay runs", href: "/payroll/runs" }] }] },
+    { label: "Contracts", href: "/payroll/contracts" },
+    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/payroll/setup" }] }] },
+  ]),
   "/quality": { icon: "quality", color: "#15803d", sections: [{ label: "Checks", href: "/quality" }, { label: "What to check", href: "/quality/points" }] },
   "/knowledge": { icon: "knowledge", color: "#0f766e", sections: [{ label: "Articles", href: "/knowledge" }] },
   "/documents": { icon: "documents", color: "#475569", sections: [{ label: "Documents", href: "/documents" }, { label: "Trash", href: "/documents/trash" }, { label: "Setup", href: "/documents/setup" }] },
-  "/recruitment": { icon: "recruitment", color: "#be185d", sections: [{ label: "Applicants", href: "/recruitment" }, { label: "Openings", href: "/recruitment/openings" }, { label: "Setup", href: "/recruitment/setup" }] },
+  "/recruitment": withMenus("recruitment", "#be185d", [
+    { label: "Applications", groups: [{ items: [{ label: "Applicants", href: "/recruitment" }, { label: "Openings", href: "/recruitment/openings" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/recruitment/setup" }] }] },
+  ]),
   "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Plans", href: "/subscriptions/plans" }] },
-  "/helpdesk": { icon: "helpdesk", color: "#0369a1", sections: [{ label: "Overview", href: "/helpdesk" }, { label: "Tickets", href: "/helpdesk/tickets" }, { label: "Setup", href: "/helpdesk/setup" }] },
-  "/manufacturing": { icon: "manufacturing", color: "#4d7c0f", sections: [{ label: "Orders", href: "/manufacturing" }, { label: "Bills of materials", href: "/manufacturing/boms" }] },
+  "/helpdesk": withMenus("helpdesk", "#0369a1", [
+    { label: "Overview", href: "/helpdesk" },
+    { label: "Tickets", groups: [{ items: [{ label: "All tickets", href: "/helpdesk/tickets" }, { label: "New ticket", href: "/helpdesk/tickets/new" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/helpdesk/setup" }] }] },
+  ]),
+  "/manufacturing": withMenus("manufacturing", "#4d7c0f", [
+    { label: "Operations", groups: [{ items: [{ label: "Manufacturing orders", href: "/manufacturing" }, { label: "New order", href: "/manufacturing/orders/new" }] }] },
+    { label: "Products", groups: [{ items: [{ label: "Bills of materials", href: "/manufacturing/boms" }, { label: "Products", href: "/catalog/products" }, { label: "Lots / serial numbers", href: "/inventory/lots" }] }] },
+  ]),
   "/catalog/products": { icon: "catalog", color: "#0f8f6f", sections: [{ label: "Products", href: "/catalog/products" }, { label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
   "/inventory": withMenus("inventory", "#c9731a", [
     { label: "Overview", href: "/inventory" },

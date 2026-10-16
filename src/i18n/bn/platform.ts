@@ -574,4 +574,10 @@ export const platform: Record<string, string> = {
   "Vans, trips and crew pay": "গাড়ি, ট্রিপ ও কর্মীদের বেতন",
   "Variants, units, serial numbers": "ভ্যারিয়েন্ট, একক, সিরিয়াল নম্বর",
   "What it covers": "কী কী আছে",
+  "New lead": "নতুন লিড",
+  "Stages, tags and lost reasons": "ধাপ, ট্যাগ ও হারানোর কারণ",
+  "All tasks": "সব কাজ",
+  "Timesheets": "টাইমশিট",
+  "All tickets": "সব টিকিট",
+  "Applications": "আবেদনসমূহ",
 };
