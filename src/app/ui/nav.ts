@@ -9,7 +9,7 @@ export const APP_NAV: Record<string, AppNav> = {
   "/contacts": { icon: "contacts", color: "#5b4bdb", sections: [{ label: "Contacts", href: "/contacts" }] },
   "/crm": { icon: "crm", color: "#8a3ffc", sections: [{ label: "Pipeline", href: "/crm" }, { label: "Setup", href: "/crm/setup" }] },
   "/projects": { icon: "projects", color: "#0d9488", sections: [{ label: "Projects", href: "/projects" }, { label: "Tasks", href: "/projects/tasks" }, { label: "Timesheet", href: "/projects/time" }, { label: "Setup", href: "/projects/setup" }] },
-  "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Setup", href: "/hr/setup" }] },
+  "/hr": { icon: "people", color: "#c2410c", sections: [{ label: "Directory", href: "/hr" }, { label: "Time off", href: "/hr/leave" }, { label: "Attendance", href: "/hr/attendance" }, { label: "Setup", href: "/hr/setup" }] },
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
   "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Plans", href: "/subscriptions/plans" }] },
   "/helpdesk": { icon: "helpdesk", color: "#0369a1", sections: [{ label: "Overview", href: "/helpdesk" }, { label: "Tickets", href: "/helpdesk/tickets" }, { label: "Setup", href: "/helpdesk/setup" }] },

@@ -6,9 +6,9 @@ import { boms, manufacturingOrders } from "./manufacturing/api";
 import { subscriptions, subscriptionPlans } from "./subscriptions/api";
 import { tickets, helpdeskTeams, ticketStages, slaPolicies } from "./helpdesk/api";
 import { expenseCategories, expenses } from "./expenses/api";
-import { employees, departments, jobs, leaveTypes, holidays, leaveAllocations, leaveRequests } from "./hr/api";
+import { attendances, employees, departments, jobs, leaveTypes, holidays, leaveAllocations, leaveRequests } from "./hr/api";
 import { projects, tasks, taskStages, timesheets } from "./projects/api";
 import { leads, crmStages, lostReasons, crmTags, salesTeams } from "./crm/api";
 
 /** Every resource the public API serves. Add a module's declarations here; the router, discovery, OpenAPI document and contract tests pick them up. */
-export const RESOURCES: ApiResource[] = [contacts, products, productCategories, units, quotations, leads, crmStages, lostReasons, crmTags, salesTeams, projects, tasks, taskStages, timesheets, employees, departments, jobs, leaveTypes, holidays, leaveAllocations, leaveRequests, expenseCategories, expenses, tickets, helpdeskTeams, ticketStages, slaPolicies, boms, manufacturingOrders, subscriptions, subscriptionPlans];
+export const RESOURCES: ApiResource[] = [contacts, products, productCategories, units, quotations, leads, crmStages, lostReasons, crmTags, salesTeams, projects, tasks, taskStages, timesheets, employees, departments, jobs, leaveTypes, holidays, leaveAllocations, leaveRequests, attendances, expenseCategories, expenses, tickets, helpdeskTeams, ticketStages, slaPolicies, boms, manufacturingOrders, subscriptions, subscriptionPlans];

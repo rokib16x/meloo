@@ -6,6 +6,7 @@ import {
   addHoliday, cancelLeave, createAllocation, createEmployee, decideLeave, deleteAllocation, deleteDepartment, deleteEmployee, deleteHoliday, deleteJob, requestLeave, saveDepartment, saveJob,
   saveLeaveType, savePrivate, setEmployeeState, setWeekend, updateEmployee, type EmployeeInput,
 } from "@modules/hr/service";
+import { addAttendance, checkIn, checkOut, deleteAttendance, setWorkHours } from "@modules/hr/attendance";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -122,4 +123,32 @@ export async function weekendAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
   return run(() => setWeekend(s, f.getAll("day").map((x) => Number(x))), t("Saved."));
+}
+
+// ---------------------------------------------------------------- attendance
+
+export async function checkInAction(_p: Result, _f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => checkIn(s), t("Checked in."));
+}
+export async function checkOutAction(_p: Result, _f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => checkOut(s), t("Checked out."));
+}
+export async function addAttendanceAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => addAttendance(s, { employeeId: str(f, "employeeId"), checkIn: str(f, "checkIn") ? new Date(str(f, "checkIn")).toISOString() : "", checkOut: str(f, "checkOut") ? new Date(str(f, "checkOut")).toISOString() : null, note: str(f, "note") }), t("Saved."));
+}
+export async function deleteAttendanceAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteAttendance(s, str(f, "id")), t("Deleted."));
+}
+export async function setWorkHoursAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setWorkHours(s, Number(str(f, "hours"))), t("Saved."));
 }

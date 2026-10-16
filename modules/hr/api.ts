@@ -1,5 +1,6 @@
 import { defineResource } from "@/platform/api/resource";
 import { getRecord } from "@/platform/api/engine";
+import { addAttendance, deleteAttendance, updateAttendance, type ManualAttendance } from "./attendance";
 import {
   addHoliday, cancelLeave, createAllocation, createEmployee, decideLeave, deleteAllocation, deleteDepartment, deleteEmployee, deleteHoliday, deleteJob, requestLeave, saveDepartment, saveJob, saveLeaveType, setEmployeeState, updateEmployee,
   type EmployeeInput, type LeaveInput,
@@ -110,4 +111,24 @@ export const leaveRequests = defineResource({
     refuse: { description: "Refuse a request, with a reason", from: ["requested"], input: { note: { type: "text", required: true } }, run: (ctx, id, b) => decideLeave(ctx, id, "refuse", typeof b.note === "string" ? b.note : undefined) },
     cancel: { description: "Cancel a request or approved leave", from: ["requested", "approved"], run: (ctx, id) => cancelLeave(ctx, id) },
   },
+});
+
+export const attendances = defineResource({
+  name: "attendances", singular: "attendance", title: "Attendance", entity: "hr.attendance", table: "hr_attendance", label: "check_in",
+  joins: "JOIN hr_employee e ON e.id = r.employee_id",
+  fields: {
+    employeeId: { type: "ref", column: "employee_id", ref: "employees", required: true },
+    employeeName: { type: "text", expr: "e.name" },
+    checkIn: { type: "datetime", column: "check_in", required: true },
+    checkOut: { type: "datetime", column: "check_out" },
+    hours: { type: "decimal", expr: "round(extract(epoch FROM (COALESCE(r.check_out, now()) - r.check_in)) / 3600.0, 2)", readOnly: true },
+    source: { type: "enum", enum: ["self", "manual"], readOnly: true },
+    note: { type: "text" },
+    createdAt: { type: "datetime", column: "created_at", readOnly: true },
+  },
+  search: ["e.name", "r.note"], defaultSort: "-checkIn", versionField: "updated_at",
+  events: ["created", "updated", "deleted"],
+  create: (ctx, b) => addAttendance(ctx, b as ManualAttendance),
+  update: (ctx, id, b) => updateAttendance(ctx, id, b as { checkIn?: string; checkOut?: string | null; note?: string }),
+  remove: (ctx, id) => deleteAttendance(ctx, id),
 });
