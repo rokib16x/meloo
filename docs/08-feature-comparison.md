@@ -36,6 +36,10 @@ Done: bills of materials with cost roll-up, manufacturing orders (draft, confirm
 
 Done: openings, applicants on stages, refuse and bring back, hire into People, hiring figures. Missing: job-site publishing, email gateway, interview scorecards, offers, talent pool.
 
+## Documents and knowledge
+
+Done: document folders, versioned files, tags, search, trash with delay; knowledge articles with draft and publish, tree, search, favourites. Missing: share links, sign, document spreadsheets, article revisions and templates.
+
 ## Subscriptions
 
 Done: plans, subscriptions with lines, start, pause, resume, close, scheduled invoicing with catch-up (draft or automatic posting), bill now, end dates, monthly recurring revenue. Missing: renewal and upsell quotes, charging by payment token, retention and cohort reports, close reasons list.

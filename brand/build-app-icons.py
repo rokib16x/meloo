@@ -225,6 +225,11 @@ def documents(p):
             + poly([(150, 56), (150, 90), (184, 90)], p.L, 4) + rr(98, 118, 66, 10, 5, p.K) + rr(98, 142, 66, 10, 5, p.K) + rr(98, 166, 40, 10, 5, p.K))
 
 
+def knowledge(p):
+    return (rr(64, 70, 60, 120, 8, p.F) + rr(132, 70, 60, 120, 8, p.F) + rr(124, 70, 8, 120, 2, p.K)
+            + rr(76, 96, 36, 8, 4, p.K) + rr(76, 116, 36, 8, 4, p.K) + rr(144, 96, 36, 8, 4, p.K) + rr(144, 116, 36, 8, 4, p.K))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -258,6 +263,7 @@ ICONS = {
     "subscriptions": ("Subscriptions", "#7c3aed", subscriptions),
     "recruitment": ("Recruitment", "#be185d", recruitment),
     "documents": ("Documents", "#475569", documents),
+    "knowledge": ("Knowledge", "#0f766e", knowledge),
 }
 
 

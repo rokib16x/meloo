@@ -678,3 +678,7 @@ label.inline { display: inline-flex; gap: 6px; align-items: center; font-size: 0
 .doc-side a.on, .doc-side a:hover { background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
 .doc-side h4 { margin: 10px 8px 2px; }
 @media (max-width: 720px) { .doc-layout { grid-template-columns: 1fr; } }
+
+/* Knowledge articles. */
+.article { max-width: 70ch; line-height: 1.6; }
+.article h2, .article h3 { margin-top: 1.4em; }
