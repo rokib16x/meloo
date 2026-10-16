@@ -97,7 +97,7 @@ Each app gets the same shell: menus left to right, groups inside dropdowns, `Rep
 
 ## 5. Rollout
 
-Done so far: shell dropdown menus; Inventory (overview cards, receipts, deliveries, lots); Sales (menus, reports by month, salesperson, product, customer); Purchase (menus, search and filters, reports by month, buyer, product, supplier); Billing, Accounting, CRM, Manufacturing, Projects, People, Helpdesk, Payroll, Recruitment (menu structure only). Still to bring to the full pattern: forms with status bar and smart buttons, Reporting menus for CRM, Projects, Helpdesk, HR, and the missing screens listed in `13-gap-analysis.md`.
+Done so far: shell dropdown menus; Inventory (overview cards, receipts, deliveries, lots); Sales (menus, reports by month, salesperson, product, customer); Purchase (menus, search and filters, reports by month, buyer, product, supplier); CRM (forecast, pipeline, leads, salespersons, won and lost), Projects (tasks analysis, timesheet reports), Helpdesk (tickets analysis by team, stage, agent, channel, priority) and People (headcount, time off, hours worked and overtime) each have a Reporting menu; Billing, Accounting, Manufacturing, Payroll, Recruitment have the menu structure only. Still to bring to the full pattern: forms with status bar and smart buttons, Reporting menus for CRM, Projects, Helpdesk, HR, and the missing screens listed in `13-gap-analysis.md`.
 
 1. Shell: grouped dropdown menus (this slice).
 2. Inventory (this slice), then Sales, Purchase, Accounting, CRM, Manufacturing, Project, HR set, Helpdesk, POS, rest.

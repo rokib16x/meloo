@@ -40,6 +40,11 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Directory", href: "/hr" },
     { label: "Time off", href: "/hr/leave" },
     { label: "Attendance", href: "/hr/attendance" },
+    { label: "Reporting", groups: [
+      { heading: "Headcount", items: [{ label: "By department", href: "/hr/reports/headcount-department" }, { label: "By job position", href: "/hr/reports/headcount-job" }, { label: "By manager", href: "/hr/reports/headcount-manager" }, { label: "By hiring year", href: "/hr/reports/headcount-year" }] },
+      { heading: "Time off reports", items: [{ label: "By employee", href: "/hr/reports/leave-employee" }, { label: "By type", href: "/hr/reports/leave-type" }, { label: "By month", href: "/hr/reports/leave-month" }] },
+      { heading: "Attendance reports", items: [{ label: "Hours worked", href: "/hr/reports/attendance" }] },
+    ] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/hr/setup" }] }] },
   ]),
   "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }] },
