@@ -313,4 +313,7 @@ export const pos: Record<string, string> = {
   "Coupon code": "কুপন কোড",
   "Coupon code (optional)": "কুপন কোড (ঐচ্ছিক)",
   "Most times it can be used (optional)": "সর্বোচ্চ কতবার ব্যবহার করা যাবে (ঐচ্ছিক)",
+  "Pay this item separately": "এই আইটেমের আলাদা বিল দিন",
+  "Selected items": "বাছাই করা আইটেম",
+  "Pay selected {amount}": "বাছাইগুলোর {amount} নিন",
 };

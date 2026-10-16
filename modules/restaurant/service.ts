@@ -26,9 +26,10 @@ export interface Tab {
 }
 export interface TabLine {
   id: string; tab_id: string; seq: number; product_id: string; product_name: string; qty: string; unit_price: string; line_total: string;
-  modifiers: ChosenOption[]; note: string | null; station: Station; status: "new" | "sent" | "void"; ticket_id: string | null;
+  modifiers: ChosenOption[]; note: string | null; station: Station; status: "new" | "sent" | "void"; ticket_id: string | null; paid_order_id: string | null;
 }
-export interface TabView extends Tab { table_name: string | null; lines: TabLine[]; subtotal: string }
+/** `subtotal` is every item on the tab; `due` is what is still to pay (items not yet paid by a part payment). */
+export interface TabView extends Tab { table_name: string | null; lines: TabLine[]; subtotal: string; due: string }
 export interface TicketView {
   id: string; outlet_id: string; tab_id: string; tab_number: string; table_name: string | null; number: string; station: Station;
   status: "new" | "preparing" | "ready" | "served"; created_at: string;
@@ -36,7 +37,7 @@ export interface TicketView {
 }
 
 /** What other modules receive when a tab has been paid. */
-export interface TabPaidPayload { tab: Tab; order: PosOrderView; lines: { product_id: string; qty: string; modifiers: ChosenOption[] }[] }
+export interface TabPaidPayload { tab: Tab; order: PosOrderView; /** True when only some items were paid and the tab stays open. */ partial?: boolean; lines: { product_id: string; qty: string; modifiers: ChosenOption[] }[] }
 
 function friendly(err: unknown): never {
   const u = uniqueViolation(err) ?? "";
@@ -230,13 +231,14 @@ async function tabViewTx(tx: Tx, ctx: Ctx, id: string): Promise<TabView> {
   const lines = (
     await tx.query(
       `SELECT l.id, l.tab_id, l.seq, l.product_id, p.name AS product_name, l.qty::text AS qty, l.unit_price::text AS unit_price, round(l.qty * l.unit_price, 2)::text AS line_total,
-              l.modifiers, l.note, l.station, l.status, l.ticket_id
+              l.modifiers, l.note, l.station, l.status, l.ticket_id, l.paid_order_id
          FROM rest_tab_line l JOIN product p ON p.id = l.product_id WHERE l.tab_id = $1 ORDER BY l.seq`,
       [id],
     )
   ).rows as TabLine[];
   const sub = (await tx.query("SELECT COALESCE(sum(round(qty * unit_price, 2)), 0)::numeric(20, 2)::text AS s FROM rest_tab_line WHERE tab_id = $1 AND status <> 'void'", [id])).rows[0].s as string;
-  return { ...t, table_name: table, lines, subtotal: sub };
+  const due = (await tx.query("SELECT COALESCE(sum(round(qty * unit_price, 2)), 0)::numeric(20, 2)::text AS s FROM rest_tab_line WHERE tab_id = $1 AND status <> 'void' AND paid_order_id IS NULL", [id])).rows[0].s as string;
+  return { ...t, table_name: table, lines, subtotal: sub, due };
 }
 
 /** Tabs open right now (one per table, plus takeaways). */
@@ -293,6 +295,19 @@ export async function addLine(ctx: Ctx, raw: z.input<typeof addLineInput>): Prom
   }).catch(friendly);
 }
 
+/** A part-paid tab whose unpaid items were all removed has nothing left to pay: it closes as paid. */
+async function closeIfSettledTx(tx: Tx, tabId: string): Promise<void> {
+  const r = (await tx.query(
+    `SELECT (SELECT count(*) FROM rest_tab_line WHERE tab_id = $1 AND status <> 'void' AND paid_order_id IS NULL)::int AS unpaid,
+            (SELECT paid_order_id FROM rest_tab_line WHERE tab_id = $1 AND paid_order_id IS NOT NULL ORDER BY seq DESC LIMIT 1) AS last_order`,
+    [tabId],
+  )).rows[0];
+  if (r.unpaid === 0 && r.last_order) {
+    await tx.query("UPDATE rest_tab SET status = 'paid', closed_at = now(), pos_order_id = $2 WHERE id = $1 AND status = 'open'", [tabId, r.last_order]);
+    await tx.query("UPDATE rest_ticket SET status = 'served' WHERE tab_id = $1 AND status <> 'served'", [tabId]);
+  }
+}
+
 /** Change the quantity of a line that hasn't gone to the kitchen yet. */
 export async function setLineQty(ctx: Ctx, lineId: string, qty: string): Promise<void> {
   const q = check(z.string().refine((v) => Number(v) >= 0 && /^\d{1,17}(\.\d{1,6})?$/.test(v), "Enter a quantity."), qty, UserError);
@@ -301,8 +316,10 @@ export async function setLineQty(ctx: Ctx, lineId: string, qty: string): Promise
     if (!l) throw new UserError("That line doesn't exist.");
     await openTabFor(tx, ctx, l.tab_id);
     if (l.status !== "new") throw new UserError("That item is already with the kitchen. Void it instead.");
-    if (Number(q) === 0) await tx.query("DELETE FROM rest_tab_line WHERE id = $1", [lineId]);
-    else await tx.query("UPDATE rest_tab_line SET qty = $2 WHERE id = $1", [lineId, q]);
+    if (Number(q) === 0) {
+      await tx.query("DELETE FROM rest_tab_line WHERE id = $1", [lineId]);
+      await closeIfSettledTx(tx, l.tab_id);
+    } else await tx.query("UPDATE rest_tab_line SET qty = $2 WHERE id = $1", [lineId, q]);
   });
 }
 
@@ -313,12 +330,14 @@ export async function voidLine(ctx: Ctx, lineId: string): Promise<void> {
     if (!l) throw new UserError("That line doesn't exist.");
     const tab = await openTabFor(tx, ctx, l.tab_id);
     if (l.status === "void") return;
+    if ((await tx.query("SELECT 1 FROM rest_tab_line WHERE id = $1 AND paid_order_id IS NOT NULL", [lineId])).rowCount) throw new UserError("That item is already paid. Refund it from the sale instead.");
     if (l.status === "sent" && !(await canActAt(tx, ctx, catalogue, TAB, "void_sent", tab.outlet_id))) throw new UserError("Only a manager can void an item the kitchen already has.");
     if (l.status === "new") await tx.query("DELETE FROM rest_tab_line WHERE id = $1", [lineId]);
     else {
       await tx.query("UPDATE rest_tab_line SET status = 'void', voided_by = $2 WHERE id = $1", [lineId, ctx.userId]);
       await tx.query("UPDATE rest_ticket_line SET voided = true WHERE tab_line_id = $1", [lineId]);
     }
+    await closeIfSettledTx(tx, l.tab_id);
   });
 }
 
@@ -359,6 +378,7 @@ export async function moveTab(ctx: Ctx, tabId: string, tableId: string): Promise
 export async function voidTab(ctx: Ctx, tabId: string): Promise<void> {
   await withTenant(ctx.tenantId, async (tx) => {
     const tab = await openTabFor(tx, ctx, tabId);
+    if ((await tx.query("SELECT 1 FROM rest_tab_line WHERE tab_id = $1 AND paid_order_id IS NOT NULL", [tabId])).rowCount) throw new UserError("Part of this tab is already paid. Void the unpaid items one by one instead.");
     const sent = (await tx.query("SELECT count(*)::int AS n FROM rest_tab_line WHERE tab_id = $1 AND status = 'sent'", [tabId])).rows[0].n as number;
     if (sent > 0 && !(await canActAt(tx, ctx, catalogue, TAB, "void_sent", tab.outlet_id))) throw new UserError("Only a manager can cancel a tab the kitchen already has items for.");
     await tx.query("UPDATE rest_tab_line SET status = 'void', voided_by = $2 WHERE tab_id = $1 AND status <> 'void'", [tabId, ctx.userId]);
@@ -407,6 +427,8 @@ const payInput = z.object({
   tabId: uuid("Choose a tab."),
   sessionId: uuid("Open a shift first."),
   customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+  /** Pay only these items (split the bill); the rest stay open on the tab. Left out: everything still unpaid. */
+  lineIds: z.array(z.string().uuid()).max(200).optional(),
   payments: z.array(z.object({ method: z.enum(["cash", "card", "mobile", "other"]), amount: decimal({ int: 16, frac: 2, message: "Enter an amount." }), reference: z.string().max(80).optional() })).min(1, "Take a payment.").max(8),
 });
 
@@ -422,7 +444,8 @@ export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<P
     if (session && session.outlet_id !== tab.outlet_id) throw new UserError("Open the shift at the same outlet as this tab.");
     const unsent = (await tx.query("SELECT count(*)::int AS n FROM rest_tab_line WHERE tab_id = $1 AND status = 'new'", [d.tabId])).rows[0].n as number;
     if (unsent > 0) await sendTx(tx, ctx, d.tabId);
-    const lines = (await tx.query("SELECT l.product_id, l.qty::text AS qty, l.unit_price::text AS unit_price, l.modifiers, l.note FROM rest_tab_line l WHERE l.tab_id = $1 AND l.status = 'sent' ORDER BY l.seq", [d.tabId])).rows;
+    const lines = (await tx.query("SELECT l.id, l.product_id, l.qty::text AS qty, l.unit_price::text AS unit_price, l.modifiers, l.note FROM rest_tab_line l WHERE l.tab_id = $1 AND l.status = 'sent' AND l.paid_order_id IS NULL AND ($2::uuid[] IS NULL OR l.id = ANY($2::uuid[])) ORDER BY l.seq", [d.tabId, d.lineIds ?? null])).rows;
+    if (d.lineIds && lines.length !== new Set(d.lineIds).size) throw new UserError("Some of the chosen items are already paid or are not on this tab.");
     if (!lines.length) throw new UserError("The tab is empty. Void it instead.");
     const order = await checkoutTx(
       tx,
@@ -436,10 +459,15 @@ export async function payTab(ctx: Ctx, raw: z.input<typeof payInput>): Promise<P
       },
       { trustedPrices: true },
     );
-    await tx.query("UPDATE rest_tab SET status = 'paid', closed_at = now(), pos_order_id = $2 WHERE id = $1", [d.tabId, order.id]);
-    await tx.query("UPDATE rest_ticket SET status = 'served' WHERE tab_id = $1 AND status = 'ready'", [d.tabId]);
+    await tx.query("UPDATE rest_tab_line SET paid_order_id = $2 WHERE id = ANY($1::uuid[])", [lines.map((l) => l.id), order.id]);
+    // The tab closes with the last payment; until then it stays open with what is left.
+    const left = (await tx.query("SELECT count(*)::int AS n FROM rest_tab_line WHERE tab_id = $1 AND status <> 'void' AND paid_order_id IS NULL", [d.tabId])).rows[0].n as number;
+    if (left === 0) {
+      await tx.query("UPDATE rest_tab SET status = 'paid', closed_at = now(), pos_order_id = $2 WHERE id = $1", [d.tabId, order.id]);
+      await tx.query("UPDATE rest_ticket SET status = 'served' WHERE tab_id = $1 AND status = 'ready'", [d.tabId]);
+    } else await tx.query("UPDATE rest_tab SET pos_order_id = $2 WHERE id = $1", [d.tabId, order.id]);
     const paid = await tabFor(tx, ctx, d.tabId, false);
-    await emit<TabPaidPayload>(tx, ctx, "rest.tab.paid", { tab: paid, order, lines: lines.map((l) => ({ product_id: l.product_id, qty: l.qty, modifiers: l.modifiers })) });
+    await emit<TabPaidPayload>(tx, ctx, "rest.tab.paid", { tab: paid, order, partial: left > 0, lines: lines.map((l) => ({ product_id: l.product_id, qty: l.qty, modifiers: l.modifiers })) });
     return order;
   }).catch(friendly);
 }

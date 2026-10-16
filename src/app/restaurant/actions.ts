@@ -107,9 +107,9 @@ export async function voidTabAction(tabId: string): Promise<Out> {
   if (r.ok) redirect("/restaurant");
   return r;
 }
-export async function payAction(input: { tabId: string; sessionId: string; method: "cash" | "card" | "mobile"; amount: string }): Promise<Out> {
+export async function payAction(input: { tabId: string; sessionId: string; method: "cash" | "card" | "mobile"; amount: string; lineIds?: string[] }): Promise<Out> {
   const s = await requireSession();
-  return call(() => payTab(s, { tabId: input.tabId, sessionId: input.sessionId, payments: [{ method: input.method, amount: input.amount }] }));
+  return call(() => payTab(s, { tabId: input.tabId, sessionId: input.sessionId, lineIds: input.lineIds?.length ? input.lineIds : undefined, payments: [{ method: input.method, amount: input.amount }] }));
 }
 export async function advanceAction(ticketId: string): Promise<Out> {
   const s = await requireSession();

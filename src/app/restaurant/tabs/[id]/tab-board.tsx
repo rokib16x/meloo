@@ -9,7 +9,7 @@ export interface BoardItem {
   id: string; name: string; price: string; station: string;
   groups: { id: string; name: string; min: number; max: number; options: { id: string; name: string; extra: string }[] }[];
 }
-export interface BoardLine { id: string; name: string; qty: string; unit: string; total: string; options: string; note: string | null; status: "new" | "sent" | "void" }
+export interface BoardLine { id: string; name: string; qty: string; unit: string; total: string; options: string; note: string | null; status: "new" | "sent" | "void"; paid: boolean }
 
 const num = (s: string) => String(Number(s));
 
@@ -27,11 +27,14 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
   const [method, setMethod] = useState<"cash" | "card" | "mobile">("cash");
   const [shift, setShift] = useState(shifts[0]?.id ?? "");
   const [tendered, setTendered] = useState("");
+  const [split, setSplit] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
 
   const shown = useMemo(() => items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [items, q]);
   // A visual aid only: the till recomputes the VAT and total in the database.
-  const sub = Math.round(Number(subtotal) * 100);
+  // Items ticked for a part payment (split the bill): the till then charges only those.
+  const picked = lines.filter((l) => split.has(l.id) && l.status === "sent" && !l.paid);
+  const sub = picked.length ? picked.reduce((n, l) => n + Math.round(Number(l.total) * 100), 0) : Math.round(Number(subtotal) * 100);
   const tax = Math.round((sub * Number(taxRate)) / 100);
   const total = final ? Number(final.total) : (sub + tax) / 100;
   const taxShown = final ? final.tax : (tax / 100).toFixed(2);
@@ -91,19 +94,19 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
         <ul className="till-lines">
           {lines.map((l) => (
             <li key={l.id} className={l.status === "void" ? "voided" : ""}>
-              <div className="till-line-name">{l.name}{l.status === "sent" && <span className="badge ok" style={{ marginLeft: 6 }}>{t("sent")}</span>}{l.status === "void" && <span className="badge bad" style={{ marginLeft: 6 }}>{t("void")}</span>}
+              <div className="till-line-name">{open && l.status === "sent" && !l.paid && <input type="checkbox" aria-label={t("Pay this item separately")} checked={split.has(l.id)} onChange={() => setSplit((c) => { const n = new Set(c); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} style={{ marginRight: 6 }} />}{l.name}{l.paid && <span className="badge ok" style={{ marginLeft: 6 }}>{t("paid")}</span>}{l.status === "sent" && <span className="badge ok" style={{ marginLeft: 6 }}>{t("sent")}</span>}{l.status === "void" && <span className="badge bad" style={{ marginLeft: 6 }}>{t("void")}</span>}
                 <div className="muted">{[l.options, l.note].filter(Boolean).join(" · ")}</div></div>
               <div className="till-qty">
                 {open && l.status === "new" ? (<><button type="button" aria-label={t("Less")} onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) - 1)))}>−</button><span className="num">{num(l.qty)}</span><button type="button" aria-label={t("More")} onClick={() => act(() => qtyAction(l.id, String(Number(l.qty) + 1)))}>+</button></>) : <span className="num">×{num(l.qty)}</span>}
               </div>
               <div className="num till-line-total">{l.total}</div>
-              {open && l.status !== "void" && (l.status === "new" || canVoidSent) && <button type="button" className="btn ghost small till-void" onClick={() => act(() => voidLineAction(l.id))}>{t("Void")}</button>}
+              {open && l.status !== "void" && !l.paid && (l.status === "new" || canVoidSent) && <button type="button" className="btn ghost small till-void" onClick={() => act(() => voidLineAction(l.id))}>{t("Void")}</button>}
             </li>
           ))}
           {lines.length === 0 && <li className="muted">{t("Tap an item to add it.")}</li>}
         </ul>
         <dl className="till-totals num">
-          <div><dt>{t("Subtotal")}</dt><dd>{subtotal}</dd></div>
+          <div><dt>{picked.length ? t("Selected items") : t("Subtotal")}</dt><dd>{(sub / 100).toFixed(2)}</dd></div>
           <div><dt>{final ? t("VAT") : t("VAT {rate}%", { rate: taxRate })}</dt><dd>{taxShown}</dd></div>
           <div className="big"><dt>{t("Total")}</dt><dd>{total.toFixed(2)}</dd></div>
         </dl>
@@ -123,8 +126,8 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, shifts,
                 </div>
                 {shifts.length > 1 && <select value={shift} onChange={(e) => setShift(e.target.value)}>{shifts.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
                 {method === "cash" && <label className="till-tender">{t("Cash received")}<input inputMode="decimal" placeholder={total.toFixed(2)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>}
-                <button className="btn lg till-charge" type="button" disabled={pending || lines.every((l) => l.status === "void") || lines.length === 0}
-                  onClick={() => act(() => payAction({ tabId, sessionId: shift, method, amount: method === "cash" && tendered ? tendered : total.toFixed(2) }))}>{pending ? t("Working…") : t("Pay {amount}", { amount: total.toFixed(2) })}</button>
+                <button className="btn lg till-charge" type="button" disabled={pending || lines.every((l) => l.status === "void" || l.paid) || lines.length === 0}
+                  onClick={() => act(async () => { const r = await payAction({ tabId, sessionId: shift, method, amount: method === "cash" && tendered ? tendered : total.toFixed(2), lineIds: picked.map((l) => l.id) }); if (r.ok) { setSplit(new Set()); setTendered(""); } return r; })}>{pending ? t("Working…") : picked.length ? t("Pay selected {amount}", { amount: total.toFixed(2) }) : t("Pay {amount}", { amount: total.toFixed(2) })}</button>
               </>
             )}
             <button className="btn ghost small" type="button" style={{ marginLeft: 0 }} onClick={() => confirm(t("Cancel this tab?")) && act(() => voidTabAction(tabId))}>{t("Cancel tab")}</button>

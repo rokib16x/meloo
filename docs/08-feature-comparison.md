@@ -65,7 +65,7 @@ Missing: signed (drawn) signatures, blanket orders, drop shipping.
 ## Point of sale, restaurant, retail, pharmacy
 
 Done: registers and shifts, cash control, refunds with exact amounts, tables and tabs, kitchen tickets, recipes, price lists, promotions, loyalty points earned and spent at the till, gift cards (sold, spent, held as a liability), barcodes and packs, batch and expiry sales, prescription items, offline selling with safe resending, roll-printer receipts, a customer-facing second screen.
-Coupons by code (optionally capped) are done. Missing: splitting a bill by item, refunds back onto a gift card or points.
+Coupons by code (optionally capped) are done. Splitting a bill by item is done on restaurant tabs (tick the items, pay them, the rest stay open). Missing: refunds back onto a gift card or points.
 
 ## Platform
 

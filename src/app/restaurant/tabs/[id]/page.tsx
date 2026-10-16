@@ -29,9 +29,9 @@ export default async function TabPage({ params }: { params: Promise<{ id: string
       <PageHeader back={{ href: "/restaurant", label: t("Floor") }} title={<>{tab.table_name ?? t("Takeaway")} <span className="muted">{tab.number}</span></>}
         sub={<>{t("{n} guests", { n: tab.guests })}{tab.pos_order_id && <> · <Link href={`/pos/orders/${tab.pos_order_id}`}>{t("receipt")}</Link></>}</>}
         status={<StatusBar steps={[{ key: "open", label: t("Open") }, { key: "paid", label: t("Paid") }]} current={tab.status} cancelled={tab.status === "void"} />} />
-      <TabBoard tabId={id} open={open} taxRate={String(Number(taxRate))} canVoidSent={canVoidSent} final={order ? { tax: order.tax_total, total: order.total } : undefined} subtotal={tab.subtotal}
+      <TabBoard tabId={id} open={open} taxRate={String(Number(taxRate))} canVoidSent={canVoidSent} final={order ? { tax: order.tax_total, total: order.total } : undefined} subtotal={open ? tab.due : tab.subtotal}
         items={items.map((i) => ({ id: i.id, name: i.name, price: i.price, station: i.station, groups: i.groups }))}
-        lines={tab.lines.map((l) => ({ id: l.id, name: l.product_name, qty: l.qty, unit: l.unit_price, total: l.line_total, options: l.modifiers.map((m) => m.name).join(", "), note: l.note, status: l.status }))}
+        lines={tab.lines.map((l) => ({ id: l.id, name: l.product_name, qty: l.qty, unit: l.unit_price, total: l.line_total, options: l.modifiers.map((m) => m.name).join(", "), note: l.note, status: l.status, paid: !!l.paid_order_id }))}
         shifts={shifts.map((x) => ({ id: x.id, label: `${x.number} · ${x.register_name}` }))} freeTables={tables.map((t) => ({ id: t.id, name: t.name }))} />
     </main>
   );

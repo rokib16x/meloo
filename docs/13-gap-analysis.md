@@ -49,7 +49,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **eCommerce** | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
 | **eLearning** | Missing | Courses, quizzes, certificates | P3 |
 | **Live chat** | Missing | Visitor chat, operators, chatbot, rating | P2 |
-| **Point of sale** | Done (large) | Bill splitting by item, refund to gift card, self-order kiosk, more payment terminals | P2 |
+| **Point of sale** | Done (large), including paying a restaurant tab in parts by item | Refund to gift card, self-order kiosk, more payment terminals | P2 |
 | **Dashboards and spreadsheet** | Partial: pivot, favourites | Graph view, dashboards composer, spreadsheet | P2 |
 | **Data tools** | Done: import, export, automation with actions (activity, note, set field, email, webhook) | Multi-step flows, scheduled rules, data cleaning rules | P2 |
 | **Auth and security** | Partial: 2FA, reset, password policy, session timeout | OAuth login (Google, Microsoft), LDAP, passkeys | P1 |
