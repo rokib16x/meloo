@@ -72,4 +72,8 @@ export const manufacturing: Record<string, string> = {
   "Quantity per batch": "প্রতি ব্যাচে পরিমাণ",
   "Save by-products": "উপজাত পণ্য সংরক্ষণ করুন",
   "Share of the cost %": "খরচের অংশ %",
+  "Shop floor": "শপ ফ্লোর",
+  "All work centers": "সব ওয়ার্ক সেন্টার",
+  "Nothing to do here right now.": "এখন এখানে করার মতো কিছু নেই।",
+  "Waiting for an earlier step": "আগের ধাপের অপেক্ষায়",
 };
