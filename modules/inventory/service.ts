@@ -6,6 +6,7 @@ import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { emit } from "@/platform/events";
 import { assertCan, assertCanActAt, assertCanCreateAt, canActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
 import { catalogue } from "../index";
+import { resolvePutawayTx } from "./putaway";
 import type { Product } from "../catalog/service";
 
 const MOVE = "inventory.move";
@@ -186,6 +187,8 @@ const receiveInput = z.object({
   note: z.string().max(500).nullable().optional(),
   /** Where it comes from: a supplier (the default), or the production place when it was made here. */
   source: z.enum(["supplier", "production"]).optional(),
+  /** Follow the company's putaway rules (the default). Pass false to put it exactly where you said. */
+  putaway: z.boolean().optional(),
 });
 
 /**
@@ -197,7 +200,8 @@ export async function receiveStockTx(tx: Tx, ctx: Ctx, input: z.input<typeof rec
   const d = check(receiveInput, input);
     const p = await product(tx, ctx, d.productId);
     await lockProduct(tx, p.id);
-    const to = await internalLocation(tx, ctx, d.toLocationId, "receiving");
+    const toId = d.putaway === false ? d.toLocationId : await resolvePutawayTx(tx, p.id, (p as { category_id?: string | null }).category_id ?? null, d.toLocationId);
+    const to = await internalLocation(tx, ctx, toId, "receiving");
     const from = await virtualLocation(tx, ctx, to.owner_party_id ? "customer" : (d.source ?? "supplier"));
     const owned = to.owner_party_id !== null;
     const unitCost = owned ? "0" : (d.unitCost ?? p.cost);

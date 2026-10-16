@@ -1,5 +1,12 @@
 /** Bangla for the inventory screens. Keys are the English texts used in the screens; keep {placeholders} exactly. */
 export const inventory: Record<string, string> = {
+  "Putaway": "নির্ধারিত স্থানে রাখা",
+  "Putaway rules": "স্থানে রাখার নিয়ম",
+  "Goods received at one place are sent on to the right shelf or room. A rule for a product wins over one for its category, which wins over one for everything.": "এক জায়গায় গৃহীত মাল সঠিক তাক বা কক্ষে পাঠানো হয়। পণ্যের নিয়ম তার ক্যাটাগরির নিয়মকে, আর ক্যাটাগরির নিয়ম সবকিছুর নিয়মকে ছাপিয়ে যায়।",
+  "Received at": "গ্রহণের স্থান",
+  "Goes to": "যাবে",
+  "Everything": "সবকিছু",
+  "Categories": "ক্যাটাগরি",
   "1 contact": "১টি যোগাযোগ",
   "1 new product created.": "১টি নতুন পণ্য তৈরি হয়েছে।",
   "1 product": "১টি পণ্য",

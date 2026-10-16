@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { applyCount, cancelCount, saveCounts, startCount } from "@modules/inventory/counts";
 import { adjustStock, createLocation, issueSerials, issueStock, receiveSerials, receiveStock, removeReorderPoint, renameLocation, reverseMove, setReorderPoint, transferStock } from "@modules/inventory/service";
 import { getT } from "@/i18n/server";
+import { addPutawayRule, deletePutawayRule } from "@modules/inventory/putaway";
 import { requireSession } from "@/platform/auth/next";
 import { failure, type Result } from "../ui/result";
 
@@ -165,4 +166,22 @@ export async function issueSerialsAction(_p: Result, f: FormData): Promise<Resul
   } catch (e) {
     return failure(e);
   }
+}
+
+export async function addPutawayAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const target = str(f, "target");
+  try {
+    await addPutawayRule(s, { fromLocationId: str(f, "fromLocationId"), toLocationId: str(f, "toLocationId"), productId: target.startsWith("p:") ? target.slice(2) : "", categoryId: target.startsWith("c:") ? target.slice(2) : "" });
+  } catch (e) {
+    return failure(e);
+  }
+  return done(t("Saved."));
+}
+
+export async function deletePutawayAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await deletePutawayRule(s, str(f, "id")).catch(() => undefined);
+  revalidatePath("/inventory", "layout");
 }

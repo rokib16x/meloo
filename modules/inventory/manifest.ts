@@ -2,7 +2,7 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "inventory",
-  version: "0.5.0",
+  version: "0.6.0",
   label: "Inventory",
   category: "Operations",
   application: true,
@@ -15,8 +15,9 @@ export default defineModule({
     "inventory.value": { table: "stock_value", shared: true },
     "inventory.reorder": { table: "reorder_point", shared: true },
     "inventory.count": { table: "count_session", outletColumn: "outlet_id" },
+    "inventory.putaway": { table: "putaway_rule", shared: true },
   },
-  ownedTables: ["count_line", "count_session", "lot", "location", "reorder_point"],
+  ownedTables: ["putaway_rule", "count_line", "count_session", "lot", "location", "reorder_point"],
   // Ledger tables: once they hold rows, uninstalling is refused and the app should be disabled instead.
   appendOnlyTables: ["stock_move", "stock_balance", "stock_value", "stock_revaluation"],
   groups: [
@@ -30,6 +31,8 @@ export default defineModule({
     { group: "inventory.reader", entity: "inventory.balance", read: true },
     { group: "inventory.reader", entity: "inventory.reorder", read: true },
     { group: "inventory.reader", entity: "inventory.count", read: true },
+    { group: "inventory.reader", entity: "inventory.putaway", read: true },
+    { group: "inventory.manager", entity: "inventory.putaway", read: true, create: true, write: true, delete: true },
     // Storekeepers make sheets and enter counts; applying the difference needs the manager's "adjust" action.
     { group: "inventory.user", entity: "inventory.count", read: true, create: true, write: true },
     { group: "inventory.reader", entity: "inventory.move", read: true },
