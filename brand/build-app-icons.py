@@ -258,6 +258,11 @@ def marketing(p):
     return (rr(54, 82, 148, 100, 14, p.F) + poly([(54, 90), (128, 140), (202, 90)], p.K, 4) + rr(54, 82, 148, 12, 0, p.L))
 
 
+def events(p):
+    return (poly([(52, 96), (204, 96), (204, 128), (190, 128), (190, 160), (204, 160), (204, 192), (52, 192), (52, 160), (66, 160), (66, 128), (52, 128)], p.F, 6)
+            + rr(150, 110, 8, 72, 4, p.K) + circ(100, 144, 16, p.L))
+
+
 # name -> (label, tile colour, glyph builder)
 ICONS = {
     "sales": ("Sales", "#d6455d", sales),
@@ -298,6 +303,7 @@ ICONS = {
     "calendar": ("Calendar", "#a21caf", calendar),
     "surveys": ("Surveys", "#0891b2", surveys),
     "marketing": ("Email Marketing", "#db2777", marketing),
+    "events": ("Events", "#ea580c", events),
 }
 
 

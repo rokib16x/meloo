@@ -1,0 +1,23 @@
+/** Bangla for the Events app. */
+export const events: Record<string, string> = {
+  "Attended": "উপস্থিত হয়েছে",
+  "Cancel registration": "নিবন্ধন বাতিল করুন",
+  "Close registration": "নিবন্ধন বন্ধ করুন",
+  "Create event": "অনুষ্ঠান তৈরি করুন",
+  "Event": "অনুষ্ঠান",
+  "New event": "নতুন অনুষ্ঠান",
+  "No events yet.": "এখনও কোনো অনুষ্ঠান নেই।",
+  "Nobody has registered yet.": "এখনও কেউ নিবন্ধন করেননি।",
+  "Open registration": "নিবন্ধন খুলুন",
+  "People register at:": "মানুষ নিবন্ধন করে এখানে:",
+  "Places (empty for no limit)": "আসন (খালি মানে সীমা নেই)",
+  "Registered": "নিবন্ধিত",
+  "Registration cancelled.": "নিবন্ধন বাতিল হয়েছে।",
+  "Sorry, this event is full.": "দুঃখিত, এই অনুষ্ঠান পূর্ণ।",
+  "Ticket code": "টিকিট কোড",
+  "Too many attempts from here. Try again later.": "এখান থেকে অনেক বেশি চেষ্টা। পরে আবার চেষ্টা করুন।",
+  "You are registered. Your ticket code is {code}. We also emailed it to you.": "আপনি নিবন্ধিত। আপনার টিকিট কোড {code}। আমরা ইমেইলেও পাঠিয়েছি।",
+  "Your name": "আপনার নাম",
+  "{name} is checked in.": "{name} চেক-ইন হয়েছে।",
+  "{n} places left": "{n}টি আসন বাকি",
+};

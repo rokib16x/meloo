@@ -42,7 +42,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Email marketing** (`mass_mailing*`, `link_tracker`, `utm`) | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |
 | **SMS** (`sms`, `sms_twilio`, `*_sms`) | Missing | Gateway and templates, marketing SMS | P2 |
-| **Events** (`event*`, `website_event*`) | Missing | Events, tickets, registration, booths, tracks, badges, check-in | P3 |
+| **Events** (`event*`, `website_event*`) | Partial: events, public registration, ticket codes, check-in | Paid tickets, booths, tracks, badges | P3 |
 | **Surveys** (`survey`) | Partial: questions, public link, results | Scoring, certification, branching | P3 |
 | **Social marketing** (`social_media`, Enterprise `social`) | Missing | Posting and statistics | P3 |
 | **Website** (`website`, `website_blog`, `website_forum`, `website_form`, `website_links`) | Missing | Page builder, blog, forum, forms to lead or ticket, SEO | P2 |

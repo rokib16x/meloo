@@ -240,5 +240,6 @@ import { manufacturing } from "./bn/manufacturing";
 import { calendar } from "./bn/calendar";
 import { surveys } from "./bn/surveys";
 import { marketing } from "./bn/marketing";
+import { events } from "./bn/events";
 
-export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing };
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing, ...events };
