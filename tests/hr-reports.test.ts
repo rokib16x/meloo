@@ -45,11 +45,13 @@ describe("people reports", () => {
   });
 
   it("adds up hours worked and overtime over the last days", async () => {
-    await addAttendance(hr, { employeeId: ann, checkIn: at(day(-2), 8), checkOut: at(day(-2), 18) }); // 10 h, 2 over the default 8
-    await addAttendance(hr, { employeeId: ann, checkIn: at(day(-1), 9), checkOut: at(day(-1), 13) }); // 4 h
+    // Days far enough back that the windows below do not depend on the time of day the test runs.
+    await addAttendance(hr, { employeeId: ann, checkIn: at(day(-5), 8), checkOut: at(day(-5), 18) }); // 10 h, 2 over the default 8
+    await addAttendance(hr, { employeeId: ann, checkIn: at(day(-2), 9), checkOut: at(day(-2), 13) }); // 4 h
     const rows = await attendanceReport(hr, { days: 7 });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ label: "Ann Rahman", days: 2, hours: "14.00", overtime: "2.00" });
+    expect((await attendanceReport(hr, { days: 3 }))[0]).toMatchObject({ days: 1, hours: "4.00", overtime: "0.00" });
     expect(await attendanceReport(hr, { days: 1 })).toEqual([]);
   });
 
