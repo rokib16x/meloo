@@ -46,7 +46,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Surveys** | Partial: questions, public link, results | Scoring, certification, branching | P3 |
 | **Social marketing** | Missing | Posting and statistics | P3 |
 | **Website** | Partial: pages, blog, contact form | Page builder, forum, SEO, custom domains (the contact form can make a CRM lead, a helpdesk ticket, or both) | P2 |
-| **eCommerce** | Missing | Shop, cart, checkout, payment, delivery, wishlist, reviews, abandoned cart | P2 |
+| **eCommerce** | Partial: published products, search, cart, checkout with cash on delivery or online payment (invoice posted, pay link), flat delivery fee, VAT, smallest order, out-of-stock rule, web orders as sales orders | Product images and variants, categories, delivery methods and carriers, coupons, wishlist, reviews, abandoned cart, customer accounts | P2 |
 | **eLearning** | Missing | Courses, quizzes, certificates | P3 |
 | **Live chat** | Missing | Visitor chat, operators, chatbot, rating | P2 |
 | **Point of sale** | Done (large), including paying a restaurant tab in parts by item | Refund to gift card, self-order kiosk, more payment terminals | P2 |

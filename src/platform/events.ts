@@ -11,16 +11,23 @@ export type EventHandler = (tx: Tx, ctx: Ctx, payload: never) => Promise<void>;
 
 interface Registration {
   module: string;
+  key: string;
   handler: (tx: Tx, ctx: Ctx, payload: any) => Promise<void>; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 const holder = globalThis as unknown as { __melooEvents?: Map<string, Registration[]> };
 const registry = (): Map<string, Registration[]> => (holder.__melooEvents ??= new Map());
 
-export function onEvent<P>(name: string, module: string, handler: (tx: Tx, ctx: Ctx, payload: P) => Promise<void>): void {
+/**
+ * Listen to an event for a module. A module has one handler per event unless it gives its extra handlers a `key`: registering the same (event, module, key)
+ * again replaces the earlier one. That matters because the server can load a module's code more than once (separate bundles for pages and actions, hot reload),
+ * and every copy registers itself: without this a handler would run once per copy and, say, count an invoiced quantity twice.
+ */
+export function onEvent<P>(name: string, module: string, handler: (tx: Tx, ctx: Ctx, payload: P) => Promise<void>, key = ""): void {
   const list = registry().get(name) ?? [];
-  // Registering twice (module graph evaluated twice in dev) must not double-run handlers.
-  if (!list.some((r) => r.module === module && r.handler.toString() === handler.toString())) list.push({ module, handler });
+  const at = list.findIndex((r) => r.module === module && r.key === key);
+  if (at >= 0) list[at] = { module, key, handler };
+  else list.push({ module, key, handler });
   registry().set(name, list);
 }
 

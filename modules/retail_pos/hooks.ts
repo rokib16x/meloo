@@ -39,7 +39,7 @@ onEvent<PaidPayload>("pos.order.paid", "retail_pos", async (tx, _ctx, { order })
     if (promo.max_uses !== null && uses >= promo.max_uses) throw new UserError(`Coupon ${code} has just been used up.`);
     await tx.query("INSERT INTO retail_coupon_use (tenant_id, promo_id, order_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [_ctx.tenantId, promo.id, order.id]);
   }
-});
+}, "coupons");
 
 onEvent<PaidPayload>("pos.order.paid", "retail_pos", async (tx, ctx, { order, payments }) => {
   if (!order.customer_id) return;
@@ -53,7 +53,7 @@ onEvent<PaidPayload>("pos.order.paid", "retail_pos", async (tx, ctx, { order, pa
     "INSERT INTO retail_loyalty_entry (tenant_id, party_id, points, reason, order_id, created_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
     [ctx.tenantId, order.customer_id, order.kind === "refund" ? -pts : pts, order.kind === "refund" ? "refund" : "sale", order.id, ctx.userId],
   );
-});
+}, "loyalty");
 
 // Pack and carton barcodes win over the product's own, because they carry a quantity.
 onEvent<BarcodePayload>("pos.barcode", "retail_pos", async (tx, _ctx, p) => {

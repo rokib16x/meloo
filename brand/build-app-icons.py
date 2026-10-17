@@ -197,6 +197,11 @@ def mail(p):
             + rr(150, 150, 62, 44, 14, p.L) + line("M164 172L178 184L200 160", p.F, 8))
 
 
+def shop(p):
+    return (poly([(62, 92), (194, 92), (184, 196), (72, 196)], p.F, 10) + line("M100 92C100 64 112 52 128 52C144 52 156 64 156 92", p.L, 9)
+            + circ(106, 124, 8, p.K) + circ(150, 124, 8, p.K))
+
+
 def todo(p):
     return (rr(66, 56, 124, 144, 18, p.F) + line("M88 100L102 114L128 84", p.K, 12) + rr(138, 94, 36, 11, 5.5, p.L)
             + line("M88 150L102 164L128 134", p.K, 12) + rr(138, 144, 36, 11, 5.5, p.L))
@@ -352,6 +357,7 @@ ICONS = {
     "todo": ("To-do", "#16a34a", todo),
     "discuss": ("Discuss", "#714b67", discuss),
     "mail": ("Inbound mail", "#0f766e", mail),
+    "shop": ("Online shop", "#be123c", shop),
 }
 
 

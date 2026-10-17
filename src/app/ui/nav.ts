@@ -19,6 +19,7 @@ function withMenus(icon: string, color: string, menus: NavMenu[]): AppNav {
 }
 
 export const APP_NAV: Record<string, AppNav> = {
+  "/shop": withMenus("shop", "#be123c", [{ label: "Shop", href: "/shop" }]),
   "/mail": withMenus("mail", "#0f766e", [{ label: "Addresses", href: "/mail" }]),
   "/discuss": withMenus("discuss", "#714b67", [{ label: "Chat", href: "/discuss" }]),
   "/todo": withMenus("todo", "#16a34a", [{ label: "My list", href: "/todo" }]),

@@ -23,6 +23,7 @@ import website_helpdesk from "./website_helpdesk/manifest";
 import mail_gateway from "./mail_gateway/manifest";
 import mail_helpdesk from "./mail_helpdesk/manifest";
 import mail_crm from "./mail_crm/manifest";
+import shop from "./shop/manifest";
 import purchase_billing from "./purchase_billing/manifest";
 import stock_account from "./stock_account/manifest";
 import landed_cost from "./landed_cost/manifest";
@@ -103,4 +104,4 @@ import "./base/reports";
 import "@/platform/jobs/builtin";
 
 /** Every module shipped in this build. Add new modules here. */
-export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, payments_online, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys, marketing, events, maintenance, sign, website, website_crm, dashboards, appointments, todo, discuss, website_helpdesk, mail_gateway, mail_helpdesk, mail_crm]);
+export const catalogue = buildCatalogue([base, notes, notes_tags, notes_digest, contacts, catalog, inventory, purchase, purchase_stock, sales, sales_stock, accounting, billing, payments_online, sales_billing, purchase_billing, stock_account, landed_cost, coldstorage, fleet, assets, fleet_assets, pack_coldchain, pos, pos_stock, pos_accounting, restaurant, restaurant_stock, retail, retail_pos, pharmacy, pharmacy_pos, chain, chain_pos, chain_billing, interior, interior_billing, interior_stock, approvals, crm, projects, projects_billing, hr, expenses, expenses_accounting, helpdesk, manufacturing, subscriptions, recruitment, documents, knowledge, quality, payroll, payroll_accounting, planning, calendar, surveys, marketing, events, maintenance, sign, website, website_crm, dashboards, appointments, todo, discuss, website_helpdesk, mail_gateway, mail_helpdesk, mail_crm, shop]);

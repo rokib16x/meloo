@@ -28,7 +28,7 @@ The command line manages companies, users and apps: `npm run meloo -- modules li
 
 | Group | Apps |
 |---|---|
-| Sales | Contacts, CRM (pipeline, forecast, lead scoring, duplicates), Sales (quotes, credit limits, targets, commissions), Subscriptions |
+| Sales | Contacts, CRM (pipeline, forecast, lead scoring, duplicates), Sales (quotes, credit limits, targets, commissions), Online shop, Subscriptions |
 | Point of sale | Registers, Restaurant, Retail, Pharmacy, restaurant chains |
 | Finance | Accounting (ledger, reconciliation, budgets, deferrals), Invoicing (with online payment links), Fixed assets, Import and landed costs |
 | Supply chain | Inventory (lots, serials, putaway, counts, barcode scan), Purchase, Manufacturing (work centres, work orders, shop floor screen, by-products), Quality, Maintenance, Fleet, Cold storage |
