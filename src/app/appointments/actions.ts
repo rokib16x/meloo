@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { disconnectGoogle } from "@modules/appointments/google";
 import { cancelBooking, deleteType, saveType } from "@modules/appointments/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -31,7 +32,7 @@ export async function saveTypeAction(_p: Result, f: FormData): Promise<Result> {
   return run(() => saveType(s, {
     id: str(f, "id") || undefined, name: str(f, "name"), slug: str(f, "slug"), description: str(f, "description"), location: str(f, "location"), staffId: str(f, "staffId"),
     durationMinutes: str(f, "durationMinutes") as unknown as number, bufferMinutes: str(f, "bufferMinutes") as unknown as number, minNoticeHours: str(f, "minNoticeHours") as unknown as number,
-    maxDaysAhead: str(f, "maxDaysAhead") as unknown as number, timezone: str(f, "timezone") || undefined, isActive: str(f, "id") ? f.get("isActive") === "on" : true, hours,
+    maxDaysAhead: str(f, "maxDaysAhead") as unknown as number, timezone: str(f, "timezone") || undefined, addMeet: f.get("addMeet") === "on", isActive: str(f, "id") ? f.get("isActive") === "on" : true, hours,
   }), t("Saved."));
 }
 export async function deleteTypeAction(_p: Result, f: FormData): Promise<Result> {
@@ -43,4 +44,10 @@ export async function cancelBookingAction(_p: Result, f: FormData): Promise<Resu
   const s = await requireSession();
   const t = await getT();
   return run(() => cancelBooking(s, str(f, "id")), t("Cancelled."));
+}
+
+export async function disconnectGoogleAction(_p: Result, _f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => disconnectGoogle(s), t("Disconnected."));
 }

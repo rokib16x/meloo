@@ -37,7 +37,7 @@ Legend: **Done** built and tested. **Partial** core is there, named gaps. **Miss
 | **Sign** (Enterprise) | Partial: requests, drawn or typed signatures, certificate with file fingerprint | Templates, signing order, fields placed on pages | P3 |
 | **Subscriptions** | Done, with close reasons and a churn report (revenue won and lost per month, and why customers leave) | Renewal and upsell, payment tokens | P2 |
 | **Rental** (Enterprise) | Missing | Rental pricing, pickup and return, availability planner | P3 |
-| **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Google and Outlook sync (repeating meetings, mailed reminders and the Appointments booking pages are done) | P2 |
+| **Calendar** | Partial: meetings, attendees, RSVP, busy warning, month and agenda views | Two-way Google sync of the whole calendar and Outlook (repeating meetings, mailed reminders, the Appointments booking pages and Google Calendar for bookings, with Meet links and busy times, are done) | P2 |
 | **Discuss and mail** | Partial: chatter, activities, inbound mail addresses that make tickets and leads, Discuss app with public and private channels and direct messages (unread counts, refresh every few seconds) | Mail templates by model, tracking of opens, mailing lists, file sharing and reactions in chat | P1 |
 | **Email marketing** | Partial: lists, plain-text campaigns, opens, unsubscribe | HTML templates and builder, A/B test, UTM and click tracking, bounces | P3 |
 | **Marketing automation** (Enterprise) | Missing | Journeys with triggers and delays | P3 |

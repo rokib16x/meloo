@@ -1,3 +1,4 @@
+import { googleStatus } from "@modules/appointments/google";
 import { listTypes, type ApptType } from "@modules/appointments/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -5,14 +6,16 @@ import { withTenant } from "@/platform/db/tx";
 import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
-import { deleteTypeAction, saveTypeAction } from "../actions";
+import { deleteTypeAction, disconnectGoogleAction, saveTypeAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function TypesPage() {
+export default async function TypesPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  const { google: gr } = await searchParams;
   const s = await requireSession();
   const t = await getT();
   const [types, canEdit] = await orNotFound(Promise.all([listTypes(s, true), userCan(s, "appointments.type", "write")]));
+  const g = await googleStatus(s);
   const people = canEdit ? await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT id, name FROM app_user WHERE is_active ORDER BY name")).rows as { id: string; name: string }[]) : [];
   const days = [t("Sun"), t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat")];
   const form = (k?: ApptType) => (
@@ -38,12 +41,29 @@ export default async function TypesPage() {
           })}
         </tbody></table>
       </fieldset>
+      <label className="inline"><input type="checkbox" name="addMeet" defaultChecked={k?.add_meet ?? false} /> {t("Add a Google Meet link to each booking")}</label>
       {k && <label className="inline"><input type="checkbox" name="isActive" defaultChecked={k.is_active} /> {t("Open for booking")}</label>}
     </Form>
   );
   return (
     <main style={{ maxWidth: 820 }}>
       <ControlPanel crumbs={[{ label: t("Appointments"), href: "/appointments" }, { label: t("Kinds of appointment") }]} />
+      <div className="card" style={{ marginBottom: 12 }}>
+        <b>{t("Google Calendar")}</b>
+        {gr && <p className={gr === "ok" ? "ok" : "error"}>{gr === "ok" ? t("Google Calendar is connected.") : gr === "unset" ? t("Google Calendar isn't set up on this server.") : t("Google did not connect. Please try again.")}</p>}
+        {!g.configured ? <p className="muted">{t("Google Calendar isn't set up on this server.")}</p> : g.connected ? (
+          <>
+            <p>{t("Your bookings are added to {email}, and times busy there are not offered.", { email: g.email ?? "Google" })}</p>
+            {g.error && <p className="error">{g.error}</p>}
+            <Form action={disconnectGoogleAction} submit={t("Disconnect")} className=""><span /></Form>
+          </>
+        ) : (
+          <>
+            <p className="muted">{t("Connect your Google Calendar so bookings land on it and your busy times are respected.")}</p>
+            <a className="btn" href="/api/google/connect">{t("Connect Google Calendar")}</a>
+          </>
+        )}
+      </div>
       {types.map((k) => (
         <details className="card" key={k.id} style={{ marginBottom: 12 }}>
           <summary><b>{k.name}</b> · {k.staff_name} · {k.duration_minutes} {t("min")}{!k.is_active ? ` · ${t("closed")}` : ""}</summary>
