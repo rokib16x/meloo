@@ -34,8 +34,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <main>
       <PageHeader back={{ href: "/interior", label: t("Projects") }} title={<>{p.name} <span className="muted">{p.number}</span></>} sub={<>{p.client_name}{p.site_address ? ` · ${p.site_address}` : ""}{p.manager_name ? " · " + t("managed by {name}", { name: p.manager_name }) : ""}</>}
         status={<StatusBar steps={[{ key: "lead", label: t("Lead") }, { key: "quoted", label: t("Quoted") }, { key: "active", label: t("Active") }, { key: "handover", label: t("Handover") }, { key: "closed", label: t("Closed") }]} current={p.status} cancelled={p.status === "cancelled"} />}>
-        {canManage && (NEXT[p.status] ?? []).map((n) => <Form key={n.to} action={statusAction} submit={n.to === "handover" ? t("Move to handover") : n.to === "active" ? t("Back to active") : t("Close project")} className=""><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={n.to} /></Form>)}
-        {canManage && !["closed", "cancelled"].includes(p.status) && <Form action={statusAction} submit={t("Cancel project")} className=""><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="cancelled" /></Form>}
+        {canManage && (NEXT[p.status] ?? []).map((n) => <Form key={n.to} action={statusAction} submit={n.to === "handover" ? t("Move to handover") : n.to === "active" ? t("Back to active") : t("Close project")} className="" tone="ghost"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={n.to} /></Form>)}
+        {canManage && !["closed", "cancelled"].includes(p.status) && <Form action={statusAction} submit={t("Cancel project")} className="" tone="ghost"><input type="hidden" name="id" value={id} /><input type="hidden" name="to" value="cancelled" /></Form>}
         {canQuote && !["closed", "cancelled"].includes(p.status) && <Link className="btn ghost" href={`/interior/quotes/new?project=${id}${p.accepted_quote_id ? "&kind=variation" : ""}`}>{p.accepted_quote_id ? t("New variation") : t("New quotation")}</Link>}
       </PageHeader>
 

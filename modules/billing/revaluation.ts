@@ -10,8 +10,8 @@ import { rateOnTx } from "../accounting/currency";
 export interface Revaluation { id: string; as_of: string; net_effect: string; move_number: string | null; created_at: string }
 
 /**
- * Bring what is owed in foreign currencies to the closing rate: customers' open invoices and unapplied receipts, suppliers' open bills and
- * unapplied payments. One entry on the closing date shows the unrealised gain or loss; a second entry reverses it the next day, so the real
+ * Bring what is owed in foreign currencies to the closing rate: customers' open invoices, credit left on credit notes and unapplied
+ * receipts; suppliers' open bills, credit left on debit notes and unapplied payments. One entry on the closing date shows the unrealised gain or loss; a second entry reverses it the next day, so the real
  * difference is still booked when the money moves. Each date can be done once. Needs the lock permission, like closing a period.
  */
 export async function revalueForeignBalances(ctx: Ctx, input: { asOf: string }): Promise<{ net: string; lines: number }> {
@@ -24,43 +24,49 @@ export async function revalueForeignBalances(ctx: Ctx, input: { asOf: string }):
     const settings = await settingsTx(tx);
     if (!settings.fx_gain || !settings.fx_loss || !settings.receivable || !settings.payable) throw new UserError("The exchange gain and loss, receivable or payable accounts aren't set. Check Accounting settings.");
 
-    // Each open foreign document: what is left, the rate it was booked at, and the rate at the closing date.
-    const docs = (
-      await tx.query(
-        `SELECT 'invoice' AS what, i.kind, i.party_id, i.outlet_id, i.currency, i.fx_rate::text AS booked_rate,
-                (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0))::text AS left
-           FROM invoice i WHERE i.status = 'posted' AND i.currency IS NOT NULL AND i.invoice_date <= $1::date AND i.kind IN ('out_invoice', 'in_bill')
-         UNION ALL
-         SELECT 'payment', p.kind, p.party_id, p.outlet_id, p.currency, p.fx_rate::text,
-                (p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.payment_id = p.id), 0))::text
-           FROM payment p WHERE p.status = 'posted' AND p.currency IS NOT NULL AND p.payment_date <= $1::date`,
-        [d.asOf],
-      )
-    ).rows.filter((r) => Number(r.left) > 0);
-    if (!docs.length) throw new UserError("Nothing is owed in a foreign currency on that date.");
+    // The closing rate of every foreign currency with something still open (settled currencies may have no rate on file).
+    const currencies = (await tx.query(
+      `SELECT DISTINCT i.currency FROM invoice i WHERE i.status = 'posted' AND i.currency IS NOT NULL AND COALESCE(i.accounting_date, i.invoice_date) <= $1::date
+          AND i.total > COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id OR a.refund_id = i.id), 0)
+       UNION
+       SELECT DISTINCT p.currency FROM payment p WHERE p.status = 'posted' AND p.currency IS NOT NULL AND p.payment_date <= $1::date
+          AND p.amount > COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.payment_id = p.id), 0)`,
+      [d.asOf],
+    )).rows.map((r) => r.currency as string);
+    if (!currencies.length) throw new UserError("Nothing is owed in a foreign currency on that date.");
+    const rates: string[] = [];
+    for (const c of currencies) rates.push(await rateOnTx(tx, c, d.asOf));
 
-    // Effect on each party's control account, debit positive: receivable side first, then payable side.
-    const rates = new Map<string, string>();
-    const perParty = new Map<string, { accountId: string; partyId: string; outletId: string; cents: number }>();
-    const gainLoss = { cents: 0 };
-    for (const r of docs) {
-      if (!rates.has(r.currency)) rates.set(r.currency, await rateOnTx(tx, r.currency, d.asOf));
-      const diff = Math.round(Number((await tx.query("SELECT (round($1::numeric * $2::numeric, 2) - round($1::numeric * $3::numeric, 2))::text AS v", [r.left, rates.get(r.currency), r.booked_rate])).rows[0].v) * 100);
-      if (diff === 0) continue;
-      // Receivable (invoice out / receipt in): an invoice is a debit, a receipt a credit. Payable: a bill is a credit, a payment a debit.
-      const receivable = r.kind === "out_invoice" || (r.what === "payment" && r.kind === "in");
-      const sign = r.what === "invoice" ? (receivable ? 1 : -1) : receivable ? -1 : 1; // effect on the control account if the value rises
-      const effect = sign * diff;
-      const key = `${receivable ? "r" : "p"}|${r.party_id}`;
-      const cur = perParty.get(key) ?? { accountId: receivable ? settings.receivable! : settings.payable!, partyId: r.party_id as string, outletId: r.outlet_id as string, cents: 0 };
-      cur.cents += effect;
-      perParty.set(key, cur);
-      gainLoss.cents -= effect; // the other side of the same entry
-    }
-    const lines = [...perParty.values()].filter((p) => p.cents !== 0);
-    if (!lines.length) throw new UserError("The rates haven't moved since these were booked, so nothing needs revaluing.");
+    // Each open foreign document: what is left, re-valued at the closing rate against the rate it was booked at, and its
+    // effect on the partner's control account (debit positive). Customers: an invoice is a debit, credit left on a credit
+    // note and an unapplied receipt are credits. Suppliers: a bill is a credit, credit left on a debit note and an
+    // unapplied payment are debits. Everything is added up here, in the database.
+    const effects = (await tx.query(
+      `WITH rates AS (SELECT * FROM unnest($2::text[], $3::numeric[]) AS r(currency, rate)),
+       docs AS (
+         SELECT i.kind IN ('out_invoice', 'out_refund') AS customer, CASE WHEN i.kind IN ('out_invoice', 'in_refund') THEN 1 ELSE -1 END AS sign,
+                i.party_id, i.outlet_id, i.currency, i.fx_rate AS booked,
+                i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id OR a.refund_id = i.id), 0) AS left_amount
+           FROM invoice i WHERE i.status = 'posted' AND i.currency IS NOT NULL AND COALESCE(i.accounting_date, i.invoice_date) <= $1::date
+         UNION ALL
+         SELECT COALESCE(p.partner_type, CASE p.kind WHEN 'in' THEN 'customer' ELSE 'supplier' END) = 'customer',
+                CASE WHEN p.kind = 'in' THEN -1 ELSE 1 END, p.party_id, p.outlet_id, p.currency, p.fx_rate,
+                p.amount - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.payment_id = p.id), 0)
+           FROM payment p WHERE p.status = 'posted' AND p.currency IS NOT NULL AND p.payment_date <= $1::date
+       ), e AS (
+         SELECT d.customer, d.party_id, (min(d.outlet_id::text))::uuid AS outlet_id,
+                sum(d.sign * (round(d.left_amount * r.rate, 2) - round(d.left_amount * d.booked, 2))) AS effect
+           FROM docs d JOIN rates r USING (currency) WHERE d.left_amount > 0 GROUP BY d.customer, d.party_id
+       )
+       SELECT customer, party_id, outlet_id, effect::numeric(20, 2)::text AS effect, (sum(effect) OVER ())::numeric(20, 2)::text AS net
+         FROM e WHERE effect <> 0 ORDER BY customer DESC, party_id`,
+      [d.asOf, currencies, rates],
+    )).rows as { customer: boolean; party_id: string; outlet_id: string; effect: string; net: string }[];
+    if (!effects.length) throw new UserError("The rates haven't moved since these were booked, so nothing needs revaluing.");
+    const net = effects[0]!.net; // effect on the control accounts; the gain or loss is the other side
     const root = (await tx.query("SELECT id FROM outlet WHERE parent_id IS NULL")).rows[0].id as string;
-    const side = (cents: number) => (cents > 0 ? { debit: (cents / 100).toFixed(2) } : { credit: (-cents / 100).toFixed(2) });
+    const side = (v: string) => (v.startsWith("-") ? { credit: v.slice(1) } : { debit: v });
+    const gainLoss = (await tx.query("SELECT (-$1::numeric)::numeric(20, 2)::text AS g", [net])).rows[0].g as string;
     const entry = await postSystemEntryTx(tx, ctx, {
       journalCode: "GEN",
       outletId: root,
@@ -69,14 +75,15 @@ export async function revalueForeignBalances(ctx: Ctx, input: { asOf: string }):
       narration: "Unrealised exchange difference on open foreign-currency balances (reversed the next day)",
       sourceType: "fx_revaluation",
       lines: [
-        ...lines.map((p) => ({ accountId: p.accountId, partyId: p.partyId, ...side(p.cents), description: "Revaluation" })),
-        ...(gainLoss.cents !== 0 ? [{ accountId: gainLoss.cents < 0 ? settings.fx_gain! : settings.fx_loss!, ...side(gainLoss.cents), description: "Revaluation" }] : []),
+        ...effects.map((p) => ({ accountId: p.customer ? settings.receivable! : settings.payable!, partyId: p.party_id, ...side(p.effect), description: "Revaluation" })),
+        // A rise in what is owed to us is a gain: the control accounts went up (debit), so the gain is credited.
+        ...(Number(gainLoss) !== 0 ? [{ accountId: gainLoss.startsWith("-") ? settings.fx_gain! : settings.fx_loss!, ...side(gainLoss), description: "Revaluation" }] : []),
       ],
     });
     const next = (await tx.query("SELECT ($1::date + 1)::text AS d", [d.asOf])).rows[0].d as string;
     const reversal = await reverseSystemEntryTx(tx, ctx, entry.id, next);
-    await tx.query("INSERT INTO fx_revaluation (tenant_id, as_of, move_id, reversal_id, net_effect, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, d.asOf, entry.id, reversal.id, (-gainLoss.cents / 100).toFixed(2), ctx.userId]);
-    return { net: (-gainLoss.cents / 100).toFixed(2), lines: lines.length };
+    await tx.query("INSERT INTO fx_revaluation (tenant_id, as_of, move_id, reversal_id, net_effect, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, d.asOf, entry.id, reversal.id, net, ctx.userId]);
+    return { net, lines: effects.length };
   });
 }
 

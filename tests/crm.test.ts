@@ -42,6 +42,12 @@ describe("setup", () => {
     const s = await saveStage(boss, { name: "Contract", probability: 90 });
     expect(s.seq).toBe(50);
     await expect(saveStage(rep, { name: "Sneaky" })).rejects.toBeInstanceOf(ForbiddenError);
+    const colored = await saveStage(boss, { name: "Colourful", color: "ok" });
+    expect(colored.color).toBe("ok");
+    expect((await listStages(boss)).find((x) => x.id === colored.id)?.color).toBe("ok");
+    await expect(saveStage(boss, { id: colored.id, name: "Colourful", color: "pink" })).rejects.toThrow();
+    expect((await saveStage(boss, { id: colored.id, name: "Colourful", color: "" })).color).toBeNull();
+    await deleteStage(boss, colored.id);
     await saveStage(boss, { id: s.id, name: "Contract out", seq: 25 });
     expect((await listStages(boss)).map((x) => x.name)).toEqual(["New", "Qualified", "Contract out", "Proposal sent", "Negotiation"]);
     await deleteStage(boss, s.id);

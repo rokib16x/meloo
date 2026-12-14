@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listJournals, trialBalance } from "../modules/accounting/service";
 import { createProduct, listUnits } from "../modules/catalog/service";
 import { listLocations, receiveStock, stockReport } from "../modules/inventory/service";
-import { checkout, closeSession, createRegister, dailySales, getOrder, listOrders, listSessions, openSession, openSessionFor, refundOrder, shiftSummary } from "../modules/pos/service";
+import { checkout, closeSession, createRegister, dailySales, getOrder, listOrders, listSessions, openSession, openSessionFor, recordCashMove, refundOrder, shiftSummary } from "../modules/pos/service";
+import { activeSlides, addSlide, createDisplayLink, listSlides, pushDisplay, readDisplay, removeSlide } from "../modules/pos/display";
+import { receiptFromToken, receiptLink } from "../modules/pos/receipt-link";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
 import { rootOutletId } from "../src/platform/org/outlets";
@@ -91,7 +93,8 @@ describe("selling", () => {
 
   it("discounts and price changes need a manager", async () => {
     await expect(checkout(cashier, { sessionId: shift, lines: [{ productId: coffee, qty: "1", discountPct: "10" }], payments: [{ method: "cash", amount: "200" }] })).rejects.toThrow("permission to change prices");
-    const mgrShift = await openSession(boss, { registerId: register2, openingCash: "0" });
+    const mgrShift = await openSession(boss, { registerId: register2, openingCash: "0", note: "  Float counted twice  " });
+    expect(mgrShift.note).toBe("Float counted twice");
     const o = await checkout(boss, { sessionId: mgrShift.id, lines: [{ productId: coffee, qty: "1", discountPct: "10", taxRate: "0" }], payments: [{ method: "cash", amount: "90" }] });
     expect(o.total).toBe("90.00");
     await closeSession(boss, { sessionId: mgrShift.id, countedCash: "90" });
@@ -164,5 +167,61 @@ describe("the same sale sent twice", () => {
     const other = await newUser(t2, "oth");
     await setUserRoles(u, other.userId, [roles.find((r) => r.name === "Cashier")!.id]);
     await expect(checkout(other, sale)).rejects.toThrow(/already recorded/);
+  });
+});
+
+describe("customer display and cash in/out", () => {
+  let s: string;
+  beforeAll(async () => { const reg3 = (await createRegister(boss, { outletId: hq, name: "Till 3" })).id; s = (await openSession(cashier2, { registerId: reg3, openingCash: "100" })).id; });
+  it("cash in and out count in the expected cash and can't overdraw the drawer", async () => {
+    await recordCashMove(cashier2, { sessionId: s, kind: "in", amount: "50", reason: "float" });
+    await recordCashMove(cashier2, { sessionId: s, kind: "out", amount: "30.50" });
+    expect((await shiftSummary(cashier2, s)).expected_cash).toBe("119.50");
+    await expect(recordCashMove(cashier2, { sessionId: s, kind: "out", amount: "500" })).rejects.toThrow(/isn't that much cash/);
+    await expect(recordCashMove(cashier2, { sessionId: s, kind: "in", amount: "0" })).rejects.toThrow();
+  });
+  it("a linked screen shows what the till pushed, and stops when the shift closes", async () => {
+    const { path } = await createDisplayLink(cashier2, s);
+    const token = path.split("/").pop()!;
+    expect((await readDisplay(token))?.state).toBeNull();
+    await pushDisplay(cashier2, s, { lines: [{ name: "Coffee", qty: 2, amount: "200.00" }], subtotal: "200.00", tax: "0.00", total: "200.00" });
+    expect((await readDisplay(token))?.state?.total).toBe("200.00");
+    expect(await readDisplay(token.slice(0, -2) + "xx")).toBeNull();
+    await closeSession(cashier2, { sessionId: s, countedCash: "119.50" });
+    expect(await readDisplay(token)).toBeNull();
+  });
+});
+
+describe("tips", () => {
+  it("a tip is paid with the bill, kept out of sales and VAT, and owed on as a liability", async () => {
+    const tipShift = (await openSession(cashier, { registerId: (await createRegister(boss, { outletId: hq, name: "Tip till", defaultTaxRate: "10" })).id, openingCash: "0" })).id;
+    const before = await bal("2230");
+    const o = await checkout(cashier, { sessionId: tipShift, lines: [{ productId: delivery, qty: "1" }], payments: [{ method: "card", amount: "65" }], tip: "10" });
+    expect(o).toMatchObject({ total: "55.00", tip: "10.00", change_given: "0.00" });
+    expect(Number(await bal("2230")) - Number(before)).toBe(-10);
+    await expect(checkout(cashier, { sessionId: tipShift, lines: [{ productId: delivery, qty: "1" }], payments: [{ method: "card", amount: "55" }], tip: "10" })).rejects.toThrow(/short by 10/);
+  });
+
+});
+
+describe("customer screen slides and receipt link", () => {
+  it("managers add and remove slides; cashiers can't; only https pictures", async () => {
+    await addSlide(boss, { title: "Free delivery", body: "Over 1000", imageUrl: "https://example.com/a.png" });
+    await expect(addSlide(boss, { title: "Bad", imageUrl: "http://example.com/a.png" })).rejects.toThrow(/https/);
+    await expect(addSlide(cashier, { title: "Nope" })).rejects.toThrow();
+    const list = await listSlides(cashier);
+    expect(list.map((x) => x.title)).toEqual(["Free delivery"]);
+    expect((await activeSlides(t)).length).toBe(1);
+    await removeSlide(boss, list[0]!.id);
+    expect(await listSlides(boss)).toEqual([]);
+  });
+  it("a signed receipt link opens that receipt and nothing else", async () => {
+    const mine = (await openSession(cashier, { registerId: (await createRegister(boss, { outletId: hq, name: "Link till", defaultTaxRate: "10" })).id, openingCash: "0" })).id;
+    const o = await checkout(cashier, { sessionId: mine, lines: [{ productId: coffee, qty: "1" }], payments: [{ method: "cash", amount: "110" }] });
+    const path = await receiptLink(cashier, o.id);
+    const token = path.split("/").pop()!;
+    expect((await receiptFromToken(token))?.number).toBe(o.number);
+    expect(await receiptFromToken(token.slice(0, -3) + "abc")).toBeNull();
+    expect(await receiptFromToken("garbage")).toBeNull();
   });
 });

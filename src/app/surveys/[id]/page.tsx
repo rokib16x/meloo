@@ -7,6 +7,7 @@ import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { deleteSurveyAction, openSurveyAction, saveQuestionsAction, updateSurveyAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +22,12 @@ export default async function SurveyPage({ params }: { params: Promise<{ id: str
   const rows = [...qs.map((q) => ({ text: q.text, kind: q.kind, options: q.options.join("\n"), required: q.required })), ...(locked ? [] : [{ text: "", kind: "text", options: "", required: false }, { text: "", kind: "text", options: "", required: false }, { text: "", kind: "text", options: "", required: false }])];
   const idField = <input type="hidden" name="id" value={sv.id} />;
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Surveys"), href: "/surveys" }, { label: sv.title }]}>
         <div className="rec-head no-print"><div className="toolbar">
-          {canWrite && <Form action={openSurveyAction} submit={sv.is_open ? t("Close survey") : t("Open survey")} className="">{idField}<input type="hidden" name="open" value={sv.is_open ? "no" : "yes"} /></Form>}
+          {canWrite && <Form action={openSurveyAction} submit={sv.is_open ? t("Close survey") : t("Open survey")} className="" tone="ghost">{idField}<input type="hidden" name="open" value={sv.is_open ? "no" : "yes"} /></Form>}
           <Link className="btn ghost" href={`/surveys/${sv.id}/results`}>{t("Results ({n})", { n: sv.responses })}</Link>
-          {canDelete && <Form action={deleteSurveyAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteSurveyAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div>{sv.is_open ? <span className="badge ok">{t("Open")}</span> : <span className="badge">{t("Closed")}</span>}</div>
       </ControlPanel>
       <p className="lead">{sv.is_open ? <>{t("Anyone with this link can answer:")} <code>{base}{publicPath(sv.tenantId, sv.public_token)}</code></> : t("Open the survey to let people answer it through a link.")}</p>

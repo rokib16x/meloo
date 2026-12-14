@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { settleLcAction } from "./actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function LcPage() {
   const [canOpen, canSettle] = await Promise.all([userCan(s, "landed_cost.lc", "open"), userCan(s, "landed_cost.lc", "settle")]);
   return (
     <main>
-      <h1>{t("Letters of credit")}</h1>
+      <ControlPanel crumbs={[{ label: t("Letters of credit") }]} />
       {canOpen && <p><Link className="btn" href="/imports/lc/new">{t("Open an LC")}</Link></p>}
       <div className="scroll">
         <table className="data">

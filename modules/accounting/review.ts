@@ -16,7 +16,7 @@ export interface JournalItem {
   credit: string;
 }
 
-export interface JournalItemFilter { q?: string; accountId?: string; partyId?: string; from?: string; to?: string; page?: number; pageSize?: number }
+export interface JournalItemFilter { q?: string; accountId?: string; partyId?: string; from?: string; to?: string; page?: number; pageSize?: number; /** Only items of entries nobody has marked as reviewed. */ toReview?: boolean }
 
 /** Every posted journal line across accounts, newest first (the ERP's Journal Items), with the debit and credit totals of the whole selection. */
 export async function journalItems(ctx: Ctx, f: JournalItemFilter = {}): Promise<{ rows: JournalItem[]; total: number; debit: string; credit: string }> {
@@ -28,6 +28,7 @@ export async function journalItems(ctx: Ctx, f: JournalItemFilter = {}): Promise
     if (f.partyId) w.push(`pl.party_id = $${p.push(f.partyId)}`);
     if (f.from) w.push(`pl.move_date >= $${p.push(f.from)}::date`);
     if (f.to) w.push(`pl.move_date <= $${p.push(f.to)}::date`);
+    if (f.toReview) w.push("NOT EXISTS (SELECT 1 FROM move_review r WHERE r.move_id = pl.move_id)");
     if (f.q?.trim()) {
       const q = `$${p.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
       w.push(`(pl.number ILIKE ${q} OR pl.ref ILIKE ${q} OR pl.description ILIKE ${q} OR a.name ILIKE ${q} OR a.code ILIKE ${q} OR party.name ILIKE ${q})`);

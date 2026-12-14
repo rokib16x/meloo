@@ -3,6 +3,7 @@ import { listPrescriptions } from "@modules/pharmacy/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const STATE = { active: "ok", expired: "warn", fulfilled: "info", void: "bad" } as const;
@@ -14,7 +15,7 @@ export default async function Prescriptions() {
   const canNew = await userCan(s, "pharmacy.prescription", "create");
   return (
     <main>
-      <h1>{t("Prescriptions")}</h1>
+      <ControlPanel crumbs={[{ label: t("Prescriptions") }]} />
       {canNew && <div className="toolbar"><Link className="btn" href="/pharmacy/new">{t("Enter a prescription")}</Link></div>}
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Number")}</th><th>{t("Patient")}</th><th>{t("Prescriber")}</th><th>{t("Valid until")}</th><th>{t("Medicine")}</th><th>{t("Status")}</th></tr></thead>

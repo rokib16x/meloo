@@ -7,6 +7,7 @@ import { userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { StatButtons } from "../../ui/kit/stat-buttons";
 import { cancelRegistrationAction, checkInAction, deleteEventAction, openRegistrationAction, updateEventAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +23,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const label = { registered: t("Registered"), attended: t("Attended"), cancelled: t("Cancelled") };
   const tone = { registered: "info", attended: "ok", cancelled: "bad" };
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Events"), href: "/events" }, { label: e.name }]}>
         <div className="rec-head no-print"><div className="toolbar">
-          {canWrite && <Form action={openRegistrationAction} submit={e.registration_open ? t("Close registration") : t("Open registration")} className="">{idField}<input type="hidden" name="open" value={e.registration_open ? "no" : "yes"} /></Form>}
-          {canDelete && <Form action={deleteEventAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canWrite && <Form action={openRegistrationAction} submit={e.registration_open ? t("Close registration") : t("Open registration")} className="" tone="ghost">{idField}<input type="hidden" name="open" value={e.registration_open ? "no" : "yes"} /></Form>}
+          {canDelete && <RowMenu><Form action={deleteEventAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div>{e.registration_open ? <span className="badge ok">{t("Open")}</span> : <span className="badge">{t("Closed")}</span>}</div>
       </ControlPanel>
       <StatButtons always stats={[{ label: t("Registered"), count: e.capacity ? `${e.registered} / ${e.capacity}` : e.registered, href: "#" }, { label: t("Attended"), count: e.attended, href: "#" }]} />
@@ -42,7 +43,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Name")}</th><th>{t("Email")}</th><th>{t("Ticket")}</th><th>{t("Status")}</th><th /></tr></thead>
         <tbody>
-          {regs.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.email}</td><td className="mono">{r.ticket_code}</td><td><span className={`badge ${tone[r.status]}`}>{label[r.status]}</span></td><td>{canWrite && r.status === "registered" && <Form action={cancelRegistrationAction} submit={t("Cancel registration")} className=""><input type="hidden" name="registrationId" value={r.id} /></Form>}</td></tr>)}
+          {regs.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.email}</td><td className="mono">{r.ticket_code}</td><td><span className={`badge ${tone[r.status]}`}>{label[r.status]}</span></td><td>{canWrite && r.status === "registered" && <Form action={cancelRegistrationAction} submit={t("Cancel registration")} className="" tone="ghost"><input type="hidden" name="registrationId" value={r.id} /></Form>}</td></tr>)}
           {regs.length === 0 && <tr><td colSpan={5} className="muted">{t("Nobody has registered yet.")}</td></tr>}
         </tbody>
       </table></div>

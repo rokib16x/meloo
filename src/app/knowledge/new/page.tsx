@@ -14,7 +14,7 @@ export default async function NewArticle({ searchParams }: { searchParams: Promi
   const t = await getT();
   const tree = await orNotFound(articleTree(s));
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Knowledge"), href: "/knowledge" }, { label: t("New article") }]} />
       <div className="card"><ArticleForm action={createArticleAction} tree={tree} parentId={sp.parent} submit={t("Create article")} /></div>
     </main>

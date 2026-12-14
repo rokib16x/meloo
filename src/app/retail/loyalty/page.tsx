@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { adjustLoyaltyAction, saveLoyaltyAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -17,7 +18,7 @@ export default async function Loyalty() {
   const customers = canEdit ? (await listParties(s, { role: "customer", pageSize: 500 }).catch(() => ({ rows: [] }))).rows : [];
   return (
     <main>
-      <h1>{t("Loyalty")}</h1>
+      <ControlPanel crumbs={[{ label: t("Loyalty") }]} />
       <p className="lead">{t("Customers earn points on every sale made with their name on it. A refund takes the points back. Spend points by giving a discount at the till, then record it here.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Customer")}</th><th style={right}>{t("Points")}</th><th style={right}>{t("Worth")}</th></tr></thead>

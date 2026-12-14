@@ -4,6 +4,8 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { ruleAction, ruleToggleAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +18,7 @@ export default async function Rules() {
   const groups = canEdit ? await groupChoices(s) : [];
   return (
     <main>
-      <h1>{t("Approval rules")}</h1>
+      <ControlPanel crumbs={[{ label: t("Approval rules") }]} />
       <p className="lead">{t("A rule holds an action until someone else approves it, once the amount reaches a threshold. If several rules fit, the highest threshold decides who approves.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Rule")}</th><th>{t("Guards")}</th><th style={right}>{t("From amount")}</th><th>{t("Approved by")}</th><th /></tr></thead>
@@ -26,7 +28,7 @@ export default async function Rules() {
               <td>{r.name}{r.allow_self && <span className="badge" style={{ marginLeft: 6 }}>{t("self-approval ok")}</span>}</td>
               <td>{t(GUARDED.find((g) => g.entity === r.entity && g.action === r.action)?.label ?? "") || `${r.entity} ${r.action}`}</td>
               <td className="num" style={right}>{Number(r.min_amount).toLocaleString("en")}</td><td>{r.approver_label ?? r.approver_group}</td>
-              <td>{canEdit && <Form action={ruleToggleAction} submit={r.is_active ? t("Switch off") : t("Switch on")} className=""><input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.is_active ? "no" : "yes"} /></Form>}</td>
+              <td>{canEdit && <RowMenu><Form action={ruleToggleAction} submit={r.is_active ? t("Switch off") : t("Switch on")} className="" tone="ghost"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.is_active ? "no" : "yes"} /></Form></RowMenu>}</td>
             </tr>
           ))}
           {rules.length === 0 && <tr><td colSpan={5} className="muted">{t("No rules yet. Nothing waits for approval.")}</td></tr>}

@@ -2,6 +2,7 @@ import { stockReport } from "@modules/inventory/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main>
-      <h1>{t("Stock")}</h1>
+      <ControlPanel crumbs={[{ label: t("Stock") }]} />
       <form className="toolbar" action="/inventory/stock">
         <input name="q" defaultValue={q ?? ""} placeholder={t("Search product, code, barcode or batch")} aria-label={t("Search")} style={{ minWidth: 280 }} />
         <button className="btn ghost" type="submit">{t("Search")}</button>

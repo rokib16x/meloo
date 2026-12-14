@@ -69,6 +69,7 @@ export function CommandPalette({ apps }: { apps: { label: string; route: string 
   return (
     <>
       <button type="button" className="search-btn" onClick={() => setOpen(true)} aria-label={t("Search or jump to…")}>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
         <span>{t("Search or jump to…")}</span><kbd>⌘K</kbd>
       </button>
       {open && (

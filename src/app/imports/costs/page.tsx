@@ -3,6 +3,7 @@ import { listLandedCosts } from "@modules/landed_cost/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function CostsPage() {
   const canAdd = await userCan(s, "landed_cost.cost", "create");
   return (
     <main>
-      <h1>{t("Landed costs")}</h1>
+      <ControlPanel crumbs={[{ label: t("Landed costs") }]} />
       {canAdd && <p><Link className="btn" href="/imports/costs/new">{t("New landed cost")}</Link></p>}
       <div className="scroll">
         <table className="data">

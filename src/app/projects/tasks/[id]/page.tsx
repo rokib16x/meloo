@@ -13,6 +13,7 @@ import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { Attachments } from "../../../ui/attachments";
 import { TaskForm } from "../../task-form";
 import { addDependencyAction, cancelTaskAction, deleteTaskAction, deleteTimeAction, logTimeAction, removeDependencyAction, reopenTaskAction, saveTaskAction, setTaskMilestoneAction, startTimerAction } from "../../actions";
+import { DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +36,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <main>
       <ControlPanel crumbs={[{ label: t("Projects"), href: "/projects" }, { label: task.project_name, href: `/projects/${task.project_id}` }, { label: task.title }]}>
         <div className="rec-head no-print"><div className="toolbar">
-          {canWrite && task.state === "cancelled" && <Form action={reopenTaskAction} submit={t("Reopen")} className="">{idField}</Form>}
-          {canWrite && task.state === "done" && <Form action={reopenTaskAction} submit={t("Reopen")} className="">{idField}</Form>}
-          {canWrite && task.state === "open" && <Form action={cancelTaskAction} submit={t("Cancel task")} className="">{idField}</Form>}
-          {canDelete && <Form action={deleteTaskAction} submit={t("Delete")} className="">{idField}<input type="hidden" name="back" value={`/projects/${task.project_id}`} /></Form>}
+          {canWrite && task.state === "cancelled" && <Form action={reopenTaskAction} submit={t("Reopen")} className="" tone="ghost">{idField}</Form>}
+          {canWrite && task.state === "done" && <Form action={reopenTaskAction} submit={t("Reopen")} className="" tone="ghost">{idField}</Form>}
+          {canWrite && task.state === "open" && <Form action={cancelTaskAction} submit={t("Cancel task")} className="" tone="ghost">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteTaskAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}<input type="hidden" name="back" value={`/projects/${task.project_id}`} /></Form></RowMenu>}
         </div><StatusBar steps={stages.map((x) => ({ key: x.id, label: x.name }))} current={task.stage_id} cancelled={task.state === "cancelled"} /></div>
       </ControlPanel>
       <StatButtons always stats={[{ label: t("Hours logged"), count: task.hours_logged, href: `/projects/time?task=${task.id}` }, ...(task.planned_hours ? [{ label: t("Hours planned"), count: task.planned_hours, href: "#" }] : []), { label: t("Sub-tasks"), count: subs.total, href: "#subtasks" }]} />
@@ -51,7 +52,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <p><b>{t("Waits for")}</b></p>
             <ul className="plain">{deps.waitingFor.map((d) => (
               <li key={d.id}><Link href={`/projects/tasks/${d.id}`}>{d.number} {d.title}</Link> <span className={`badge ${d.state === "done" ? "ok" : "warn"}`}>{stateLabel[d.state]}</span>
-                {canWrite && <Form action={removeDependencyAction} submit={t("Remove")} className=""><input type="hidden" name="id" value={task.id} /><input type="hidden" name="waitsForId" value={d.id} /></Form>}</li>
+                {canWrite && <RowMenu><Form action={removeDependencyAction} submit={t("Remove")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={task.id} /><input type="hidden" name="waitsForId" value={d.id} /></Form></RowMenu>}</li>
             ))}{deps.waitingFor.length === 0 && <li className="muted">{t("Nothing. It can be started and finished any time.")}</li>}</ul>
             {canWrite && candidates.length > 0 && task.state !== "cancelled" && (
               <Form action={addDependencyAction} submit={t("Add")} className="inline-row">{idField}<select name="waitsForId" aria-label={t("Waits for")}>{candidates.map((x) => <option key={x.id} value={x.id}>{x.number} {x.title}</option>)}</select></Form>
@@ -76,7 +77,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           )}
           {time && time.rows.length > 0 && (
             <div className="scroll"><table className="data"><thead><tr><th>{t("Date")}</th><th>{t("Who")}</th><th>{t("What")}</th><th style={{ textAlign: "right" }}>{t("Hours")}</th><th /></tr></thead>
-              <tbody>{time.rows.map((h) => <tr key={h.id}><td>{h.work_date}</td><td>{h.user_name}</td><td>{h.description ?? ""}</td><td className="num" style={{ textAlign: "right" }}>{h.hours}</td><td>{!h.invoice_id && h.user_id === s.userId && <form action={deleteTimeAction}><input type="hidden" name="id" value={h.id} /><button className="btn ghost small" type="submit">{t("Remove")}</button></form>}{h.invoice_id && <span className="badge ok">{t("Invoiced")}</span>}</td></tr>)}</tbody></table></div>
+              <tbody>{time.rows.map((h) => <tr key={h.id}><td>{h.work_date}</td><td>{h.user_name}</td><td>{h.description ?? ""}</td><td className="num" style={{ textAlign: "right" }}>{h.hours}</td><td>{!h.invoice_id && h.user_id === s.userId && <RowMenu><DeleteForm action={deleteTimeAction} label={t("Remove")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={h.id} /></DeleteForm></RowMenu>}{h.invoice_id && <span className="badge ok">{t("Invoiced")}</span>}</td></tr>)}</tbody></table></div>
           )}
           {subs.total > 0 && (
             <>

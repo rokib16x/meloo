@@ -3,6 +3,7 @@ import { listCategories, listProducts, listUnits } from "@modules/catalog/servic
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <main>
-      <h1>{t("Products")}</h1>
+      <ControlPanel crumbs={[{ label: t("Products") }]} />
       <form className="toolbar" action="/catalog/products">
         <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search name, code or barcode")} aria-label={t("Search")} style={{ minWidth: 260 }} />
         <select name="category" defaultValue={categoryId ?? ""} aria-label={t("Category")}>

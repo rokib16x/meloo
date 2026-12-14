@@ -79,7 +79,7 @@ export async function deleteTeamAction(_p: Result, f: FormData): Promise<Result>
 export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, isClosing: f.get("isClosing") === "on" }), t("Saved."));
+  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, isClosing: f.get("isClosing") === "on", color: str(f, "color") }), t("Saved."));
 }
 export async function deleteStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();

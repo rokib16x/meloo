@@ -14,6 +14,7 @@ import { Attachments } from "../../../ui/attachments";
 import { TicketForm } from "../../ticket-form";
 import { ReplyPicker } from "../../reply-picker";
 import { closeTicketAction, deleteTicketAction, mergeTicketsAction, reopenTicketAction, respondAction, saveTicketAction, takeTicketAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 const when = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 16).replace("T", " ") : "—");
@@ -35,9 +36,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       <ControlPanel crumbs={[{ label: t("Helpdesk"), href: "/helpdesk" }, { label: tk.number }]}>
         <div className="rec-head no-print"><div className="toolbar">
           {canWork && !tk.assignee_id && <Form action={takeTicketAction} submit={t("Take it")} className="">{idField}</Form>}
-          {canWork && !tk.is_closed && <Form action={closeTicketAction} submit={t("Close ticket")} className="">{idField}</Form>}
-          {canWork && tk.is_closed && <Form action={reopenTicketAction} submit={t("Reopen")} className="">{idField}</Form>}
-          {canDelete && <Form action={deleteTicketAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canWork && !tk.is_closed && <Form action={closeTicketAction} submit={t("Close ticket")} className="" tone="ghost">{idField}</Form>}
+          {canWork && tk.is_closed && <Form action={reopenTicketAction} submit={t("Reopen")} className="" tone="ghost">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteTicketAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div><StatusBar steps={stages.filter((x) => !x.is_closing).map((x) => ({ key: x.id, label: x.name })).concat(stages.filter((x) => x.is_closing).slice(0, 1).map((x) => ({ key: x.id, label: x.name })))} current={tk.stage_id} /></div>
       </ControlPanel>
       <p className="lead">

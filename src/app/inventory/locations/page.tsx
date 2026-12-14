@@ -6,6 +6,8 @@ import { listOutlets } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { addLocationAction, toggleLocationAction } from "../actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,7 @@ export default async function LocationsPage() {
   const owner = new Map(clients.map((c) => [c.id, c.name]));
   return (
     <main>
-      <h1>{t("Locations")}</h1>
+      <ControlPanel crumbs={[{ label: t("Locations") }]} />
       <div className="scroll">
         <table className="data">
           <thead><tr><th>{t("Name")}</th><th>{t("Outlet")}</th><th>{t("Owner")}</th><th>{t("Status")}</th><th /></tr></thead>
@@ -33,10 +35,10 @@ export default async function LocationsPage() {
                 <td>{l.is_active ? <span className="badge ok">{t("Active")}</span> : <span className="badge bad">{t("Off")}</span>}</td>
                 <td>
                   {canEdit && (
-                    <Form action={toggleLocationAction} submit={l.is_active ? t("Switch off") : t("Switch on")} className="">
+                    <RowMenu><Form action={toggleLocationAction} submit={l.is_active ? t("Switch off") : t("Switch on")} className="" tone="ghost">
                       <input type="hidden" name="id" value={l.id} />
                       {!l.is_active && <input type="hidden" name="active" value="yes" />}
-                    </Form>
+                    </Form></RowMenu>
                   )}
                 </td>
               </tr>
@@ -47,7 +49,7 @@ export default async function LocationsPage() {
       {canEdit && (
         <>
           <h2>{t("Add a location")}</h2>
-          <div className="card" style={{ maxWidth: 480 }}>
+          <AddDialog title={t("Add location")} trigger={t("New")} where="top">
             <Form action={addLocationAction} submit={t("Add location")}>
               <label>{t("Name")}<input name="name" required /></label>
               <label>
@@ -68,7 +70,7 @@ export default async function LocationsPage() {
                 </select>
               </label>
             </Form>
-          </div>
+          </AddDialog>
         </>
       )}
     </main>

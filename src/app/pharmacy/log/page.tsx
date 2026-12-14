@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
 import { when } from "../../ui/time";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -18,7 +19,7 @@ export default async function Log({ searchParams }: { searchParams: Promise<{ fr
   const rows = await orNotFound(dispensingRegister(s, { from, to, controlledOnly: sp.controlled === "1" }));
   return (
     <main>
-      <h1>{t("Dispensing log")}</h1>
+      <ControlPanel crumbs={[{ label: t("Dispensing log") }]} />
       <form className="toolbar" action="/pharmacy/log">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

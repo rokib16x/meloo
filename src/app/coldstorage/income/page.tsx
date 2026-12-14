@@ -2,6 +2,7 @@ import { storageIncome } from "@modules/coldstorage/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function IncomePage({ searchParams }: { searchParams: Promi
   const rows = await orNotFound(storageIncome(s, { from, to }));
   return (
     <main>
-      <h1>{t("Cold storage income per client")}</h1>
+      <ControlPanel crumbs={[{ label: t("Cold storage income per client") }]} />
       <form className="toolbar" action="/coldstorage/income">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

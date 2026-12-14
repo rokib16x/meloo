@@ -184,18 +184,44 @@ export interface SalesListRow extends SalesOrder {
   customer_name: string;
 }
 
-export async function listSalesOrders(ctx: Ctx, f: { status?: SalesStatus; statuses?: SalesStatus[]; q?: string; page?: number; pageSize?: number } = {}): Promise<{ rows: SalesListRow[]; total: number }> {
+/** What a list of orders can be narrowed by, beyond status: free text, text per field, and an order-date range. */
+export interface OrderSearch {
+  statuses?: SalesStatus[];
+  q?: string;
+  /** Text per field; several values in one field are OR-ed. */
+  number?: string[];
+  customer?: string[];
+  product?: string[];
+  /** Order date from (inclusive) and to (exclusive), ISO dates. */
+  orderDate?: { from: string; to: string };
+}
+
+const like = (v: string) => `%${v.trim().replace(/[\\%_]/g, "\\$&")}%`;
+
+/** SQL conditions for an order search, against `o` (sales_order) and `c` (party). Values travel as parameters. */
+function orderFilters(f: OrderSearch, params: unknown[]): string[] {
+  const out: string[] = [];
+  const anyLike = (vals: string[] | undefined, sql: (p: string) => string) => {
+    const v = (vals ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+    if (v.length) out.push(`(${v.map((x) => sql(`$${params.push(like(x))}`)).join(" OR ")})`);
+  };
+  if (f.statuses?.length) out.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
+  if (f.q?.trim()) { const p = `$${params.push(like(f.q))}`; out.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`); }
+  anyLike(f.number, (p) => `o.number ILIKE ${p}`);
+  anyLike(f.customer, (p) => `c.name ILIKE ${p}`);
+  anyLike(f.product, (p) => `EXISTS (SELECT 1 FROM sales_line l JOIN product pr ON pr.tenant_id = l.tenant_id AND pr.id = l.product_id WHERE l.tenant_id = o.tenant_id AND l.order_id = o.id AND (pr.name ILIKE ${p} OR l.description ILIKE ${p}))`);
+  if (f.orderDate) out.push(`o.order_date >= $${params.push(f.orderDate.from)}::date AND o.order_date < $${params.push(f.orderDate.to)}::date`);
+  return out;
+}
+
+export async function listSalesOrders(ctx: Ctx, f: OrderSearch & { status?: SalesStatus; page?: number; pageSize?: number } = {}): Promise<{ rows: SalesListRow[]; total: number }> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "read");
     const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
     const params: unknown[] = [...scope.params];
     const extra: string[] = [];
     if (f.status) extra.push(`o.status = $${params.push(f.status)}`);
-    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
-    if (f.q?.trim()) {
-      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
-      extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
-    }
+    extra.push(...orderFilters(f, params));
     const size = Math.min(f.pageSize ?? 25, 200);
     const offset = ((f.page ?? 1) - 1) * size;
     const base = `FROM (SELECT * FROM sales_order WHERE ${scope.sql}) o JOIN party c ON c.id = o.customer_id ${extra.length ? "WHERE " + extra.join(" AND ") : ""}`;
@@ -356,17 +382,13 @@ export type SalesGroup = "status" | "customer" | "month";
 export interface SalesSummaryRow { key: string; label: string; count: number; total: string }
 
 /** Orders added up per status, customer or month, for the grouped list and the graph. Totals are summed in the database. */
-export async function salesSummary(ctx: Ctx, f: { groupBy: SalesGroup; statuses?: SalesStatus[]; q?: string }): Promise<SalesSummaryRow[]> {
+export async function salesSummary(ctx: Ctx, f: OrderSearch & { groupBy: SalesGroup }): Promise<SalesSummaryRow[]> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "read");
     const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
     const params: unknown[] = [...scope.params];
     const extra: string[] = [];
-    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
-    if (f.q?.trim()) {
-      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
-      extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
-    }
+    extra.push(...orderFilters(f, params));
     const key = f.groupBy === "status" ? "o.status" : f.groupBy === "customer" ? "c.name" : "to_char(o.order_date, 'YYYY-MM')";
     const r = await tx.query(
       `SELECT ${key} AS key, count(*)::int AS count, COALESCE(sum(o.total), 0)::numeric(20,2)::text AS total
@@ -384,17 +406,13 @@ export interface PivotCell { row: string | null; col: string | null; count: numb
  * Orders cross-tabulated: one dimension down the side, another across the top, with the row, column and grand totals.
  * All adding happens in the database (GROUPING SETS), so no money is ever summed in JavaScript. A null row or column marks a total.
  */
-export async function salesPivot(ctx: Ctx, f: { rows: SalesGroup; cols: SalesGroup; statuses?: SalesStatus[]; q?: string }): Promise<PivotCell[]> {
+export async function salesPivot(ctx: Ctx, f: OrderSearch & { rows: SalesGroup; cols: SalesGroup }): Promise<PivotCell[]> {
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ORDER, "read");
     const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
     const params: unknown[] = [...scope.params];
     const extra: string[] = [];
-    if (f.statuses?.length) extra.push(`o.status = ANY($${params.push(f.statuses)}::text[])`);
-    if (f.q?.trim()) {
-      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
-      extra.push(`(o.number ILIKE ${p} OR c.name ILIKE ${p})`);
-    }
+    extra.push(...orderFilters(f, params));
     const dim = (g: SalesGroup) => (g === "status" ? "o.status" : g === "customer" ? "c.name" : "to_char(o.order_date, 'YYYY-MM')");
     const r = await tx.query(
       `SELECT ${dim(f.rows)} AS r, ${dim(f.cols)} AS c, count(*)::int AS count, COALESCE(sum(o.total), 0)::numeric(20,2)::text AS total

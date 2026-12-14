@@ -10,13 +10,13 @@ export interface Step {
 }
 
 /** ERP-style status bar: the steps a document goes through, with the current one lit. A cancelled document shows a single red step. */
-export async function StatusBar({ steps, current, cancelled }: { steps: Step[]; current: string; cancelled?: boolean }) {
+export async function StatusBar({ steps, current, cancelled, cancelledLabel }: { steps: Step[]; current: string; cancelled?: boolean; /** Already translated; "Cancelled" when left out. */ cancelledLabel?: string }) {
   const t = await getT();
   const at = steps.findIndex((s) => s.key === current);
   return (
     <ol className="statusbar" aria-label={t("Status")}>
       {cancelled ? (
-        <li className="cancelled" aria-current="step">{t("Cancelled")}</li>
+        <li className="cancelled" aria-current="step">{cancelledLabel ?? t("Cancelled")}</li>
       ) : (
         steps.map((s, i) => (
           <li key={s.key} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>{s.href ? <Link href={s.href}>{t(s.label)}</Link> : t(s.label)}</li>

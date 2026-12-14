@@ -39,6 +39,12 @@ describe("projects and stages", () => {
   it("come with usual stages, and only a manager changes them", async () => {
     expect(stages.map((s) => [s.name, s.is_done])).toEqual([["To do", false], ["In progress", false], ["In review", false], ["Done", true]]);
     await expect(saveStage(ann, { name: "Sneaky" })).rejects.toBeInstanceOf(ForbiddenError);
+    const colored = await saveStage(boss, { name: "Colourful", color: "ok" });
+    expect(colored.color).toBe("ok");
+    expect((await listStages(boss)).find((x) => x.id === colored.id)?.color).toBe("ok");
+    await expect(saveStage(boss, { id: colored.id, name: "Colourful", color: "pink" })).rejects.toThrow();
+    expect((await saveStage(boss, { id: colored.id, name: "Colourful", color: "" })).color).toBeNull();
+    await deleteStage(boss, colored.id);
     const extra = await saveStage(boss, { name: "Blocked" });
     expect(extra.seq).toBe(50);
     await deleteStage(boss, extra.id);

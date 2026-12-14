@@ -14,7 +14,7 @@ export default async function SignPage() {
   const label = { pending: t("Waiting"), completed: t("Signed by all"), cancelled: t("Cancelled") };
   const tone = { pending: "warn", completed: "ok", cancelled: "bad" };
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Signature requests") }]} actions={canAdd && <Link className="btn" href="/sign/new">{t("New request")}</Link>} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Request")}</th><th>{t("Document")}</th><th>{t("Signed")}</th><th>{t("Status")}</th><th>{t("Made")}</th></tr></thead>

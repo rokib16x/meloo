@@ -14,7 +14,7 @@ export default async function NewBom() {
   const { rows } = await orNotFound(listProducts(s, { pageSize: 500 }));
   const goods = rows.filter((p) => p.kind === "goods").map((p) => ({ id: p.id, name: p.name, sku: p.sku }));
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Manufacturing orders"), href: "/manufacturing" }, { label: t("Bills of materials"), href: "/manufacturing/boms" }, { label: t("New") }]} />
       <div className="card"><BomForm action={createBomAction} products={goods} submit={t("Create")} /></div>
     </main>

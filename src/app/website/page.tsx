@@ -16,7 +16,7 @@ export default async function WebsitePage() {
   const [settings, pages, canLive, canAdd, slug] = await orNotFound(Promise.all([getSettings(s), listPages(s), userCan(s, "website.page", "live"), userCan(s, "website.page", "create"), findTenantSlug(s.tenantId)]));
   const base = (process.env.MELOO_BASE_URL ?? "http://localhost:3001").replace(/\/+$/, "");
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Website") }]} />
       <p className="lead">{settings.is_live ? <>{t("Your site is live at")} <a href={`/w/${slug}`}>{base}/w/{slug}</a></> : t("Your site is switched off. Visitors see nothing until you switch it on.")}</p>
       {canLive && <div className="card"><h3>{t("Site settings")}</h3><Form action={saveSettingsAction} submit={t("Save")}>

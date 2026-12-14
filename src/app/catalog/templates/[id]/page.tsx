@@ -17,7 +17,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   const { template, variants } = await getTemplate(s, id).catch(() => notFound());
   const canEdit = await userCan(s, "catalog.template", "write");
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/templates">{t("← Templates")}</Link></nav>
       <h1>{template.name}</h1>
       <p className="lead">{Object.entries(template.attributes).map(([k, v]) => `${k}: ${v.join(", ")}`).join(" · ")}</p>

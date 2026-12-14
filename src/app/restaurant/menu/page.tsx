@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { catalogue } from "@modules/index";
 import { listProducts } from "@modules/catalog/service";
 import { getServiceCharge, listModifierGroups, listRecipes, listTables } from "@modules/restaurant/service";
@@ -7,6 +8,8 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { serviceChargeAction, addGroupAction, addOptionAction, addTableAction, attachGroupAction, recipeAction, stationAction } from "../actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -22,7 +25,7 @@ export default async function MenuSetup() {
   const goods = products.rows.filter((p) => p.kind === "goods");
   return (
     <main>
-      <h1>{t("Menu setup")}</h1>
+      <ControlPanel crumbs={[{ label: t("Menu setup") }]} />
 
       <h2>{t("Service charge")}</h2>
       <p className="muted">{t("A share of the bill added as its own line when a tab is paid. It is booked to a service product and taxed like the rest. Leave at 0 for none.")}</p>
@@ -36,15 +39,16 @@ export default async function MenuSetup() {
       ) : <p>{Number(svc.pct) > 0 ? `${Number(svc.pct)}% · ${svc.product_name}` : t("None")}</p>}
 
       <h2>{t("Tables")}</h2>
+      <p className="muted">{t("Move, reshape and colour tables on the")} <Link href="/restaurant">{t("floor plan")}</Link> ({t("Edit floor")}).</p>
       <p className="muted">{tables.map((tb) => `${tb.name} (${tb.seats})`).join(" · ") || t("No tables yet.")}</p>
       {canTables && (
-        <div className="card" style={{ maxWidth: 420 }}>
+        <AddDialog title={t("Add table")} trigger={t("Add table")} where="inline">
           <Form action={addTableAction} submit={t("Add table")}>
             <label>{t("Name")}<input name="name" required placeholder="T1" /></label>
             <label>{t("Seats")}<input name="seats" inputMode="numeric" defaultValue="2" /></label>
             <label>{t("Outlet")}<select name="outletId">{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
           </Form>
-        </div>
+        </AddDialog>
       )}
 
       <h2>{t("Choices guests can make")}</h2>

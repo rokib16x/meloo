@@ -7,6 +7,8 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { bookPurchaseAction, depreciateAction, disposeAction, registerAssetAction } from "./actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ export default async function AssetsHome() {
   const sum = (k: "cost" | "accumulated" | "book_value") => active.reduce((n, a) => n + Math.round(Number(a[k]) * 100), 0) / 100;
   return (
     <main>
-      <h1>{t("Fixed assets")}</h1>
+      <ControlPanel crumbs={[{ label: t("Fixed assets") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Asset")}</th><th>{t("Acquired")}</th><th style={right}>{t("Cost")}</th><th style={right}>{t("Per month")}</th><th style={right}>{t("Depreciated")}</th><th style={right}>{t("Book value")}</th><th /></tr></thead>
         <tbody>
@@ -67,7 +69,7 @@ export default async function AssetsHome() {
       {canAdd && (
         <>
           <h2>{t("Add an asset")}</h2>
-          <div className="card" style={{ maxWidth: 480 }}>
+          <AddDialog title={t("Add asset")} trigger={t("New")} where="top">
             <Form action={registerAssetAction} submit={t("Add asset")}>
               <label>{t("Name")}<input name="name" required /></label>
               <label>{t("Kind")}<select name="category"><option value="equipment">{t("Equipment")}</option><option value="vehicle">{t("Vehicle")}</option><option value="building">{t("Building")}</option><option value="other">{t("Other")}</option></select></label>
@@ -78,7 +80,7 @@ export default async function AssetsHome() {
               <label>{t("Outlet")}<select name="outletId">{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
               {canBook && <label>{t("Book the purchase from")}<select name="purchaseJournalId"><option value="">{t("Not now")}</option>{journals.map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>}
             </Form>
-          </div>
+          </AddDialog>
         </>
       )}
     </main>

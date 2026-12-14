@@ -4,6 +4,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { reverseAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function HistoryPage() {
   const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   return (
     <main>
-      <h1>{t("Movement history")}</h1>
+      <ControlPanel crumbs={[{ label: t("Movement history") }]} />
       <p className="lead">{t("Every change in stock, newest first. Entries are never edited; mistakes are fixed with a reversal. Times are UTC.")}</p>
       <div className="scroll">
         <table className="data">

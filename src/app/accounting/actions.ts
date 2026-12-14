@@ -3,13 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  addDimensionValue, createAccount, createDimension, createJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
+  addDimensionValue, createAccount, createDimension, createJournal, updateJournal, deleteDraftMove, postMove, reverseMove, saveDraftMove, setLockDate, setSetting, updateAccount,
 } from "@modules/accounting/service";
 import { addCurrency, setCurrencyActive, setRate } from "@modules/accounting/currency";
 import { closeFiscalYear, createRecurring, setBudget, setRecurringActive } from "@modules/accounting/extras";
 import { autoMatch, importStatement, matchLine, matchMany, unmatchLine } from "@modules/accounting/bank";
 import { applyBankRules, bookStatementLine, bookWithRule, deleteBankRule, saveBankRule, setBankRuleActive } from "@modules/accounting/bankrules";
 import { cancelDeferral, createDeferral } from "@modules/accounting/deferrals";
+import { amendTaxReturn, fileTaxReturn } from "@modules/accounting/tax_return";
+import { saveAnalyticModel, setAnalyticModelActive } from "@modules/accounting/analytic";
+import { saveProductModel, setProductModelActive } from "@modules/billing/analytic";
+import { createAccountTag, setAccountTags, setChequeLayout, setFiscalYearEnd, setMoveReviewed } from "@modules/accounting/setup";
+import { confirmLoan, deleteDraftLoan, payLoanInstalments, saveLoan } from "@modules/accounting/loans";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { UserError } from "@/platform/errors";
@@ -34,7 +39,7 @@ async function run(work: () => Promise<unknown>, ok: string, to?: string): Promi
 export async function saveEntryAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  let rows: { accountId: string; partyId?: string; debit: string; credit: string; description?: string; tags?: Record<string, string> }[] = [];
+  let rows: { accountId: string; partyId?: string; debit: string; credit: string; description?: string; tags?: Record<string, string>; split?: Record<string, { valueId: string; share: string }[]> }[] = [];
   try {
     rows = JSON.parse(str(f, "lines"));
   } catch {
@@ -49,7 +54,9 @@ export async function saveEntryAction(_p: Result, f: FormData): Promise<Result> 
       date: str(f, "date"),
       ref: str(f, "ref"),
       narration: str(f, "narration"),
-      lines: rows.map((l) => ({ accountId: l.accountId, partyId: l.partyId || null, debit: l.debit || "0", credit: l.credit || "0", description: l.description, tags: l.tags })),
+      lines: rows.map((l) => ({ accountId: l.accountId, partyId: l.partyId || null, debit: l.debit || "0", credit: l.credit || "0", description: l.description, tags: l.tags,
+        // Rows of a split left without a tag are dropped; a split with nothing left is no split.
+        split: l.split ? Object.fromEntries(Object.entries(l.split).map(([d, parts]) => [d, parts.filter((x) => x.valueId)]).filter(([, parts]) => parts?.length)) : undefined })),
     });
     id = m.id;
   }, t("Draft saved."));
@@ -91,7 +98,18 @@ export async function lockAction(_p: Result, f: FormData) {
 export async function addJournalAction(_p: Result, f: FormData) {
   const s = await requireSession();
   const t = await getT();
-  return run(() => createJournal(s, { code: str(f, "code"), name: str(f, "name"), kind: str(f, "kind") as "general" }), t("Journal added."));
+  return run(() => createJournal(s, { code: str(f, "code"), name: str(f, "name"), kind: str(f, "kind") as "general", defaultAccountId: str(f, "defaultAccountId"), bankAccount: str(f, "bankAccount") }), t("Journal added."));
+}
+export async function saveJournalAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => updateJournal(s, str(f, "id"), { name: str(f, "name"), defaultAccountId: str(f, "defaultAccountId"), bankAccount: str(f, "bankAccount") }), t("Saved."));
+}
+export async function setJournalActiveAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  const on = str(f, "active") === "1";
+  return run(() => updateJournal(s, str(f, "id"), { isActive: on }), on ? t("Restored.") : t("Archived."));
 }
 export async function addDimensionAction(_p: Result, f: FormData) {
   const s = await requireSession();
@@ -302,4 +320,115 @@ export async function cancelDeferralAction(_p: Result, f: FormData): Promise<Res
   }
   revalidatePath("/accounting/deferrals");
   return { ok: true, message: t("Cancelled.") };
+}
+
+export async function fileTaxReturnAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => fileTaxReturn(s, { from: str(f, "from"), to: str(f, "to"), lock: f.get("lock") === "on" }), t("VAT return filed."), "/accounting/tax-returns");
+}
+
+export async function saveAnalyticModelAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  let distribution: { valueId: string; share: string }[] = [];
+  try {
+    distribution = JSON.parse(str(f, "distribution"));
+  } catch {
+    /* handled by validation */
+  }
+  return run(() => saveAnalyticModel(s, { dimensionId: str(f, "dimensionId"), accountId: str(f, "accountId"), partyId: str(f, "partyId"), distribution: distribution.filter((x) => x.valueId || x.share) }), t("Model added. New lines it matches are tagged from now on."));
+}
+export async function setAnalyticModelActiveAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  const on = str(f, "active") === "1";
+  return run(() => setAnalyticModelActive(s, str(f, "id"), on), on ? t("Turned on.") : t("Turned off."));
+}
+
+export async function saveProductModelAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  let distribution: { valueId: string; share: string }[] = [];
+  try {
+    distribution = JSON.parse(str(f, "distribution"));
+  } catch {
+    /* handled by validation */
+  }
+  return run(() => saveProductModel(s, { dimensionId: str(f, "dimensionId"), productId: str(f, "productId"), distribution: distribution.filter((x) => x.valueId || x.share) }), t("Model added. New lines it matches are tagged from now on."));
+}
+export async function setProductModelActiveAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  const on = str(f, "active") === "1";
+  return run(() => setProductModelActive(s, str(f, "id"), on), on ? t("Turned on.") : t("Turned off."));
+}
+
+export async function amendTaxReturnAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => amendTaxReturn(s, str(f, "id")), t("Amended return filed."), "/accounting/tax-returns");
+}
+
+export async function addAccountTagAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => createAccountTag(s, str(f, "name")), t("Tag added."));
+}
+export async function setAccountTagsAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setAccountTags(s, str(f, "accountId"), f.getAll("tagId").map(String)), t("Tags saved."));
+}
+export async function fiscalYearAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => setFiscalYearEnd(s, { month: Number(str(f, "month")), day: Number(str(f, "day")) }), t("Saved."));
+}
+export async function reviewMoveAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  const on = str(f, "reviewed") === "1";
+  return run(() => setMoveReviewed(s, str(f, "id"), on), on ? t("Marked as reviewed.") : t("Review mark taken off."));
+}
+export async function chequeLayoutAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  const keys = ["dateTop", "dateLeft", "payeeTop", "payeeLeft", "wordsTop", "wordsLeft", "figuresTop", "figuresLeft"] as const;
+  const reset = f.get("reset") === "1";
+  return run(
+    () => setChequeLayout(s, str(f, "journalId"), reset ? null : { ...Object.fromEntries(keys.map((k) => [k, str(f, k)])), crossing: f.get("crossing") === "on" } as never),
+    reset ? t("Back to the standard layout.") : t("Cheque layout saved."),
+  );
+}
+export async function saveLoanAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  let id = str(f, "id");
+  const r = await run(async () => {
+    id = (await saveLoan(s, {
+      id: id || undefined, name: str(f, "name"), partyId: str(f, "partyId"), amount: str(f, "amount"), rate: str(f, "rate") || "0", months: Number(str(f, "months")),
+      receivedOn: str(f, "receivedOn"), firstDue: str(f, "firstDue"), journalId: str(f, "journalId"), loanAccountId: str(f, "loanAccountId"), interestAccountId: str(f, "interestAccountId"), outletId: str(f, "outletId"),
+    })).id;
+  }, t("Loan saved."));
+  if (r && !r.ok) return r;
+  if (!str(f, "id")) redirect(`/accounting/loans/${id}`);
+  return r;
+}
+export async function confirmLoanAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => confirmLoan(s, str(f, "id"), { bookReceipt: f.get("bookReceipt") === "on" }), t("Loan confirmed. Its schedule is fixed."));
+}
+export async function payLoanAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  let paid = 0;
+  const r = await run(async () => { paid = (await payLoanInstalments(s, str(f, "id"), { upTo: str(f, "upTo") || undefined })).paid; }, "");
+  return r?.ok ? { ok: true, message: t("{n} instalments booked.", { n: paid }) } : r;
+}
+export async function deleteLoanAction(_p: Result, f: FormData) {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteDraftLoan(s, str(f, "id")), t("Loan deleted."), "/accounting/loans");
 }

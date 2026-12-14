@@ -31,7 +31,11 @@ export async function EntryForm({ move, journals, outlets, accounts, parties, di
           debit: Number(l.debit) ? l.debit : "",
           credit: Number(l.credit) ? l.credit : "",
           description: l.description ?? "",
-          tags: Object.fromEntries(l.tags.map((tg) => [tg.dimension_id, tg.value_id])),
+          tags: Object.fromEntries(l.tags.filter((tg) => Number(tg.share) === 100).map((tg) => [tg.dimension_id, tg.value_id])),
+          // A category split across several tags opens as a split.
+          split: Object.fromEntries(
+            [...new Set(l.tags.filter((tg) => Number(tg.share) !== 100).map((tg) => tg.dimension_id))].map((d) => [d, l.tags.filter((tg) => tg.dimension_id === d).map((tg) => ({ valueId: tg.value_id, share: String(Number(tg.share)) }))]),
+          ),
         }))}
       />
       <label>{t("Note")}<textarea name="narration" defaultValue={move?.narration ?? ""} rows={2} /></label>

@@ -10,6 +10,7 @@ import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { cancelOrderAction, confirmOrderAction, deleteOrderAction, finishWorkOrderAction, produceOrderAction, startWorkOrderAction, unbuildOrderAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </Form>
           )}
           {canMake && canReverse && o.state === "done" && !o.unbuilt_at && <Form action={unbuildOrderAction} submit={t("Unbuild")} className="">{idField}</Form>}
-          {canMake && (o.state === "draft" || o.state === "confirmed") && <Form action={cancelOrderAction} submit={t("Cancel order")} className="">{idField}</Form>}
-          {canDelete && (o.state === "draft" || o.state === "cancelled") && <Form action={deleteOrderAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canMake && (o.state === "draft" || o.state === "confirmed") && <Form action={cancelOrderAction} submit={t("Cancel order")} className="" tone="ghost">{idField}</Form>}
+          {canDelete && (o.state === "draft" || o.state === "cancelled") && <RowMenu><Form action={deleteOrderAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div><StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "confirmed", label: t("Confirmed") }, { key: "done", label: t("Done") }]} current={o.state === "cancelled" ? "draft" : o.state} cancelled={o.state === "cancelled"} /></div>
       </ControlPanel>
       <StatButtons always stats={[{ label: t("To make"), count: Number(o.qty), href: "#" }, ...(o.total_cost ? [{ label: t("Cost of the parts"), count: o.total_cost, href: "#" }] : []), ...(work.length ? [{ label: t("Work orders"), count: work.length, href: "/manufacturing/work-orders" }] : []), ...(opCost && work.length ? [{ label: t("Cost of operations"), count: opCost, href: "#" }] : [])]} />

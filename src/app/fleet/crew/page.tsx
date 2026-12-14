@@ -8,6 +8,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { advanceAction, payCrewAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function CrewPage() {
   );
   return (
     <main>
-      <h1>{t("Crew pay")}</h1>
+      <ControlPanel crumbs={[{ label: t("Crew pay") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Person")}</th><th style={{ textAlign: "right" }}>{t("Owed for trips")}</th><th style={{ textAlign: "right" }}>{t("Advance not yet deducted")}</th></tr></thead>
         <tbody>{bals.map((b) => <tr key={b.party_id}><td>{b.person}</td><td className="num" style={{ textAlign: "right" }}>{b.owed}</td><td className="num" style={{ textAlign: "right" }}>{b.advance}</td></tr>)}

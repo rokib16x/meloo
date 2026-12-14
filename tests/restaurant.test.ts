@@ -4,7 +4,7 @@ import { createProduct, listUnits } from "../modules/catalog/service";
 import { listLocations, receiveStock, stockReport } from "../modules/inventory/service";
 import { closeSession, createRegister, openSession } from "../modules/pos/service";
 import {
-  addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, getTab, listOpenTabs, listRecipes, listTables, listTickets, menu, moveTab,
+  addLine, addModifier, advanceTicket, attachGroup, setTicketStatus, createModifierGroup, createTable, getTab, listOpenTabs, listRecipes, listTables, listTickets, menu, moveTab,
   openTab, payTab, saveRecipe, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
 } from "../modules/restaurant/service";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
@@ -141,6 +141,11 @@ describe("tabs and choices", () => {
     it("tickets advance new, preparing, ready, served", async () => {
       const bar = (await listTickets(kitchen, { station: "bar" }))[0]!;
       expect((await advanceTicket(kitchen, bar.id)).status).toBe("preparing");
+      // Dragging a ticket on the board can skip ahead or go back a step (a mistake), and a ticket that is no longer ready has no ready time.
+      expect((await setTicketStatus(kitchen, bar.id, "ready")).status).toBe("ready");
+      expect((await setTicketStatus(kitchen, bar.id, "new")).status).toBe("new");
+      await expect(setTicketStatus(kitchen, bar.id, "served" as "new")).rejects.toThrow("Choose a column");
+      expect((await setTicketStatus(kitchen, bar.id, "preparing")).status).toBe("preparing");
       expect((await advanceTicket(kitchen, bar.id)).status).toBe("ready");
       expect((await advanceTicket(kitchen, bar.id)).status).toBe("served");
       await expect(advanceTicket(kitchen, bar.id)).rejects.toThrow("already served");

@@ -51,6 +51,7 @@ export interface PosOrder {
   tax_total: string;
   total: string;
   change_given: string;
+  tip: string;
   note: string | null;
   created_by: string;
   created_at: string;
@@ -174,13 +175,13 @@ export const listRegisters = (ctx: Ctx) =>
 
 // ---------------------------------------------------------------- shifts
 
-export async function openSession(ctx: Ctx, input: { registerId: string; openingCash?: string }): Promise<Session> {
-  const d = check(z.object({ registerId: uuid("Choose a register."), openingCash: money.default("0") }), input, UserError);
+export async function openSession(ctx: Ctx, input: { registerId: string; openingCash?: string; note?: string }): Promise<Session> {
+  const d = check(z.object({ registerId: uuid("Choose a register."), openingCash: money.default("0"), note: z.string().trim().max(500).optional() }), input, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
     const reg = await getRow<Register>(tx, ctx, catalogue, REGISTER, d.registerId);
     if (!reg.is_active) throw new UserError("That register isn't in use.");
     const number = await nextNumber(tx, ctx.tenantId, "pos.session", "SH");
-    return insertRow<Session>(tx, ctx, catalogue, SESSION, { register_id: reg.id, outlet_id: reg.outlet_id, number, opening_cash: d.openingCash, opened_by: ctx.userId });
+    return insertRow<Session>(tx, ctx, catalogue, SESSION, { register_id: reg.id, outlet_id: reg.outlet_id, number, opening_cash: d.openingCash, opened_by: ctx.userId, note: d.note || null });
   }).catch(friendly);
 }
 
@@ -240,6 +241,8 @@ const checkoutInput = z.object({
   sessionId: uuid("Open a shift first."),
   customerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
   note: z.string().trim().max(500).optional(),
+  /** A tip added to the bill; it is paid with it but is not sales or VAT. */
+  tip: decimal({ int: 14, frac: 2, message: "Enter a tip like 20.00." }).default("0"),
   lines: z.array(saleLine).min(1, "Add at least one item.").max(200),
   payments: z.array(payment).min(1, "Take a payment.").max(8),
 });
@@ -296,17 +299,18 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
     // A gift card or points can't be "overpaid": the rest of the bill is paid another way, and there is no change from them.
     const voucherSum = (await tx.query("SELECT COALESCE(sum(a::numeric) FILTER (WHERE m = ANY($3::text[])), 0)::text AS s FROM unnest($1::text[], $2::text[]) AS p(m, a)", [d.payments.map((p) => p.method), d.payments.map((p) => p.amount), VOUCHER_METHODS])).rows[0].s as string;
     if (Number(await sql(tx, "$1::numeric - $2::numeric", [voucherSum, total])) > 0) throw new UserError("A gift card or points can't pay more than the bill. Lower the amount.");
-    const short = await sql(tx, "$1::numeric - $2::numeric", [total, sum.s]);
+    const billed = await sql(tx, "$1::numeric + $2::numeric", [total, d.tip]);
+    const short = await sql(tx, "$1::numeric - $2::numeric", [billed, sum.s]);
     if (Number(short) > 0) throw new UserError(`The payments are short by ${short}.`);
-    const change = await sql(tx, "$1::numeric - $2::numeric", [sum.s, total]);
+    const change = await sql(tx, "$1::numeric - $2::numeric", [sum.s, billed]);
     if (Number(change) > Number(sum.c)) throw new UserError("Change can only be given back from cash. Reduce the card or mobile amount.");
 
     const number = await nextNumber(tx, ctx.tenantId, "pos.order", "R");
     const order = (
       await tx.query(
-        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by, client_id, coupons)
-         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId, d.clientId ?? null, d.coupons],
+        `INSERT INTO pos_order (tenant_id, session_id, outlet_id, number, kind, customer_id, subtotal, tax_total, total, change_given, note, created_by, client_id, coupons, tip)
+         VALUES ($1,$2,$3,$4,'sale',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+        [ctx.tenantId, session.id, session.outlet_id, number, d.customerId ?? null, t.subtotal, t.tax, total, change, d.note ?? null, ctx.userId, d.clientId ?? null, d.coupons, d.tip],
       )
     ).rows[0] as PosOrder;
     let seq = 1;
@@ -340,14 +344,14 @@ export async function checkoutTx(tx: Tx, ctx: Ctx, raw: CheckoutInput, opts: { t
 async function viewOfTx(tx: Tx, orderId: string): Promise<PosOrderView> {
   const lines = (await tx.query("SELECT l.*, l.qty::text AS qty, l.unit_price::text AS unit_price, l.discount_pct::text AS discount_pct, l.tax_rate::text AS tax_rate, l.line_subtotal::text AS line_subtotal, l.tax_amount::text AS tax_amount, l.refunded_qty::text AS refunded_qty, p.sku, p.name AS product_name, p.kind FROM pos_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = $1 ORDER BY l.seq", [orderId])).rows;
   const payments = (await tx.query("SELECT id, method, amount::text AS amount, reference FROM pos_payment WHERE order_id = $1 ORDER BY method", [orderId])).rows as PosPayment[];
-  const full = (await tx.query("SELECT *, subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total, change_given::text AS change_given, created_at::text AS created_at FROM pos_order WHERE id = $1", [orderId])).rows[0] as PosOrder;
+  const full = (await tx.query("SELECT *, subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total, change_given::text AS change_given, tip::text AS tip, created_at::text AS created_at FROM pos_order WHERE id = $1", [orderId])).rows[0] as PosOrder;
   return { ...full, lines, payments };
 }
 
 async function finish(tx: Tx, ctx: Ctx, order: PosOrder, restock: Set<string>): Promise<PosOrderView> {
   const lines = (await tx.query("SELECT l.*, l.qty::text AS qty, l.unit_price::text AS unit_price, l.discount_pct::text AS discount_pct, l.tax_rate::text AS tax_rate, l.line_subtotal::text AS line_subtotal, l.tax_amount::text AS tax_amount, l.refunded_qty::text AS refunded_qty, p.sku, p.name AS product_name, p.kind FROM pos_line l JOIN product p ON p.id = l.product_id WHERE l.order_id = $1 ORDER BY l.seq", [order.id])).rows;
   const payments = (await tx.query("SELECT id, method, amount::text AS amount, reference FROM pos_payment WHERE order_id = $1 ORDER BY method", [order.id])).rows as PosPayment[];
-  const full = (await tx.query("SELECT *, subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total, change_given::text AS change_given, created_at::text AS created_at FROM pos_order WHERE id = $1", [order.id])).rows[0] as PosOrder;
+  const full = (await tx.query("SELECT *, subtotal::text AS subtotal, tax_total::text AS tax_total, total::text AS total, change_given::text AS change_given, tip::text AS tip, created_at::text AS created_at FROM pos_order WHERE id = $1", [order.id])).rows[0] as PosOrder;
   await emit<PaidPayload>(tx, ctx, "pos.order.paid", { order: full, lines: lines.map((l) => ({ ...l, restock: restock.has(l.id as string) })) as PaidPayload["lines"], payments });
   return { ...full, lines, payments };
 }
@@ -446,7 +450,8 @@ async function summaryTx(tx: Tx, ctx: Ctx, sessionId: string): Promise<ShiftSumm
     [sessionId],
   );
   const cashNet = (m.rows.find((r) => r.method === "cash")?.net as string | undefined) ?? "0";
-  const expected = await sql(tx, "$1::numeric + $2::numeric", [session.opening_cash, cashNet]);
+  const moved = (await tx.query("SELECT COALESCE(sum(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0)::numeric(20, 2)::text AS net FROM pos_cash_move WHERE session_id = $1", [sessionId])).rows[0].net as string;
+  const expected = await sql(tx, "$1::numeric + $2::numeric + $3::numeric", [session.opening_cash, cashNet, moved]);
   return { session, sales: t.sales, refunds: t.refunds, tax: t.tax, by_method: m.rows as ShiftSummary["by_method"], expected_cash: expected };
 }
 
@@ -480,7 +485,7 @@ export async function listOrders(ctx: Ctx, f: { sessionId?: string; limit?: numb
     const params = [...scope.params];
     const extra = f.sessionId ? ` AND o.session_id = $${params.push(f.sessionId)}` : "";
     const r = await tx.query(
-      `SELECT o.*, o.subtotal::text AS subtotal, o.tax_total::text AS tax_total, o.total::text AS total, o.change_given::text AS change_given, o.created_at::text AS created_at, reg.name AS register_name
+      `SELECT o.*, o.subtotal::text AS subtotal, o.tax_total::text AS tax_total, o.total::text AS total, o.change_given::text AS change_given, tip::text AS tip, o.created_at::text AS created_at, reg.name AS register_name
          FROM (SELECT * FROM pos_order WHERE ${scope.sql}) o JOIN pos_session s ON s.id = o.session_id JOIN pos_register reg ON reg.id = s.register_id
         WHERE true${extra} ORDER BY o.created_at DESC LIMIT ${Math.min(f.limit ?? 100, 500)}`,
       params,
@@ -508,3 +513,60 @@ export async function dailySales(ctx: Ctx, f: { from: string; to: string }): Pro
   });
 }
 
+
+/** Net sales per register for each of the last 7 days (today last), for the little chart on each register's card. */
+export async function registerWeek(ctx: Ctx): Promise<Map<string, number[]>> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ORDER, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, ORDER, "read");
+    const r = await tx.query(
+      `SELECT s.register_id, (current_date - o.created_at::date)::int AS ago,
+              sum(CASE WHEN o.kind = 'sale' THEN o.total ELSE -o.total END)::numeric(20, 2)::text AS net
+         FROM (SELECT * FROM pos_order WHERE ${scope.sql}) o JOIN pos_session s ON s.id = o.session_id
+        WHERE o.created_at::date >= current_date - 6 GROUP BY 1, 2`,
+      scope.params,
+    );
+    const out = new Map<string, number[]>();
+    for (const x of r.rows as { register_id: string; ago: number; net: string }[]) {
+      const days = out.get(x.register_id) ?? Array(7).fill(0);
+      if (x.ago >= 0 && x.ago <= 6) days[6 - x.ago] = Number(x.net);
+      out.set(x.register_id, days);
+    }
+    return out;
+  });
+}
+
+const cashMove = z.object({ sessionId: uuid(), kind: z.enum(["in", "out"]), amount: decimal({ int: 14, frac: 2, min: "positive", message: "Enter an amount like 50.00." }), reason: z.string().trim().max(200).default("") });
+
+/** Put cash into the drawer or take it out while the shift is open. Taking out more than the drawer should hold is refused. */
+export async function recordCashMove(ctx: Ctx, raw: { sessionId: string; kind: "in" | "out"; amount: string; reason?: string }): Promise<void> {
+  const d = check(cashMove, raw, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    const session = await getRow<Session>(tx, ctx, catalogue, SESSION, d.sessionId);
+    if (session.status !== "open") throw new UserError("This shift is closed.");
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["pos-cash:" + d.sessionId]);
+    if (d.kind === "out") {
+      const sum = await summaryTx(tx, ctx, d.sessionId);
+      if ((await sql(tx, "$1::numeric - $2::numeric < 0", [sum.expected_cash, d.amount])) === "true") throw new UserError("There isn't that much cash in the drawer.");
+    }
+    await tx.query("INSERT INTO pos_cash_move (tenant_id, session_id, kind, amount, reason, created_by) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, d.sessionId, d.kind, d.amount, d.reason, ctx.userId]);
+  });
+}
+
+export interface CashMove { id: string; kind: "in" | "out"; amount: string; reason: string; created_at: string; by: string }
+
+/** Cash put in or taken out during a shift, newest first. */
+export async function listCashMoves(ctx: Ctx, sessionId: string): Promise<CashMove[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await getRow<Session>(tx, ctx, catalogue, SESSION, sessionId);
+    return (await tx.query("SELECT m.id, m.kind, m.amount::text AS amount, m.reason, m.created_at::text AS created_at, COALESCE(u.name, '') AS by FROM pos_cash_move m LEFT JOIN app_user u ON u.id = m.created_by WHERE m.session_id = $1 ORDER BY m.created_at DESC", [sessionId])).rows as CashMove[];
+  });
+}
+
+/** A paid order for a receipt page opened with a signed link, with the shop's name. No sign-in: the caller has checked the link. */
+export async function publicReceipt(tenantId: string, orderId: string): Promise<(PosOrderView & { company: string }) | null> {
+  return withTenant(tenantId, async (tx) => {
+    if (!(await tx.query("SELECT 1 FROM pos_order WHERE id = $1", [orderId])).rowCount) return null;
+    return { ...(await viewOfTx(tx, orderId)), company: (await tx.query("SELECT name FROM tenant")).rows[0].name as string };
+  });
+}

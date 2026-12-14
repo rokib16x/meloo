@@ -22,6 +22,11 @@ onEvent<PaidPayload>("pos.order.paid", "pos_accounting", async (tx, ctx, { order
   for (const p of payments) lines.push(sale ? { accountId: money(p.method), debit: p.amount, description: `${order.number} ${p.method}` } : { accountId: money(p.method), credit: p.amount, description: `${order.number} ${p.method}` });
   lines.push(sale ? { accountId: s.sales_income, credit: order.subtotal, description: order.number } : { accountId: s.sales_income, debit: order.subtotal, description: order.number });
   if (Number(order.tax_total) > 0) lines.push(sale ? { accountId: s.vat_output, credit: order.tax_total, description: order.number } : { accountId: s.vat_output, debit: order.tax_total, description: order.number });
+  // A tip is paid with the bill but belongs to the staff: it is owed, not earned.
+  if (sale && Number(order.tip) > 0) {
+    if (!s.tips_payable) throw new UserError("The tips account isn't set. Check Accounting settings.");
+    lines.push({ accountId: s.tips_payable, credit: order.tip, description: `${order.number} tip` });
+  }
   try {
     await postSystemEntryTx(tx, ctx, { journalCode: "POS", outletId: order.outlet_id, date: order.created_at.slice(0, 10), ref: order.number, sourceType: "pos_order", sourceId: order.id, lines });
   } catch (err) {

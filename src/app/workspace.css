@@ -1,0 +1,478 @@
+/* Workspace look: the measured proportions of docs/11-design-system.md §14 (top bar, control panel, lists, boards, sheets,
+   menus, dialogs), written in Meloo's own tokens. Loaded after globals.css, so this file wins where the two disagree.
+   Only the signed-in app (body[data-app]) changes its frame; the front page and sign-in keep theirs. */
+
+:root {
+  --radius-menu: 12px;                                   /* menus and the search panel */
+  --shadow-menu: 0 8px 16px rgb(16 24 40 / .15);
+  --row-selected: color-mix(in srgb, var(--info) 14%, var(--surface));
+  --cp-h: 37px;                                          /* search box and pager height */
+  --btn-h: 33px;
+}
+
+/* ---------- Workspace palette (signed-in app only; the front page keeps Meloo's indigo) ----------
+   Light and dark: neutral greys and system type, measured from the reference (dark measured 2026-12-13; warn and bad in dark are ours). Change the accent pair here and nowhere else:
+   --ws-solid fills buttons that carry white text, --ws-action is links, icons, selection and focus. */
+body[data-app] {
+  --ws-solid: #714b67;  --ws-solid-hover: #5e3e56;   /* 7.6:1 with white text */
+  --ws-action: #017e84; --ws-action-hover: #01666b;  /* 4.9:1 on white */
+  --bg: #f8f9fa; --surface: #ffffff; --surface-2: #f8f9fa;
+  --border: #dee2e6; --border-strong: #ced4da;
+  --text: #212529; --text-muted: #6c757d;            /* 4.7:1 on white, 4.45:1 on --bg: keep it to labels and secondary text */
+  --fill: rgb(0 0 0 / .045);
+  --primary: var(--ws-action); --primary-hover: var(--ws-action-hover);
+  --primary-solid: var(--ws-solid); --primary-solid-hover: var(--ws-solid-hover);
+  --focus: var(--ws-action);
+  --ok: #008a3a; --ok-100: #d9f2e3; --warn: #a35a00; --warn-100: #fdf0d5; --bad: #d23f3a; --bad-100: #fbe3e2; --info: #0f7b8f; --info-100: #dcf1f4;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", Arial, "Hind Siliguri", sans-serif;
+  font-weight: 400;
+}
+:root[data-theme="dark"] body[data-app] {
+  --ws-solid: #92427d; --ws-solid-hover: #a34f8c;    /* 6.4:1 with white text */
+  --ws-action: #3fb8be; --ws-action-hover: #62c9ce;  /* the reference's focus ring is #398a88; that is 3.3:1 on cards, too low for links, so links stay lighter */
+  --bg: #1f1f23; --surface: #2c2e35; --surface-2: #2c2e35; --border: #3e3f47; --border-strong: #56575e;
+  --text: #ebebeb; --text-muted: #b3b4b8; --fill: rgb(255 255 255 / .06);   /* 12.6:1 and 7.6:1 on cards */
+  --ok: #30c06e; --ok-100: #2a4239; --warn: #f2b45a; --warn-100: #3d2f12; --bad: #ff7c70; --bad-100: #43201e; --info: #71adea; --info-100: #364150;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body[data-app] {
+    --ws-solid: #92427d; --ws-solid-hover: #a34f8c; --ws-action: #3fb8be; --ws-action-hover: #62c9ce;
+    --bg: #1f1f23; --surface: #2c2e35; --surface-2: #2c2e35; --border: #3e3f47; --border-strong: #56575e;
+    --text: #ebebeb; --text-muted: #b3b4b8; --fill: rgb(255 255 255 / .06);
+    --ok: #30c06e; --ok-100: #2a4239; --warn: #f2b45a; --warn-100: #3d2f12; --bad: #ff7c70; --bad-100: #43201e; --info: #71adea; --info-100: #364150;
+  }
+}
+/* A font picked in Settings > Appearance still wins over the workspace default. */
+html[data-font] body[data-app] { --font-sans: inherit; }
+html[data-font="satoshi"] { --font-sans: "Satoshi", "Hind Siliguri", system-ui, sans-serif; }
+html[data-font="satoshi"] body[data-app] { font-weight: 500; }   /* Satoshi 400 is hairline-thin on screens */
+
+/* ---------- Frame: full width, 16 px gutters, the top bar sits on the page colour ---------- */
+body[data-app] { --topbar-h: 46px; }
+:where(body[data-app]) .shell { max-width: none; padding: 0 16px 40px; }
+:where(body[data-app]) .topbar { background: var(--bg); border-bottom: 0; }
+:where(body[data-app]) .topbar-main { padding: 0 8px 0 12px; }
+:where(body[data-app]) .brand.app { font-size: 1.05rem; font-weight: 600; gap: 8px; padding: 0 10px 0 2px; }
+:where(body[data-app]) .sections { gap: 2px; margin-left: 2px; }
+:where(body[data-app]) .sections a, :where(body[data-app]) .nav-menu-btn { height: 26px; padding: 0 8px; color: var(--text); font-weight: 500; }
+:where(body[data-app]) .sections a.on, :where(body[data-app]) .nav-menu-btn.on { font-weight: 700; background: transparent; }
+:where(body[data-app]) .sections a:hover, :where(body[data-app]) .nav-menu-btn:hover, :where(body[data-app]) .nav-menu-btn.open { background: var(--fill); }
+
+/* ---------- Buttons: 33 px, radius 6, weight 500 ---------- */
+:where(body[data-app]) .btn { height: var(--btn-h); padding: 0 10px; font-weight: 500; font-size: 0.875rem; }
+:where(body[data-app]) .btn.small { height: 26px; font-size: 0.8125rem; }
+:where(body[data-app]) .btn.lg { height: 40px; }
+:where(body[data-app]) .toolbar .btn { height: var(--btn-h); }
+
+/* ---------- Menus: radius 12, a hairline and one soft shadow; items 27 px, radius 8 ---------- */
+:where(body[data-app]) .dropdown, :where(body[data-app]) .nav-panel, :where(body[data-app]) .kebab-menu, :where(body[data-app]) .sbar-menu { border-radius: var(--radius-menu); box-shadow: var(--shadow-menu); }
+:where(body[data-app]) .dropdown, :where(body[data-app]) .nav-panel { padding: 4px; }
+:where(body[data-app]) .dropdown a, :where(body[data-app]) .dropdown button, :where(body[data-app]) .nav-panel a { padding: 4px 20px 4px 14px; border-radius: 8px; font-size: 0.875rem; font-weight: 500; }
+
+/* ---------- Control panel: [New] title ⋮ · search in the middle · pager and views on the right ---------- */
+:where(body[data-app]) .cpanel { padding: 8px 0 16px; gap: 8px 16px; min-height: 61px; }
+:where(body[data-app]) .cp-left { gap: 8px; }
+:where(body[data-app]) .cp-actions { order: -1; gap: 4px; }
+:where(body[data-app]) .cp-crumbs h1 { font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+:where(body[data-app]) .cp-crumbs.stack { display: grid; gap: 0; line-height: 1.25; }
+:where(body[data-app]) .cp-crumbs.stack .cp-parents { font-size: 0.8125rem; }
+:where(body[data-app]) .cp-crumbs.stack h1 { font-size: 0.9375rem; font-weight: 600; }
+:where(body[data-app]) .cp-crumbs a { font-weight: 500; }
+:where(body[data-app]) .cp-mid:has(> .sbar) { justify-self: center; width: min(100%, 560px); }
+
+:where(body[data-app]) .pager { gap: 8px; font-size: 0.8125rem; font-weight: 500; color: var(--text); }
+:where(body[data-app]) .pager a, :where(body[data-app]) .pager .off { width: 36px; height: var(--btn-h); border-color: var(--border-strong); border-radius: 0; }
+:where(body[data-app]) .pager span + a, :where(body[data-app]) .pager span + .off { border-radius: var(--radius) 0 0 var(--radius); margin-right: -9px; }
+:where(body[data-app]) .pager a:last-child, :where(body[data-app]) .pager .off:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+
+:where(body[data-app]) .views { padding: 2px; gap: 2px; border-color: var(--border); border-radius: var(--radius-lg); }
+:where(body[data-app]) .views a { width: 32px; height: 27px; border: 0; border-right: 0; border-radius: var(--radius); color: var(--text); }
+:where(body[data-app]) .views a:hover { background: var(--fill); }
+:where(body[data-app]) .views a.on { background: var(--fill); color: var(--text); }
+
+/* Search: a white pill, facets as small labels on the page colour with a tinted icon square in front. */
+:where(body[data-app]) .sbar-field { min-height: var(--cp-h); padding: 3px 4px 3px 14px; border-color: var(--border-strong); gap: 6px; }
+:where(body[data-app]) .sbar-field::before { content: ""; width: 14px; height: 14px; flex: none; background: var(--text-muted); -webkit-mask: var(--i-search) center / contain no-repeat; mask: var(--i-search) center / contain no-repeat; }
+:where(body[data-app]) .sbar-field .chip { position: relative; height: 23px; padding: 0 2px 0 0; gap: 6px; border: 0; border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 0.8125rem; font-weight: 500; overflow: hidden; }
+:where(body[data-app]) .sbar-field .chip::before { content: ""; width: 23px; height: 23px; flex: none; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); }
+:where(body[data-app]) .sbar-field .chip::after { content: ""; position: absolute; left: 6px; top: 6px; width: 11px; height: 11px; background: var(--primary); -webkit-mask: var(--i-filter) center / contain no-repeat; mask: var(--i-filter) center / contain no-repeat; }
+:where(body[data-app]) .sbar-field .chip.group::after { -webkit-mask-image: var(--i-layers); mask-image: var(--i-layers); }
+:where(body[data-app]) .sbar-field .chip.text::after { -webkit-mask-image: var(--i-search); mask-image: var(--i-search); }
+:where(body[data-app]) .sbar-field .chip button { font-size: 0.875rem; }
+:root {
+  --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' d='M7 12.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM11 11l3.5 3.5'/%3E%3C/svg%3E");
+  --i-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 2h14l-5.5 6.5V14l-3-1.5v-4z'/%3E%3C/svg%3E");
+  --i-layers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1 15 5 8 9 1 5zM2.5 8.2 8 11.3l5.5-3.1L15 9l-7 4-7-4z'/%3E%3C/svg%3E");
+  --i-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m8 1 2.2 4.6 5 .7-3.6 3.5.9 5L8 12.4 3.5 14.8l.9-5L.8 6.3l5-.7z'/%3E%3C/svg%3E");
+}
+
+/* The search panel: three columns (Filters, Group by, Favourites) split by hairlines, wider than the box it opens from. */
+:where(body[data-app]) .sbar-menu { right: auto; width: max(100%, 620px); max-width: calc(100vw - 32px); grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; padding: 0; }
+:where(body[data-app]) .sbar-menu > div { padding: 12px 8px 12px; }
+:where(body[data-app]) .sbar-menu > div + div { border-left: 1px solid var(--border); }
+:where(body[data-app]) .sbar-menu h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 0 12px; font-size: 0.9375rem; font-weight: 600; color: var(--text); }
+:where(body[data-app]) .sbar-menu h4::before { content: ""; width: 13px; height: 13px; background: var(--primary); -webkit-mask: var(--i-filter) center / contain no-repeat; mask: var(--i-filter) center / contain no-repeat; }
+:where(body[data-app]) .sbar-menu > div:nth-child(2) h4::before { background: var(--warn); -webkit-mask-image: var(--i-star); mask-image: var(--i-star); }
+:where(body[data-app]) .sbar-menu > div:nth-child(3) h4::before { background: var(--ok); -webkit-mask-image: var(--i-layers); mask-image: var(--i-layers); }
+:where(body[data-app]) .sbar-group { padding-bottom: 6px; margin-bottom: 6px; }
+:where(body[data-app]) .sbar-sub { padding: 4px 12px 2px; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); }
+:where(body[data-app]) .sbar-menu button { padding: 4px 12px 4px 24px; border-radius: 8px; font-size: 0.875rem; font-weight: 500; }
+:where(body[data-app]) .sbar-menu button.on { color: var(--text); font-weight: 600; }
+:where(body[data-app]) .sbar-menu button.on::before { color: var(--primary); }
+:where(body[data-app]) .sbar-suggest { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-menu); box-shadow: var(--shadow-menu); }
+:where(body[data-app]) .sbar-suggest button { all: unset; box-sizing: border-box; padding: 5px 14px; border-radius: 8px; cursor: pointer; font-size: 0.875rem; color: var(--text); }
+:where(body[data-app]) .sbar-suggest button[aria-selected="true"], :where(body[data-app]) .sbar-suggest button:hover { background: var(--fill); }
+:where(body[data-app]) .sbar-suggest b { font-weight: 700; }
+:where(body[data-app]) .sbar-suggest em { font-style: italic; font-weight: 700; color: var(--primary); }
+
+/* ---------- Lists: edge to edge, white, normal-case grey headers, 41 px rows, a hairline under each ---------- */
+:where(body[data-app]) table.data { font-size: 0.875rem; border-radius: 0; }
+:where(body[data-app]) table.data th, :where(body[data-app]) table.data td { padding: 8px 12px; }
+:where(body[data-app]) table.data th:first-child, :where(body[data-app]) table.data td:first-child { padding-left: 16px; }
+:where(body[data-app]) table.data thead th { background: var(--surface); font-size: 0.875rem; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--text-muted); border-bottom: 1px solid var(--border); height: 39px; }
+:where(body[data-app]) table.data td:first-child { font-weight: 500; }
+:where(body[data-app]) table.data tbody tr:last-child td { border-bottom: 1px solid var(--border); }
+:where(body[data-app]) table.data tbody tr:hover td { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+:where(body[data-app]) table.data tbody tr:has(> td > input.rowpick:checked) td { background: var(--row-selected); }
+:where(body[data-app]) table.data tfoot td { font-weight: 600; background: var(--surface); border-top: 0; }
+:where(body[data-app]) table.data tr.ghead td { background: color-mix(in srgb, var(--text) 3%, var(--surface)); font-weight: 600; }
+:where(body[data-app]) table.data a { font-weight: 500; }
+/* The main list of a screen runs from edge to edge and fills the page below it. */
+:where(body[data-app]) main > .scroll:last-child:has(> table.data) { margin: 0 -16px -40px; background: var(--surface); min-height: calc(100dvh - var(--topbar-h) - 140px); border-top: 1px solid var(--border); }
+:where(body[data-app]) main > .scroll > table.data { border: 0; }
+:where(body[data-app]) main > .scroll > table.data thead th { position: sticky; top: 0; z-index: 1; }
+
+/* ---------- Boards: bare columns, stacked white cards ---------- */
+:where(body[data-app]) .kanban { gap: 0; margin: 0 -16px; padding: 0 0 8px; grid-auto-columns: minmax(260px, 348px); }
+:where(body[data-app]) .kanban > .kcol, :where(body[data-app]) .kanban .kcol { background: transparent; border-top: 0; border-radius: 0; padding: 8px 16px 16px; gap: 0; min-height: 0; }
+:where(body[data-app]) .kcol.over { background: color-mix(in srgb, var(--st, var(--primary)) 8%, transparent); }
+:where(body[data-app]) .kcol > header { padding: 0 0 8px; gap: 6px; }
+:where(body[data-app]) .kcol > header b { font-size: 1.05rem; font-weight: 600; color: var(--text); }
+:where(body[data-app]) .kcol > header > span { background: transparent; padding: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
+:where(body[data-app]) .kprog { height: 13px; border-radius: 4px; margin: 0 0 12px; background: color-mix(in srgb, var(--st, var(--n-400)) 22%, var(--border)); }
+:where(body[data-app]) .kcard, :where(body[data-app]) .kcol .kcard { border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; padding: 8px 10px; font-size: 0.8125rem; gap: 3px; }
+:where(body[data-app]) .kcol .kcard + .kcard, :where(body[data-app]) .kcol [data-card] + [data-card] { margin-top: -1px; }
+:where(body[data-app]) .kcol > .kcard:not(.kcard + .kcard), :where(body[data-app]) .kcol > [data-card]:not([data-card] + [data-card]) { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+:where(body[data-app]) .kcol > .kcard:not(:has(+ .kcard)), :where(body[data-app]) .kcol > [data-card]:not(:has(+ [data-card])) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+:where(body[data-app]) .kcol > .kcard:not(.kcard + .kcard):not(:has(+ .kcard)), :where(body[data-app]) .kcol > [data-card]:not([data-card] + [data-card]):not(:has(+ [data-card])) { border-radius: var(--radius-lg); }
+:where(body[data-app]) .kcard:hover, :where(body[data-app]) .kcol .kcard:hover { border-color: var(--border); background: color-mix(in srgb, var(--text) 2%, var(--surface)); position: relative; z-index: 1; box-shadow: var(--shadow-1); }
+:where(body[data-app]) .kcard b { font-size: 0.875rem; font-weight: 600; }
+:where(body[data-app]) .kcol > .muted { margin: 8px 0 0; }
+:where(body[data-app]) .kplus { border: 0; background: transparent; width: 26px; height: 26px; border-radius: 50%; font-size: 1.125rem; color: var(--text); }
+:where(body[data-app]) .kplus:hover { background: var(--fill); color: var(--text); }
+
+/* ---------- Badges and tags: pills with a tinted fill and a darker edge ---------- */
+:where(body[data-app]) .badge { border-radius: var(--radius-pill); font-weight: 600; font-size: 0.75rem; padding: 1px 9px; letter-spacing: 0; }
+:where(body[data-app]) .badge.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+:where(body[data-app]) .badge.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+:where(body[data-app]) .badge.info { border-color: color-mix(in srgb, var(--info) 45%, transparent); }
+:where(body[data-app]) .badge.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+:where(body[data-app]) .kcard .chip, :where(body[data-app]) .tags .chip { height: 19px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--info-100); color: var(--info); border: 1px solid color-mix(in srgb, var(--info) 40%, transparent); font-size: 0.6875rem; font-weight: 600; }
+
+/* ---------- Record: status row, sheet, conversation column ---------- */
+/* The row under the control panel: the record's buttons on the left, its stage track on the right. */
+:where(body[data-app]) .recbar { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; min-height: 41px; margin: -8px 0 8px; }
+:where(body[data-app]) .recbar .toolbar { margin: 0; padding: 0; border: 0; background: transparent; gap: 4px; }
+:where(body[data-app]) .recbar .toolbar form, :where(body[data-app]) .recbar .toolbar form > div { margin: 0; display: contents; }
+:where(body[data-app]) .statusbar { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2px; gap: 2px; }
+:where(body[data-app]) .statusbar li { border-right: 0; padding: 4px 16px; font-size: 0.875rem; font-weight: 500; color: var(--text); border-radius: var(--radius); }
+:where(body[data-app]) .statusbar li.past { background: transparent; color: var(--text-muted); }
+:where(body[data-app]) .statusbar li.now { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--text); font-weight: 600; }
+:where(body[data-app]) .statusbar li.cancelled { background: var(--bad-100); color: var(--bad); }
+
+/* The sheet: one white card with the record's title, two columns of fields, then tabs. */
+:where(body[data-app]) .rsheet { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+:where(body[data-app]) .rsheet + .rsheet { margin-top: 12px; }
+:where(body[data-app]) .sheet-title { margin: 0 0 18px; font-size: 2.1rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.015em; }
+:where(body[data-app]) .sheet-title small { display: block; font-size: 0.875rem; font-weight: 500; color: var(--text-muted); letter-spacing: 0; margin-bottom: 2px; }
+:where(body[data-app]) .fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin-bottom: 16px; }
+@media (max-width: 760px) { .fgrid { grid-template-columns: 1fr; } }
+:where(body[data-app]) .fgrid dl { margin: 0; display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); align-content: start; }
+:where(body[data-app]) .fgrid dt { font-weight: 600; padding: 5px 12px 5px 0; }
+:where(body[data-app]) .fgrid dd { margin: 0; padding: 5px 0; min-width: 0; overflow-wrap: anywhere; }
+:where(body[data-app]) .fgrid dd.big { font-size: 1.3rem; font-weight: 500; padding-top: 0; }
+:where(body[data-app]) .rsheet .scroll { margin: 0 -24px; }
+:where(body[data-app]) .rsheet table.data { border: 0; border-top: 1px solid var(--border); }
+:where(body[data-app]) .rsheet table.data th:first-child, :where(body[data-app]) .rsheet table.data td:first-child { padding-left: 24px; }
+:where(body[data-app]) .rsheet table.data th:last-child, :where(body[data-app]) .rsheet table.data td:last-child { padding-right: 24px; }
+:where(body[data-app]) .rsheet h2 { border: 0; margin: 20px 0 8px; padding: 0; font-size: 0.9375rem; }
+:where(body[data-app]) .rsheet .card { box-shadow: none; }
+
+/* Tabs inside a sheet: plain text, the current one underlined in the primary colour. */
+:where(body[data-app]) .stabs { display: flex; gap: 0; margin: 8px -24px 0; padding: 0 24px; border-bottom: 1px solid var(--border); }
+:where(body[data-app]) .stabs a, :where(body[data-app]) .stabs span { padding: 8px 16px; margin-bottom: -1px; color: var(--text-muted); font-weight: 500; border: 1px solid transparent; border-radius: var(--radius) var(--radius) 0 0; }
+:where(body[data-app]) .stabs .on { color: var(--primary); border-color: var(--border) var(--border) var(--surface); background: var(--surface); box-shadow: inset 0 2px 0 var(--primary); }
+:where(body[data-app]) .stabs a:hover { color: var(--text); text-decoration: none; }
+
+:where(body[data-app]) .totals { margin: 16px 0 0 auto; width: min(300px, 100%); display: grid; gap: 4px; }
+:where(body[data-app]) .totals div { display: flex; justify-content: space-between; gap: 16px; }
+:where(body[data-app]) .totals dt { color: var(--text-muted); font-weight: 600; text-align: right; flex: 1; }
+:where(body[data-app]) .totals dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 110px; text-align: right; }
+:where(body[data-app]) .totals .grand dd { font-size: 1.25rem; }
+
+/* Conversation beside the sheet: no card, on the page colour; buttons in one row. */
+:where(body[data-app]) .rec { grid-template-columns: minmax(0, 1fr) minmax(320px, 36%); gap: 16px; }
+@media (max-width: 1100px) { .rec { grid-template-columns: minmax(0, 1fr); } }
+:where(body[data-app]) .rec > .chatter { padding: 0 4px; }
+:where(body[data-app]) .composer-bar .btn { height: var(--btn-h); }
+:where(body[data-app]) .timeline li { padding: 6px 0; }
+
+/* ---------- Dialogs: 620 px, radius 8, primary action first in the footer ---------- */
+:where(body[data-app]) .modal-box { width: min(620px, calc(100vw - 32px)); border-radius: var(--radius-lg); box-shadow: var(--shadow-menu); }
+:where(body[data-app]) .modal-box header { padding: 16px 16px 8px; border-bottom: 0; }
+:where(body[data-app]) .modal-box header h2 { font-size: 1.15rem; font-weight: 600; }
+:where(body[data-app]) .modal-box form { padding: 8px 16px 16px; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 760px) {
+  :where(body[data-app]) .shell { padding: 0 10px 32px; }
+  /* The app's sections move to a second row of the top bar instead of running under the icons. */
+  :where(body[data-app]) .topbar-main { flex-wrap: wrap; height: auto; min-height: var(--topbar-h); row-gap: 0; }
+  :where(body[data-app]) .sections { order: 5; flex: 1 0 100%; height: 34px; margin: 0 0 4px; flex-wrap: wrap; overflow: visible; }
+  :where(body[data-app]) main > .scroll:last-child:has(> table.data), :where(body[data-app]) .kanban { margin-left: -10px; margin-right: -10px; }
+  :where(body[data-app]) .rsheet { padding: 16px; }
+  :where(body[data-app]) .rsheet .scroll, :where(body[data-app]) .stabs { margin-left: -16px; margin-right: -16px; }
+  :where(body[data-app]) .sheet-title { font-size: 1.6rem; }
+  :where(body[data-app]) .cp-mid { width: 100%; }
+}
+
+/* Card titles read as text, not links; the whole card is the target. */
+:where(body[data-app]) .kcard > a, :where(body[data-app]) .kcard > a b { color: var(--text); }
+:where(body[data-app]) .kcard > a:hover { text-decoration: none; }
+
+/* ---------- App dashboards: a KPI strip, then cards of 16 px gaps; teal titles, buttons left, figures right, a year of bars ---------- */
+:where(body[data-app]) .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin: 0 0 16px; }
+:where(body[data-app]) .kpi { padding: 8px 16px; gap: 0; }
+:where(body[data-app]) .kpi span { color: var(--text); font-size: 0.9375rem; font-weight: 600; }
+:where(body[data-app]) .kpi b { font-size: 1.0625rem; font-weight: 700; }
+:where(body[data-app]) .dgrid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+:where(body[data-app]) .dcard { padding: 8px 16px 0; gap: 10px; min-height: 0; }
+:where(body[data-app]) .dcard h3 { font-size: 1.05rem; font-weight: 500; }
+:where(body[data-app]) .dcard h3 a { color: var(--primary); }
+:where(body[data-app]) .dcard-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+:where(body[data-app]) .figs { min-width: 200px; gap: 1px; }
+:where(body[data-app]) .fig a { color: var(--primary); }
+:where(body[data-app]) .minichart { margin: auto -16px 0; padding: 0 8px 6px; }
+:where(body[data-app]) .minichart .minibars { display: block; height: 110px; fill: color-mix(in srgb, var(--primary-solid) 22%, var(--surface)); }
+:where(body[data-app]) .minibars-axis { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 0.6875rem; color: var(--text-muted); text-align: center; }
+@media (max-width: 760px) {
+  :where(body[data-app]) .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :where(body[data-app]) .dgrid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Ticking rows: "N selected ×" takes the search's place, then the bulk buttons; ticked rows are tinted ---------- */
+.cp-selection:empty { display: none; }
+.cp-mid:has(.cp-selection:not(:empty)) .sbar { display: none; }
+.selbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.selchip { display: inline-flex; align-items: center; gap: 8px; height: var(--btn-h, 33px); padding: 0 4px 0 14px; border: 1px solid var(--primary); border-radius: 4px; background: color-mix(in srgb, var(--primary) 10%, var(--surface)); color: var(--primary); }
+.selchip b { font-weight: 400; }
+.selchip button { all: unset; cursor: pointer; padding: 0 8px; font-size: 1.1rem; line-height: 1; }
+table.data th.sel, table.data td.sel { width: 36px; padding-right: 0; }
+table.data td.sel input, table.data th.sel input { accent-color: var(--primary); width: 14px; height: 14px; margin: 0; vertical-align: middle; }
+table.data tr:has(> td.sel input:checked) > td { background: var(--row-selected); }
+:where(body[data-app]) { --row-selected: color-mix(in srgb, var(--info) 18%, var(--surface)); }
+
+/* List rows sit on the card colour, not the page colour (measured in both themes). */
+:where(body[data-app]) :where(table.data tbody td) { background: var(--surface); }
+
+/* Employee record: a tick box on a field row, and the per-weekday locations folded under the usual one. */
+:where(body[data-app]) .pf.pf-check { grid-template-columns: 150px auto; justify-content: start; }
+:where(body[data-app]) .pf.pf-check input { width: auto; grid-column: 2; order: -1; margin: 0; accent-color: var(--primary); }
+:where(body[data-app]) .pf-more { margin: 0 0 8px; }
+:where(body[data-app]) .pf-more > summary { cursor: pointer; color: var(--primary); font-size: 0.8125rem; margin: 2px 0 8px; }
+/* Presence on employee cards and rows: green at work, a plane-like accent when away on leave, grey otherwise. */
+:where(body[data-app]) .presence { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); flex: none; }
+:where(body[data-app]) .presence.present { background: var(--ok); }
+:where(body[data-app]) .presence.leave { background: var(--warn); }
+
+/* A heading over each group when a board is grouped, and the teaching empty state (what this is for, and the first step). */
+:where(body[data-app]) .group-h { font-size: 0.9375rem; font-weight: 600; margin: 16px 0 8px; }
+:where(body[data-app]) .empty-teach { text-align: center; max-width: 480px; margin: 48px auto; display: grid; gap: 8px; justify-items: center; }
+:where(body[data-app]) .empty-teach h3 { font-size: 1.125rem; font-weight: 700; margin: 0; }
+:where(body[data-app]) .empty-teach p { margin: 0 0 8px; }
+
+/* Onboarding and offboarding plans: one card per plan, its steps as a table. */
+:where(body[data-app]) .plan-card { margin-bottom: 16px; padding: 16px; display: grid; gap: 8px; }
+:where(body[data-app]) .plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:where(body[data-app]) .plan-head h3 { margin: 0; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+
+/* Time off: balance cards, the year calendar with its side column, and the team month grid.
+   A leave day takes its kind's colour from --lc: filled when approved, striped while waiting, outlined when refused. */
+:where(body[data-app]) .tocards { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+:where(body[data-app]) .tocard { --lc: var(--primary); min-width: 180px; padding: 12px 16px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--lc) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--lc) 35%, var(--border)); display: grid; gap: 2px; color: var(--text); text-decoration: none; }
+:where(body[data-app]) .tocard-n { font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .tocard-t { font-weight: 600; }
+:where(body[data-app]) .tocard small { color: var(--text-muted); }
+:where(body[data-app]) .tocard-wait { --lc: var(--warn); }
+:where(body[data-app]) .toyear { font-size: 1rem; margin-left: 8px; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .toview { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
+@media (max-width: 900px) { :where(body[data-app]) .toview { grid-template-columns: 1fr; } }
+:where(body[data-app]) .toside h4 { margin: 16px 0 6px; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+:where(body[data-app]) .toside h4:first-child { margin-top: 0; }
+:where(body[data-app]) .tolegend, :where(body[data-app]) .tolist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.875rem; }
+:where(body[data-app]) .tolegend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+:where(body[data-app]) .tolegend i.lg.ok { background: var(--primary); }
+:where(body[data-app]) .tolegend i.lg.wait { background: repeating-linear-gradient(45deg, var(--primary) 0 3px, transparent 3px 6px); border: 1px solid var(--primary); }
+:where(body[data-app]) .tolegend i.lg.no { border: 1.5px solid var(--bad); }
+:where(body[data-app]) .bad-t { color: var(--bad); font-weight: 600; }
+:where(body[data-app]) .lcdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+:where(body[data-app]) .ycal { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 24px; }
+:where(body[data-app]) .ycal-m h4 { margin: 0 0 6px; font-size: 0.875rem; font-weight: 700; text-align: center; }
+:where(body[data-app]) .ycal-g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .ycal-h { text-align: center; color: var(--text-muted); font-weight: 600; padding: 2px 0; }
+:where(body[data-app]) .ycal-d { --lc: var(--primary); display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; color: var(--text); text-decoration: none; }
+:where(body[data-app]) .ycal-d.off { background: var(--surface-2); color: var(--text-muted); border-radius: 4px; }
+:where(body[data-app]) .ycal-d.hol { box-shadow: inset 0 0 0 1.5px var(--info); }
+:where(body[data-app]) .ycal-d.man { box-shadow: inset 0 0 0 1.5px var(--bad); color: var(--bad); font-weight: 700; }
+:where(body[data-app]) .ycal-d.today { font-weight: 700; text-decoration: underline; }
+:where(body[data-app]) .ycal-d.lv.ok { background: var(--lc); color: var(--on-primary, #fff); }
+:where(body[data-app]) .ycal-d.lv.wait { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--lc) 55%, transparent) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1.5px var(--lc); }
+:where(body[data-app]) .ycal-d.lv.no { box-shadow: inset 0 0 0 1.5px var(--bad); text-decoration: line-through; }
+:where(body[data-app]) table.tomonth th, :where(body[data-app]) table.tomonth td { padding: 4px 2px; min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) table.tomonth tbody th { text-align: left; white-space: nowrap; padding: 4px 12px 4px 8px; font-weight: 600; }
+:where(body[data-app]) table.tomonth .off { background: var(--surface-2); }
+:where(body[data-app]) table.tomonth thead .hol { color: var(--bad); }
+:where(body[data-app]) table.tomonth thead .today { color: var(--primary); text-decoration: underline; }
+:where(body[data-app]) table.tomonth td.lv { --lc: var(--primary); padding: 0; position: relative; }
+:where(body[data-app]) table.tomonth td.lv.ok { background: var(--lc); }
+:where(body[data-app]) table.tomonth td.lv.wait { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--lc) 55%, transparent) 0 3px, transparent 3px 6px); }
+:where(body[data-app]) table.tomonth td.lv.half { background-size: 50% 100%; background-repeat: no-repeat; }
+:where(body[data-app]) table.tomonth td.lv a { position: absolute; inset: 0; }
+
+/* Expenses: the amounts at each step, the claim form, split rows and the analysis meter */
+:where(body[data-app]) .exp-steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+:where(body[data-app]) .exp-steps > i { font-style: normal; font-size: 1.6rem; color: var(--text-muted); }
+:where(body[data-app]) .exp-step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px; border-radius: var(--radius); color: var(--text); text-decoration: none; }
+:where(body[data-app]) .exp-step:hover { background: var(--surface-2); }
+:where(body[data-app]) .exp-step strong { font-size: 1.25rem; color: var(--primary); font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .exp-step span { font-size: 0.8125rem; color: var(--text-muted); font-weight: 600; }
+:where(body[data-app]) .claim-guide { margin: -4px 0 4px; font-style: italic; }
+:where(body[data-app]) .claim-qty { display: flex; align-items: end; gap: 12px; }
+:where(body[data-app]) .claim-qty label { flex: 0 0 140px; }
+:where(body[data-app]) .claim-qty span, :where(body[data-app]) .claim-qty strong { padding-bottom: 8px; }
+:where(body[data-app]) .claim-payer { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+:where(body[data-app]) .claim-payer legend { font-weight: 600; font-size: 0.8125rem; margin-bottom: 4px; padding: 0; }
+:where(body[data-app]) .split-row { display: flex; gap: 6px; margin-bottom: 6px; }
+:where(body[data-app]) .split-row input:first-child { flex: 1; min-width: 0; }
+:where(body[data-app]) .form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+:where(body[data-app]) .muted.small { font-size: 0.8125rem; }
+:where(body[data-app]) .an-bar { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+:where(body[data-app]) .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+:where(body[data-app]) .seg a { padding: 6px 12px; font-size: 0.875rem; font-weight: 600; color: var(--text-muted); text-decoration: none; }
+:where(body[data-app]) .seg a + a { border-left: 1px solid var(--border); }
+:where(body[data-app]) .seg a.on { background: var(--primary-solid); color: var(--on-primary); }
+:where(body[data-app]) .an-bar-col { width: 22%; }
+:where(body[data-app]) .an-meter { display: block; height: 10px; min-width: 2px; border-radius: var(--radius-pill); background: var(--primary); }
+@media (max-width: 640px) { :where(body[data-app]) .exp-steps { flex-direction: column; } :where(body[data-app]) .exp-steps > i { transform: rotate(90deg); } :where(body[data-app]) .an-bar-col { display: none; } }
+
+/* Recruitment: the job positions board (one wide card per position with three counts), applicant state dots and the clickable stage bar */
+:where(body[data-app]) .job-board { display: grid; gap: 8px; }
+:where(body[data-app]) .job-card { display: grid; grid-template-columns: 28px minmax(0, 1fr) repeat(3, 110px) auto; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+:where(body[data-app]) .job-card.closed { opacity: 0.7; }
+:where(body[data-app]) .job-star button { border: 0; background: none; cursor: pointer; font-size: 1.2rem; line-height: 1; color: var(--text-muted); padding: 0; }
+:where(body[data-app]) .job-star button[aria-pressed="true"] { color: var(--warn); }
+:where(body[data-app]) .job-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:where(body[data-app]) .job-name { font-weight: 700; font-size: 1rem; color: var(--text); text-decoration: none; }
+:where(body[data-app]) .job-name:hover { color: var(--primary); }
+:where(body[data-app]) .job-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+:where(body[data-app]) .job-count { display: flex; align-items: baseline; gap: 6px; text-decoration: none; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.1; border-radius: var(--radius); padding: 4px 6px; }
+:where(body[data-app]) .job-count strong { font-size: 1.5rem; color: var(--text); font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .job-count.zero strong { color: var(--text-muted); font-weight: 500; }
+:where(body[data-app]) .job-count:hover { background: var(--surface-2); }
+:where(body[data-app]) .job-acts { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 760px) {
+  :where(body[data-app]) .job-card { grid-template-columns: 28px 1fr; }
+  :where(body[data-app]) .job-count, :where(body[data-app]) .job-acts { grid-column: 2; }
+}
+:where(body[data-app]) .kdot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--n-400); background: transparent; flex: none; }
+:where(body[data-app]) .kdot.done { background: var(--ok); border-color: var(--ok); }
+:where(body[data-app]) .kdot.waiting { background: var(--warn); border-color: var(--warn); }
+:where(body[data-app]) .kdot.blocked { background: var(--bad); border-color: var(--bad); }
+:where(body[data-app]) .kdot-pick { position: relative; display: inline-flex; }
+:where(body[data-app]) .kdot-pick > summary { list-style: none; cursor: pointer; }
+:where(body[data-app]) .kdot-pick > summary::-webkit-details-marker { display: none; }
+:where(body[data-app]) .kdot-menu { position: absolute; right: 0; top: 18px; z-index: 20; min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-menu); box-shadow: var(--shadow-menu); }
+:where(body[data-app]) .kdot-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; border-radius: var(--radius); }
+:where(body[data-app]) .kdot-menu button:hover { background: var(--surface-2); }
+:where(body[data-app]) .sheet-title .kdot-pick { margin-left: 10px; vertical-align: middle; }
+:where(body[data-app]) .kfoot { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+:where(body[data-app]) .kfoot-end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+:where(body[data-app]) .stars { color: var(--warn); letter-spacing: 1px; white-space: nowrap; }
+:where(body[data-app]) .avatar-xs { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--primary-solid); color: var(--on-primary); font-size: 0.6875rem; font-weight: 700; }
+:where(body[data-app]) .statusbar.stage-pick { display: flex; align-items: stretch; }
+:where(body[data-app]) .statusbar.stage-pick > span, :where(body[data-app]) .statusbar.stage-pick button { padding: 4px 16px; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--text-muted); border-radius: var(--radius); }
+:where(body[data-app]) .statusbar.stage-pick button { border: 0; background: none; cursor: pointer; }
+:where(body[data-app]) .statusbar.stage-pick button:hover { background: var(--surface-2); color: var(--text); }
+:where(body[data-app]) .statusbar.stage-pick > span.now { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--text); font-weight: 600; }
+:where(body[data-app]) .selmore { position: relative; display: inline-flex; }
+:where(body[data-app]) .selmore > summary { list-style: none; }
+:where(body[data-app]) .selmore > summary::-webkit-details-marker { display: none; }
+:where(body[data-app]) .selmore-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 240px; display: grid; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-menu); box-shadow: var(--shadow-menu); }
+:where(body[data-app]) .selmore-menu button { border: 0; background: none; text-align: left; padding: 6px 10px; font: inherit; font-size: 0.875rem; color: var(--text); border-radius: var(--radius); cursor: pointer; }
+:where(body[data-app]) .selmore-menu button:hover { background: var(--surface-2); }
+
+/* Payroll: the payslip sheet (name and period on the left, net pay and days on the right, then the worked-day chips) */
+:where(body[data-app]) .slip-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+:where(body[data-app]) .slip-period { display: block; font-size: 0.875rem; font-weight: 600; color: var(--text); margin-top: 4px; }
+:where(body[data-app]) .slip-figures { display: flex; gap: 32px; }
+:where(body[data-app]) .slip-figures > div { display: flex; flex-direction: column; align-items: flex-end; }
+:where(body[data-app]) .slip-figures strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .slip-figures span { color: var(--text-muted); font-size: 0.8125rem; }
+:where(body[data-app]) .slip-days { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
+:where(body[data-app]) .slip-day { display: grid; grid-template-columns: auto auto; column-gap: 24px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); font-size: 0.8125rem; }
+:where(body[data-app]) .slip-day b { font-weight: 600; }
+:where(body[data-app]) .slip-day span { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .slip-day small { color: var(--text-muted); grid-column: 1 / -1; }
+:where(body[data-app]) .slip-day.warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+@media print { :where(body[data-app]) .slip-sheet .stats { display: none; } }
+
+/* Planning: the schedule (a row per person or role, a column per hour, day or date; shifts coloured by role, drafts striped) */
+:where(body[data-app]) .gnav { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; flex-wrap: wrap; }
+:where(body[data-app]) .gnav .gperiod { margin-left: 8px; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .gantt-wrap { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+:where(body[data-app]) table.gantt { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: 760px; }
+:where(body[data-app]) table.gantt.scale-month { min-width: 1400px; }
+:where(body[data-app]) table.gantt th, :where(body[data-app]) table.gantt td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px; vertical-align: top; }
+:where(body[data-app]) table.gantt thead th { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); text-align: center; padding: 6px 4px; background: var(--surface-2); }
+:where(body[data-app]) table.gantt .ghead-cell { width: 200px; text-align: left; background: var(--surface); position: sticky; left: 0; z-index: 2; }
+:where(body[data-app]) table.gantt tbody .ghead-cell { display: table-cell; }
+:where(body[data-app]) table.gantt .gname { display: block; font-weight: 600; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(body[data-app]) table.gantt .ghours { font-size: 0.75rem; color: var(--text-muted); font-weight: 500; }
+:where(body[data-app]) table.gantt .gload { display: block; height: 4px; margin-top: 4px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; }
+:where(body[data-app]) table.gantt .gload i { display: block; height: 100%; background: var(--ok); }
+:where(body[data-app]) table.gantt .gload.over i { background: var(--bad); }
+:where(body[data-app]) table.gantt td.today, :where(body[data-app]) table.gantt th.today { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+:where(body[data-app]) table.gantt tr.gopen td { background: color-mix(in srgb, var(--warn) 5%, var(--surface)); }
+:where(body[data-app]) table.gantt td.gtrack { position: relative; height: 40px; }
+:where(body[data-app]) .gpos { position: absolute; top: 4px; }
+:where(body[data-app]) .gpill { position: relative; margin-bottom: 3px; }
+:where(body[data-app]) .gpill > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0 6px; align-items: center; padding: 3px 6px; border-radius: var(--radius); font-size: 0.75rem; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--pill) 22%, var(--surface)); border-left: 3px solid var(--pill); overflow: hidden; }
+:where(body[data-app]) .gpill > summary::-webkit-details-marker { display: none; }
+:where(body[data-app]) .gpill.draft > summary { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pill) 16%, var(--surface)) 0 6px, var(--surface) 6px 10px); }
+:where(body[data-app]) .gpill .gwarn { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--bad); color: var(--on-primary); font-size: 0.625rem; }
+/* Fixed so the scrolling schedule doesn't clip it; planning/card-placer.tsx sets top and left under (or above) the shift, inside the window. */
+:where(body[data-app]) .gpill .gcard { position: fixed; z-index: 30; min-width: 240px; max-width: 320px; display: grid; gap: 4px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-menu); box-shadow: var(--shadow-menu); font-size: 0.8125rem; }
+:where(body[data-app]) .gpill .gcard .toolbar { margin-top: 4px; flex-wrap: wrap; }
+
+/* Appointments: the board of kinds (job-card layout without the star), the kind's form and the question list. */
+:where(body[data-app]) .appt-card { grid-template-columns: minmax(0, 1fr) 90px repeat(2, 120px) auto; }
+:where(body[data-app]) .job-count.accent strong { color: var(--primary); }
+:where(body[data-app]) .appt-len { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+:where(body[data-app]) .appt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+:where(body[data-app]) .appt-sec { margin: 20px 0 4px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+:where(body[data-app]) .appt-staff { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+:where(body[data-app]) .appt-hours th { text-align: left; width: 64px; font-weight: 600; }
+:where(body[data-app]) .appt-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
+:where(body[data-app]) .appt-link code { padding: 4px 8px; border-radius: var(--radius); background: var(--surface-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+:where(body[data-app]) .appt-q { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+:where(body[data-app]) .appt-answers { margin: 4px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 0.8125rem; }
+:where(body[data-app]) .appt-answers dt { color: var(--text-muted); }
+:where(body[data-app]) .appt-answers dd { margin: 0; }
+@media (max-width: 760px) {
+  :where(body[data-app]) .appt-card { grid-template-columns: 1fr; }
+  :where(body[data-app]) .appt-card > * { grid-column: 1; }
+}
+:where(body[data-app]) .appt-acts { white-space: nowrap; }
+:where(body[data-app]) .appt-acts form { display: inline-block; margin-left: 4px; }

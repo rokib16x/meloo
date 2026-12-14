@@ -14,7 +14,7 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
   const { rows, total } = await orNotFound(commissionReport(s, month));
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Sales"), href: "/sales" }, { label: t("Commissions") }]} />
       <form className="toolbar" method="get"><label className="inline">{t("Month")} <input type="month" name="month" defaultValue={month} /></label><button className="btn" type="submit">{t("Show")}</button></form>
       <p className="muted">{t("Commission is the plan's percentage of the order totals before tax, for orders dated in the month.")}</p>

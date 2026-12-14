@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { closeYearAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +17,7 @@ export default async function YearEnd() {
   const next = closes[0] ? `${Number(closes[0].year_end.slice(0, 4)) + 1}${closes[0].year_end.slice(4)}` : `${new Date().getFullYear() - 1}-12-31`;
   return (
     <main>
-      <h1>{t("Year-end closing")}</h1>
+      <ControlPanel crumbs={[{ label: t("Year-end closing") }]} />
       <p className="lead">{t("Closing a year posts one entry on its last day that zeroes income and expenses and moves the profit into retained earnings. Reports still show the year as it was. Years close in order, once each.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Year ended")}</th><th>{t("Entry")}</th><th style={right}>{t("Profit")}</th><th>{t("Closed")}</th></tr></thead>

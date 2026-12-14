@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { revalueAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +17,7 @@ export default async function Revaluation() {
   const lastDay = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 0)).toISOString().slice(0, 10);
   return (
     <main style={{ maxWidth: 640 }}>
-      <h1>{t("Exchange revaluation")}</h1>
+      <ControlPanel crumbs={[{ label: t("Exchange revaluation") }]} />
       <p className="lead">{t("At the end of a period, bring what customers owe and suppliers are owed in foreign currencies to the closing rate. The unrealised gain or loss is booked on that day and reversed the next, so the real difference is still booked when the money moves.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("As of")}</th><th style={right}>{t("Net effect (gain +)")}</th><th>{t("Entry")}</th></tr></thead>

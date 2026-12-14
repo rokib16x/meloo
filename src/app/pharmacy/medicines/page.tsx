@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { scheduleAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function Medicines() {
   const goods = canEdit ? (await listProducts(s, { pageSize: 500 })).rows.filter((p) => p.kind === "goods") : [];
   return (
     <main>
-      <h1>{t("Medicines")}</h1>
+      <ControlPanel crumbs={[{ label: t("Medicines") }]} />
       <p className="lead">{t("Anything not listed here sells like any other product. Prescription medicine needs a pharmacist and a prescription; controlled medicine is also sold only to the patient on it.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Medicine")}</th><th>{t("Generic")}</th><th>{t("Strength")}</th><th>{t("Form")}</th><th>{t("Sold as")}</th></tr></thead>

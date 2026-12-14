@@ -9,7 +9,7 @@ export interface BoardItem {
   id: string; name: string; price: string; station: string;
   groups: { id: string; name: string; min: number; max: number; options: { id: string; name: string; extra: string }[] }[];
 }
-export interface BoardLine { id: string; name: string; qty: string; unit: string; total: string; options: string; note: string | null; status: "new" | "sent" | "void"; paid: boolean }
+export interface BoardLine { id: string; pid: string; name: string; qty: string; unit: string; total: string; options: string; note: string | null; status: "new" | "sent" | "void"; paid: boolean }
 
 const num = (s: string) => String(Number(s));
 
@@ -20,6 +20,7 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, service
   const t = useT();
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [station, setStation] = useState<"all" | "kitchen" | "bar">("all");
   const [picking, setPicking] = useState<BoardItem | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
@@ -30,7 +31,9 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, service
   const [split, setSplit] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
 
-  const shown = useMemo(() => items.filter((i) => i.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [items, q]);
+  const shown = useMemo(() => items.filter((i) => (station === "all" || i.station === station) && i.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 80), [items, q, station]);
+  const inCart = useMemo(() => { const m = new Map<string, number>(); for (const l of lines) if (l.status !== "void") m.set(l.pid, (m.get(l.pid) ?? 0) + Number(l.qty)); return m; }, [lines]);
+  const hasBar = items.some((i) => i.station === "bar");
   // A visual aid only: the till recomputes the VAT and total in the database.
   // Items ticked for a part payment (split the bill): the till then charges only those.
   const picked = lines.filter((l) => split.has(l.id) && l.status === "sent" && !l.paid);
@@ -81,11 +84,19 @@ export function TabBoard({ tabId, open, items, lines, subtotal, taxRate, service
   return (
     <div className="till">
       <section className="till-products" aria-label={t("Menu")}>
-        <input className="till-search" type="search" placeholder={t("Search the menu")} value={q} onChange={(e) => setQ(e.target.value)} disabled={!open} />
+        <div className="till-top">
+          {hasBar && (
+            <div className="till-cats" role="tablist" aria-label={t("Menu")}>
+              {([["all", t("All")], ["kitchen", t("Food")], ["bar", t("Drinks")]] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={station === k} className={`cat-${k}${station === k ? " on" : ""}`} onClick={() => setStation(k)}>{label}</button>)}
+            </div>
+          )}
+          <input className="till-search" type="search" placeholder={t("Search the menu")} value={q} onChange={(e) => setQ(e.target.value)} disabled={!open} />
+        </div>
         <div className="till-grid">
           {shown.map((i) => (
-            <button key={i.id} type="button" className="till-item" disabled={!open} onClick={() => tap(i)}>
-              <span className="till-item-name">{i.name}{i.station === "bar" && <span className="badge" style={{ marginLeft: 6 }}>{t("bar")}</span>}</span>
+            <button key={i.id} type="button" className={`till-item st-${i.station}`} disabled={!open} onClick={() => tap(i)}>
+              {(inCart.get(i.id) ?? 0) > 0 && <span className="till-item-qty">{num(String(inCart.get(i.id)))}</span>}
+              <span className="till-item-name">{i.name}</span>
               <span className="till-item-price num">{num(i.price)}{i.groups.length > 0 ? " · " + t("choices") : ""}</span>
             </button>
           ))}

@@ -16,7 +16,7 @@ export default async function EventsPage() {
   const day = new Date().toISOString().slice(0, 10);
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Events") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Event")}</th><th>{t("When")}</th><th>{t("Where")}</th><th style={right}>{t("Registered")}</th><th style={right}>{t("Attended")}</th><th>{t("Registration")}</th></tr></thead>

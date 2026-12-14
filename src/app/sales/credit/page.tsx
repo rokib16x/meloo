@@ -14,7 +14,7 @@ export default async function CreditPage() {
   const t = await getT();
   const [rows, settings, { rows: customers }] = await orNotFound(Promise.all([creditOverview(s), getCreditSettings(s), listParties(s, { role: "customer", pageSize: 300 })]));
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Sales"), href: "/sales" }, { label: t("Credit") }]} />
       <p className="muted">{t("A customer's credit is what they have ordered and not been invoiced for, plus their unpaid invoices. Confirming an order that would go over the limit is refused (block) or goes through with a note (warn).")}</p>
       <div className="card" style={{ maxWidth: 520 }}>

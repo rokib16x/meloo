@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createParty } from "../modules/contacts/service";
 import {
   addDimensionValue, balanceSheet, createAccount, createDimension, createJournal, deleteDraftMove, generalLedger, getLockDate, getMove,
-  getSettings, listAccounts, listDimensions, listJournals, listMoves, partyBalances, postMove, profitAndLoss, profitByTag,
+  getSettings, journalCards, listAccounts, listDimensions, listJournals, listMoves, partyBalances, postMove, profitAndLoss, profitByTag, analyticReport,
   reverseMove, saveDraftMove, setLockDate, setSetting, trialBalance, updateAccount, type Account, type Journal,
 } from "../modules/accounting/service";
 import { UserError } from "../src/platform/errors";
@@ -229,6 +229,19 @@ describe("reports", () => {
     expect([feb.total_income, feb.total_expense]).toEqual(["0", "100.00"]);
   });
 
+  it("analytic report: tagged lines by tag and month, income positive and costs negative", async () => {
+    const cells = await analyticReport(rep().o, { dimensionKey: "business_line", rows: "value", cols: "month", from: "2026-01-01", to: "2026-12-31" });
+    const at = (r: string | null, c: string | null) => cells.find((x) => x.row === r && x.col === c)?.total;
+    expect(at("Trading", "2026-02")).toBe("400.00"); // 1000 sale less 600 cost
+    expect(at("Cold storage", null)).toBe("400.00");
+    expect(at(null, null)).toBe("800.00"); // the same profit as Profit and loss: every income and expense line is tagged
+    const byAccount = await analyticReport(rep().o, { dimensionKey: "business_line", rows: "value", cols: "account", to: "2026-02-11" });
+    const trading = byAccount.filter((x) => x.row === "Trading" && x.col); // up to 11 February: only the sale, not its cost
+    expect(trading).toHaveLength(1);
+    expect(trading[0]!.col!.startsWith("4000 ")).toBe(true);
+    expect(trading[0]!.total).toBe("1000.00");
+  });
+
   it("balance sheet balances, including profit not yet moved to equity", async () => {
     const bs = await balanceSheet(rep().o, "2026-12-31");
     expect(bs.current_earnings).toBe("800.00");
@@ -247,6 +260,26 @@ describe("reports", () => {
     const pb = await partyBalances(rep().o, "receivable", "2026-12-31");
     expect(pb).toEqual([{ party_id: expect.any(String), party_name: "Star Kebab", balance: "1250.00" }]);
     expect(await partyBalances(rep().o, "receivable", "2026-02-05")).toEqual([expect.objectContaining({ balance: "1150.00" })]);
+  });
+
+  it("splits a line across tags by share, and refuses shares that don't add up to 100", async () => {
+    const { o, a, trd, cld } = rep() as ReturnType<typeof rep> & { a: Record<string, string> };
+    const dims = await listDimensions(o);
+    const bl = dims.find((d) => d.key === "business_line")!.id;
+    const gen = (await listJournals(o)).find((j) => j.code === "GEN")!.id;
+    const root = (await getMove(o, (await listMoves(o, {})).rows[0]!.id)).outlet_id;
+    const draft = (split: { valueId: string; share: string }[]) =>
+      saveDraftMove(o, { journalId: gen, outletId: root, date: "2027-01-10", lines: [{ accountId: a["5500"]!, debit: "1000", split: { [bl]: split } }, { accountId: a["1000"]!, credit: "1000" }] });
+    await expect(draft([{ valueId: trd, share: "60" }, { valueId: cld, share: "30" }])).rejects.toThrow(/add up to 100/);
+    const m = await draft([{ valueId: trd, share: "60" }, { valueId: cld, share: "40" }]);
+    await postMove(o, m.id);
+    expect((await getMove(o, m.id)).lines[0]!.tags.map((x) => [x.value, x.share]).sort()).toEqual([["Cold storage", "40.00"], ["Trading", "60.00"]]);
+    const by = await profitByTag(o, { dimensionKey: "business_line", from: "2027-01-01", to: "2027-12-31" });
+    expect(by.map((r) => [r.value, r.expense])).toEqual([["Cold storage", "400.00"], ["Trading", "600.00"]]);
+    const cells = await analyticReport(o, { dimensionKey: "business_line", rows: "value", cols: "month", from: "2027-01-01", to: "2027-12-31" });
+    expect(cells.find((c) => c.row === null && c.col === null)?.total).toBe("-1000.00");
+    const trdOnly = await profitAndLoss(o, { from: "2027-01-01", to: "2027-12-31", tag: { dimensionKey: "business_line", valueId: trd } });
+    expect(trdOnly.total_expense).toBe("600.00");
   });
 });
 
@@ -289,5 +322,18 @@ describe("history is kept", () => {
     expect((await listMoves(o)).total).toBe(0);
     expect((await trialBalance(o)).rows).toEqual([]);
     expect(withAdmin).toBeDefined();
+  });
+});
+
+describe("the accounting dashboard", () => {
+  it("has one card per active journal, with drafts to post and twelve months of activity", async () => {
+    const cards = await journalCards(chief);
+    const journals = (await listJournals(chief)).filter((j) => j.is_active);
+    expect(cards.map((c) => c.id).sort()).toEqual(journals.map((j) => j.id).sort());
+    const gen = cards.find((c) => c.code === "GEN")!;
+    expect(gen.drafts).toBe((await listMoves(chief, { status: "draft", journalId: gen.id, pageSize: 1 })).total);
+    expect(gen.months).toHaveLength(12);
+    expect(gen.balance).toBeNull();
+    expect(typeof cards.find((c) => c.kind === "bank")!.balance).toBe("string");
   });
 });

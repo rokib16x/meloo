@@ -9,14 +9,17 @@ import { createContractAction, endContractAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function ContractsPage() {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export default async function ContractsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { employee } = await searchParams;
+  const employeeId = typeof employee === "string" && UUID.test(employee) ? employee : undefined;
   const s = await requireSession();
   const t = await getT();
-  const [contracts, canEdit, components] = await orNotFound(Promise.all([listContracts(s), userCan(s, "payroll.contract", "create"), listComponents(s)]));
+  const [contracts, canEdit, components] = await orNotFound(Promise.all([listContracts(s, { employeeId }), userCan(s, "payroll.contract", "create"), listComponents(s)]));
   const employees = canEdit ? (await listEmployees(s, { state: "active", pageSize: 200 })).rows : [];
   const rows = Array.from({ length: 4 });
   return (
-    <main style={{ maxWidth: 940 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Payroll"), href: "/payroll" }, { label: t("Contracts") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Employee")}</th><th className="num">{t("Basic")}</th><th>{t("Components")}</th><th>{t("Overtime")}</th><th>{t("From")}</th><th>{t("Until")}</th><th /></tr></thead>

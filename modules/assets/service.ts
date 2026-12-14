@@ -87,10 +87,10 @@ export async function registerAsset(ctx: Ctx, raw: AssetInput): Promise<Asset> {
 }
 
 async function moneyAccount(tx: Tx, journalId: string): Promise<{ code: string; account: string }> {
-  const j = (await tx.query("SELECT code, kind FROM journal WHERE id = $1 AND is_active", [journalId])).rows[0];
+  const j = (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE id = $1 AND is_active", [journalId])).rows[0];
   if (!j || (j.kind !== "bank" && j.kind !== "cash")) throw new UserError("Choose a bank or cash journal.");
   const s = await settingsTx(tx);
-  const account = j.kind === "bank" ? s.bank : s.cash;
+  const account = j.default_account_id ?? (j.kind === "bank" ? s.bank : s.cash);
   if (!account) throw new UserError("The bank or cash account isn't set. Check Accounting settings.");
   return { code: j.code, account };
 }

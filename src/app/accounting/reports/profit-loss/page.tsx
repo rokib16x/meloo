@@ -1,7 +1,9 @@
+import { currentFiscalYear } from "@modules/accounting/setup";
 import { listDimensions, profitAndLoss, profitByTag } from "@modules/accounting/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +11,10 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const s = await requireSession();
   const t = await getT();
-  const year = new Date().getFullYear();
-  const from = sp.from || `${year}-01-01`;
-  const to = sp.to || `${year}-12-31`;
+  // This fiscal year by default (it may run July to June).
+  const fy = await currentFiscalYear(s).catch(() => ({ from: `${new Date().getUTCFullYear()}-01-01`, to: `${new Date().getUTCFullYear()}-12-31` }));
+  const from = sp.from || fy.from;
+  const to = sp.to || fy.to;
   const dims = await orNotFound(listDimensions(s));
   const by = dims.find((d) => d.key === sp.by)?.key;
   const pl = await profitAndLoss(s, { from, to });
@@ -19,7 +22,7 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
   const dimName = dims.find((d) => d.key === by)?.name;
   return (
     <main>
-      <h1>{t("Profit and loss")}</h1>
+      <ControlPanel crumbs={[{ label: t("Profit and loss") }]} />
       <form className="toolbar" action="/accounting/reports/profit-loss">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

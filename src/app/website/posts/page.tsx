@@ -14,7 +14,7 @@ export default async function PostsPage() {
   const t = await getT();
   const [posts, canAdd] = await orNotFound(Promise.all([listPosts(s), userCan(s, "website.post", "create")]));
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Website"), href: "/website" }, { label: t("Blog posts") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Post")}</th><th>{t("Author")}</th><th>{t("Published")}</th></tr></thead>

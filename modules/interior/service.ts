@@ -491,10 +491,10 @@ export async function portfolio(ctx: Ctx): Promise<ProjectFinancials[]> {
        SELECT p.id AS project_id, p.number, p.name, c.name AS client_name, p.status,
               (p.contract_subtotal)::numeric(20, 2)::text AS contract,
               COALESCE((SELECT sum(budget_cost) FROM int_phase f WHERE f.project_id = p.id), 0)::numeric(20, 2)::text AS budget,
-              COALESCE(sum(pl.debit - pl.credit) FILTER (WHERE a.type = 'expense'), 0)::numeric(20, 2)::text AS spent,
-              COALESCE(sum(pl.credit - pl.debit) FILTER (WHERE a.type = 'income'), 0)::numeric(20, 2)::text AS invoiced,
-              (COALESCE(sum(pl.credit - pl.debit) FILTER (WHERE a.type = 'income'), 0) - COALESCE(sum(pl.debit - pl.credit) FILTER (WHERE a.type = 'expense'), 0))::numeric(20, 2)::text AS margin_now,
-              (p.contract_subtotal - GREATEST(COALESCE((SELECT sum(budget_cost) FROM int_phase f WHERE f.project_id = p.id), 0), COALESCE(sum(pl.debit - pl.credit) FILTER (WHERE a.type = 'expense'), 0)))::numeric(20, 2)::text AS forecast_margin,
+              COALESCE(sum((pl.debit - pl.credit) * t.share / 100) FILTER (WHERE a.type = 'expense'), 0)::numeric(20, 2)::text AS spent,
+              COALESCE(sum((pl.credit - pl.debit) * t.share / 100) FILTER (WHERE a.type = 'income'), 0)::numeric(20, 2)::text AS invoiced,
+              (COALESCE(sum((pl.credit - pl.debit) * t.share / 100) FILTER (WHERE a.type = 'income'), 0) - COALESCE(sum((pl.debit - pl.credit) * t.share / 100) FILTER (WHERE a.type = 'expense'), 0))::numeric(20, 2)::text AS margin_now,
+              (p.contract_subtotal - GREATEST(COALESCE((SELECT sum(budget_cost) FROM int_phase f WHERE f.project_id = p.id), 0), COALESCE(sum((pl.debit - pl.credit) * t.share / 100) FILTER (WHERE a.type = 'expense'), 0)))::numeric(20, 2)::text AS forecast_margin,
               COALESCE((SELECT round(sum(f.progress_pct * f.contract_value) / NULLIF(sum(f.contract_value), 0)) FROM int_phase f WHERE f.project_id = p.id), 0)::int AS progress_pct
          FROM (SELECT * FROM int_project WHERE ${proj.sql}) p JOIN party c ON c.id = p.client_id
          LEFT JOIN move_line_tag t ON t.value_id = p.tag_value_id LEFT JOIN pl ON pl.id = t.line_id LEFT JOIN account a ON a.id = pl.account_id AND a.type IN ('income', 'expense')

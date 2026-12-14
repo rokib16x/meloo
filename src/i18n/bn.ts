@@ -245,7 +245,8 @@ import { maintenance } from "./bn/maintenance";
 import { sign } from "./bn/sign";
 import { website } from "./bn/website";
 import { signup } from "./bn/signup";
+import { apps } from "./bn/apps";
 import { dashboards } from "./bn/dashboards";
 import { appointments } from "./bn/appointments";
 
-export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing, ...events, ...maintenance, ...sign, ...website, ...signup, ...dashboards, ...appointments };
+export const bn: Record<string, string> = { ...base, ...accounting, ...billing, ...inventory, ...pos, ...packs, ...platform, ...kit, ...crm, ...projects, ...hr, ...expenses, ...helpdesk, ...manufacturing, ...subscriptions, ...recruitment, ...documents, ...knowledge, ...calendar, ...surveys, ...marketing, ...events, ...maintenance, ...sign, ...website, ...signup, ...dashboards, ...appointments, ...apps };

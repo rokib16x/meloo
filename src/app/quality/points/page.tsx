@@ -6,6 +6,7 @@ import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { deletePointAction, savePointAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function PointsPage() {
   const t = await getT();
   const [points, canEdit, { rows: products }, categories] = await orNotFound(Promise.all([listPoints(s, true), userCan(s, "quality.point", "create"), listProducts(s, { pageSize: 500 }), listCategories(s)]));
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Quality"), href: "/quality" }, { label: t("What to check") }]} />
       <p className="muted">{t("Each goods receipt gets the checks that match what it brings in, and cannot be put into stock until they are done.")}</p>
       <div className="scroll"><table className="data">
@@ -23,7 +24,7 @@ export default async function PointsPage() {
           {points.map((p) => (
             <tr key={p.id}><td>{p.name} {!p.is_active && <span className="badge">{t("Off")}</span>}</td><td>{p.product_name ?? (p.category_name ? `${t("Category")}: ${p.category_name}` : t("Everything"))}</td>
               <td>{p.kind === "measure" ? t("Reading between {min} and {max} {unit}", { min: p.norm_min ?? "…", max: p.norm_max ?? "…", unit: p.unit ?? "" }) : t("Pass or fail")}</td>
-              <td>{canEdit && <Form action={deletePointAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={p.id} /></Form>}</td></tr>
+              <td>{canEdit && <RowMenu><Form action={deletePointAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={p.id} /></Form></RowMenu>}</td></tr>
           ))}
           {points.length === 0 && <tr><td colSpan={4} className="muted">{t("No checks defined yet.")}</td></tr>}
         </tbody>

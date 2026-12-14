@@ -3,6 +3,7 @@ import { generalLedger, listAccounts } from "@modules/accounting/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const gl = account ? await generalLedger(s, { accountId: account.id, from: sp.from || undefined, to: sp.to || undefined }) : null;
   return (
     <main>
-      <h1>{t("General ledger")}</h1>
+      <ControlPanel crumbs={[{ label: t("General ledger") }]} />
       <form className="toolbar" action="/accounting/reports/ledger">
         <select name="account" defaultValue={account?.id ?? ""} aria-label={t("Account")}><option value="">{t("Choose an account")}</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
         <label>{t("From")} <input type="date" name="from" defaultValue={sp.from ?? ""} /></label>

@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
-import { balances, getEmployee, getPrivate, listDepartments, listEmployees, listJobs, listLeave } from "@modules/hr/service";
+import { balances, departureReasons, employeeTypes, getEmployee, getPrivate, listDepartments, listEmployees, listJobs, listLeave, listWorkLocations } from "@modules/hr/service";
 import { addResumeLineAction, removeResumeLineAction, setEmployeeSkillAction } from "../../actions";
 import { employeeSkills, listResume, listSkills } from "@modules/hr/skills";
 import { requireSession } from "@/platform/auth/next";
+import { catalogue } from "@modules/index";
+import { listFiles } from "@/platform/files/service";
 import { withTenant } from "@/platform/db/tx";
 import { getT } from "@/i18n/server";
 import { Form } from "../../../ui/form";
@@ -10,9 +12,16 @@ import { userCan } from "../../../ui/can";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
+import { listPlans } from "@modules/hr/plans";
+import { listContracts, listSlips } from "@modules/payroll/service";
+import { listExpenses } from "@modules/expenses/service";
+import { listSlots } from "@modules/planning/service";
 import { Attachments } from "../../../ui/attachments";
-import { EmployeeForm } from "../../employee-form";
-import { deleteEmployeeAction, employeeStateAction, savePrivateAction, saveEmployeeAction } from "../../actions";
+import { ProfileShell } from "../../profile-shell";
+import { ResumePanel } from "../../resume-panel";
+import { ProfileHeader, ProfilePanels } from "../../profile-form";
+import { deleteEmployeeAction, employeeStateAction, launchPlanAction, saveEmployeeAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,85 +34,76 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
     userCan(s, "hr.employee", "write"), userCan(s, "hr.employee", "delete"), getPrivate(s, id).catch(() => null), balances(s, id).catch(() => []),
     listDepartments(s), listJobs(s), listEmployees(s, { state: "active", pageSize: 200 }), listLeave(s, { employeeId: id, pageSize: 8 }).catch(() => ({ rows: [], total: 0 })),
   ]);
+  const reports = (await listEmployees(s, { managerId: id, state: "active", pageSize: 12 }).catch(() => ({ rows: [] }))).rows;
   const [mySkills, allSkills, resume] = await Promise.all([employeeSkills(s, id).catch(() => []), listSkills(s).catch(() => []), listResume(s, id).catch(() => null)]);
   const accounts = canEdit ? await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT u.id, u.name FROM app_user u WHERE u.is_active AND (NOT EXISTS (SELECT 1 FROM hr_employee e WHERE e.user_id = u.id) OR u.id = $1) ORDER BY u.name", [emp.user_id])).rows as { id: string; name: string }[]) : [];
+  const [locations, types, reasons] = await Promise.all([listWorkLocations(s).catch(() => []), employeeTypes.list(s).catch(() => []), departureReasons.list(s).catch(() => [])]);
+  // Counts from other apps, only when the app is installed and this person may read it (an app that isn't installed grants nothing).
+  const today = new Date().toISOString().slice(0, 10);
+  const [canSlips, canContracts, canClaims, canShifts] = await Promise.all([userCan(s, "payroll.slip", "read"), userCan(s, "payroll.contract", "read"), userCan(s, "expenses.expense", "read"), userCan(s, "planning.slot", "read")]);
+  const [slips, contracts, claims, shifts] = await Promise.all([
+    canSlips ? listSlips(s, { employeeId: id }).then((r) => r.length).catch(() => null) : null,
+    canContracts ? listContracts(s, { employeeId: id }).then((r) => r.length).catch(() => null) : null,
+    canClaims ? listExpenses(s, { employeeId: id, pageSize: 1 }).then((r) => r.total).catch(() => null) : null,
+    canShifts ? listSlots(s, { employeeId: id, from: today, pageSize: 200 }).then((r) => r.length).catch(() => null) : null,
+  ]);
+  const appStats = [
+    ...(slips !== null ? [{ label: t("Payslips"), count: slips, href: `/payroll?employee=${id}` }] : []),
+    ...(contracts !== null ? [{ label: t("Contracts"), count: contracts, href: `/payroll/contracts?employee=${id}` }] : []),
+    ...(claims !== null ? [{ label: t("Expenses"), count: claims, href: `/expenses?q=${encodeURIComponent(emp.name)}` }] : []),
+    ...(shifts !== null ? [{ label: t("Planned shifts"), count: shifts, href: "/planning" }] : []),
+  ];
+  const plans = canEdit ? await listPlans(s, true).catch(() => []) : [];
+  const docs = (await listFiles(s, catalogue, "hr.employee", id).catch(() => null))?.length ?? 0;
+  const order = people.rows.map((x) => x.id);
+  const at = order.indexOf(id);
+  const byId = new Map(people.rows.map((x) => [x.id, x]));
+  const ancestors: { id: string; name: string; job_title: string | null; job_name: string | null; photo: string | null; reports: number }[] = [];
+  for (let m = emp.manager_id ? byId.get(emp.manager_id) : undefined; m && ancestors.length < 8 && !ancestors.some((a) => a.id === m!.id); m = m.manager_id ? byId.get(m.manager_id) : undefined) ancestors.unshift({ id: m.id, name: m.name, job_title: m.job_title, job_name: m.job_name, photo: m.photo, reports: m.reports });
   const idField = <input type="hidden" name="id" value={emp.id} />;
   return (
     <main>
-      <ControlPanel crumbs={[{ label: t("People"), href: "/hr" }, { label: emp.name }]}>
+      <ControlPanel crumbs={[{ label: t("Employees"), href: "/hr" }, { label: emp.name }]}
+        record={at >= 0 ? { index: at + 1, total: order.length, prev: at > 0 ? `/hr/employees/${order[at - 1]}` : undefined, next: at < order.length - 1 ? `/hr/employees/${order[at + 1]}` : undefined } : undefined}>
         <div className="rec-head no-print"><div className="toolbar">
-          {canEdit && <Form action={employeeStateAction} submit={emp.state === "active" ? t("Mark as left") : t("Mark as working here")} className="">{idField}<input type="hidden" name="state" value={emp.state === "active" ? "left" : "active"} /></Form>}
-          {canDelete && <Form action={deleteEmployeeAction} submit={t("Delete")} className="">{idField}</Form>}
-        </div>{emp.state === "left" && <span className="badge">{t("Left")}{emp.left_on ? ` ${emp.left_on}` : ""}</span>}</div>
+          {canEdit && emp.state === "active" && (
+            <details className="addpop leave-pop"><summary className="btn">{t("Mark as left")}</summary>
+              <div className="addpop-body">
+                <Form action={employeeStateAction} submit={t("Mark as left")}>
+                  {idField}<input type="hidden" name="state" value="left" />
+                  <label>{t("Reason")}<select name="reasonId"><option value="">—</option>{reasons.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+                  <label>{t("Last day")}<input type="date" name="on" defaultValue={new Date().toISOString().slice(0, 10)} /></label>
+                  <label>{t("Note")}<textarea name="note" rows={2} maxLength={500} /></label>
+                </Form>
+              </div>
+            </details>
+          )}
+          {plans.length > 0 && (
+            <details className="addpop leave-pop"><summary className="btn ghost">{t("Launch plan")}</summary>
+              <div className="addpop-body">
+                <Form action={launchPlanAction} submit={t("Launch")}>
+                  <input type="hidden" name="employeeId" value={emp.id} />
+                  <label>{t("Plan")}<select name="planId" defaultValue={plans.find((p) => p.kind === (emp.state === "left" ? "offboarding" : "onboarding"))?.id}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.steps.length})</option>)}</select></label>
+                  <p className="muted">{t("Each step becomes a planned activity on this record.")}</p>
+                </Form>
+              </div>
+            </details>
+          )}
+          {canEdit && emp.state === "left" && <Form action={employeeStateAction} submit={t("Mark as working here")} className="">{idField}<input type="hidden" name="state" value="active" /></Form>}
+          {canDelete && <RowMenu><Form action={deleteEmployeeAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
+        </div>{emp.state === "left" && <span className="badge" title={emp.departure_note ?? undefined}>{t("Left")}{emp.left_on ? ` ${emp.left_on}` : ""}{emp.departure_reason_name ? ` · ${emp.departure_reason_name}` : ""}</span>}</div>
       </ControlPanel>
-      <StatButtons always stats={[{ label: t("Direct reports"), count: emp.reports, href: `/hr?f=state%3Aactive` }, ...(bal.filter((b) => b.needs_allocation).map((b) => ({ label: b.type_name, count: b.remaining, href: "/hr/leave" })))]} />
-      <p className="lead">{emp.number}{emp.job_name ? ` · ${emp.job_name}` : ""}{emp.department_name ? ` · ${emp.department_name}` : ""}{emp.manager_name ? ` · ${t("reports to {name}", { name: emp.manager_name })}` : ""}</p>
+      <StatButtons always stats={[{ label: t("Documents"), count: docs, href: "#documents" }, { label: t("Direct reports"), count: emp.reports, href: `/hr?s=${encodeURIComponent(`manager:${emp.name}`)}` }, { label: t("Skills"), count: mySkills.length, href: "#skills" }, { label: t("Time off"), count: recent.total, href: "/hr/leave" }, ...appStats, ...(bal.filter((b) => b.needs_allocation).map((b) => ({ label: b.type_name, count: b.remaining, href: "/hr/leave" })))]} />
       <div className="rec">
         <div>
-          {canEdit ? <div className="card"><EmployeeForm action={saveEmployeeAction} employee={emp} departments={departments} jobs={jobs} people={people.rows.map((p) => ({ id: p.id, name: p.name }))} accounts={accounts} submit={t("Save")} /></div> : (
-            <div className="card"><dl className="facts"><div><dt>{t("Work email")}</dt><dd>{emp.work_email ?? "—"}</dd></div><div><dt>{t("Work phone")}</dt><dd>{emp.work_phone ?? "—"}</dd></div><div><dt>{t("Hire date")}</dt><dd>{emp.hire_date ?? "—"}</dd></div></dl></div>
-          )}
-          <h2>{t("Skills")}</h2>
-          <div className="card">
-            <div className="chips" style={{ marginBottom: 8 }}>{mySkills.map((k) => <span className="chip" key={k.skill_id}>{k.name} {"★".repeat(k.level)}{"☆".repeat(5 - k.level)}</span>)}{mySkills.length === 0 && <span className="muted">{t("No skills recorded.")}</span>}</div>
-            {canEdit && allSkills.length > 0 && (
-              <Form action={setEmployeeSkillAction} submit={t("Save")} className="inline-row">
-                <input type="hidden" name="employeeId" value={emp.id} />
-                <select name="skillId" required aria-label={t("Skill")}><option value="" />{allSkills.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
-                <select name="level" defaultValue="3" aria-label={t("Level")}><option value="1">1 ★</option><option value="2">2 ★★</option><option value="3">3 ★★★</option><option value="4">4 ★★★★</option><option value="5">5 ★★★★★</option><option value="0">{t("Remove this skill")}</option></select>
-              </Form>
-            )}
-          </div>
-          {resume && (
-            <>
-              <h2>{t("Resume")}</h2>
-              <div className="card">
-                {(["experience", "education", "certificate"] as const).map((kind) => {
-                  const rows = resume.filter((r) => r.kind === kind);
-                  return rows.length > 0 && (
-                    <div key={kind} style={{ marginBottom: 8 }}>
-                      <b>{{ experience: t("Experience"), education: t("Education"), certificate: t("Certificates") }[kind]}</b>
-                      <ul className="plain">{rows.map((r) => (
-                        <li key={r.id}>{r.title}{r.organisation ? ` · ${r.organisation}` : ""}{r.date_from || r.date_to ? <span className="muted"> · {r.date_from?.slice(0, 7) ?? "…"} – {r.date_to?.slice(0, 7) ?? t("now")}</span> : null}{r.description ? <div className="muted">{r.description}</div> : null}
-                          {canEdit && <form action={removeResumeLineAction} style={{ display: "inline" }}><input type="hidden" name="id" value={r.id} /><button className="btn ghost small" aria-label={t("Remove")} title={t("Remove")}>×</button></form>}</li>
-                      ))}</ul>
-                    </div>
-                  );
-                })}
-                {resume.length === 0 && <p className="muted">{t("Nothing on the resume yet.")}</p>}
-                {canEdit && (
-                  <details><summary>{t("Add to the resume")}</summary>
-                    <Form action={addResumeLineAction} submit={t("Add")}>
-                      <input type="hidden" name="employeeId" value={emp.id} />
-                      <label>{t("Kind")}<select name="kind"><option value="experience">{t("Experience")}</option><option value="education">{t("Education")}</option><option value="certificate">{t("Certificates")}</option></select></label>
-                      <label>{t("Title")}<input name="title" required maxLength={160} /></label>
-                      <label>{t("Where")}<input name="organisation" maxLength={160} /></label>
-                      <label>{t("From")}<input type="date" name="dateFrom" /></label>
-                      <label>{t("To")}<input type="date" name="dateTo" /></label>
-                      <label>{t("Notes")}<textarea name="description" rows={2} maxLength={1000} /></label>
-                    </Form>
-                  </details>
-                )}
-              </div>
-            </>
-          )}
-          {priv && (
-            <>
-              <h2>{t("Private details")}</h2>
-              <p className="muted">{t("Only this person and HR can see this.")}</p>
-              <div className="card"><Form action={savePrivateAction} submit={t("Save")}>
-                <input type="hidden" name="id" value={emp.id} />
-                <label>{t("Birthday")}<input name="birthday" type="date" defaultValue={priv.birthday ?? ""} /></label>
-                <label>{t("Personal email")}<input name="privateEmail" defaultValue={priv.private_email ?? ""} /></label>
-                <label>{t("Personal phone")}<input name="privatePhone" defaultValue={priv.private_phone ?? ""} /></label>
-                <label>{t("Address")}<input name="address" defaultValue={priv.address ?? ""} /></label>
-                <label>{t("National ID")}<input name="nationalId" defaultValue={priv.national_id ?? ""} /></label>
-                <label>{t("Bank account")}<input name="bankAccount" defaultValue={priv.bank_account ?? ""} /></label>
-                <label>{t("Emergency contact")}<input name="emergencyName" defaultValue={priv.emergency_name ?? ""} /></label>
-                <label>{t("Emergency phone")}<input name="emergencyPhone" defaultValue={priv.emergency_phone ?? ""} /></label>
-              </Form></div>
-            </>
-          )}
+          <ProfileShell
+            action={saveEmployeeAction} canEdit={canEdit} initialPhoto={emp.photo} name={emp.name} submit={t("Save")}
+            tabs={[{ key: "work", label: t("Work") }, { key: "resume", label: t("Resume") }, ...(priv ? [{ key: "personal", label: t("Personal") }] : []), { key: "settings", label: t("Settings") }]}
+            header={<><input type="hidden" name="id" value={emp.id} /><ProfileHeader employee={emp} /></>}
+            after={<ResumePanel employeeId={emp.id} canEdit={canEdit} resume={resume ?? []} mySkills={mySkills} allSkills={allSkills} />}
+          >
+            <ProfilePanels employee={emp} priv={priv} departments={departments} jobs={jobs} people={people.rows.map((p) => ({ id: p.id, name: p.name }))} accounts={accounts} locations={locations} types={types} ancestors={ancestors} reports={reports.map((r) => ({ id: r.id, name: r.name, job_title: r.job_title, job_name: r.job_name, photo: r.photo }))} />
+          </ProfileShell>
           {recent.rows.length > 0 && (
             <>
               <h2>{t("Time off")}</h2>

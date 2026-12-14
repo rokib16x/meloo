@@ -9,6 +9,7 @@ import { parseSearch, searchHref, type SearchSpec } from "../ui/kit/search";
 import { KanbanDnd } from "../ui/kit/kanban-dnd";
 import { QuickAdd, StarPick } from "../ui/kit/quick-add";
 import { dragStageAction, moveStageAction, quickDealAction, setPriorityAction } from "./actions";
+import { groupDigits } from "../ui/format";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
@@ -57,7 +58,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       <article className="kcard lead" key={l.id} data-card={canAdd ? l.id : undefined} draggable={canAdd}>
         <Link href={`/crm/leads/${l.id}`}><b>{l.name}</b></Link>
         {l.contact_display && <span>{l.contact_display}</span>}
-        <span className="amt">{l.expected_revenue}</span>
+        <span className="amt">{groupDigits(l.expected_revenue)}</span>
         <span className="muted">{l.probability}% · <StarPick id={l.id} value={l.priority} action={setPriorityAction} disabled={!canAdd} /></span>
         {l.tags.length > 0 && <span className="tags">{l.tags.map((x) => <i className="chip" key={x}>{x}</i>)}</span>}
         <span className="muted">{l.owner_name ?? t("Unassigned")}{l.expected_close ? ` · ${l.expected_close}` : ""}</span>
@@ -98,12 +99,12 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
       {state.view === "kanban" && (
         <KanbanDnd move={dragStageAction}>
           {board.filter((c) => !state.filters.some((f) => f.startsWith("state:")) || true).map((c) => (
-            <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id}>
-              <header><b>{c.stage.name}</b><span>{c.count} · {c.revenue}</span>{canAdd && <QuickAdd action={quickDealAction} fields={{ stageId: c.stage.id }} placeholder={t("Deal name")} extra={<input name="contactName" placeholder={t("Contact")} aria-label={t("Contact")} />} />}</header>
+            <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id} data-color={c.stage.color ?? undefined}>
+              <header><b>{c.stage.name} <span className="muted">({c.count})</span></b><span className="num">{groupDigits(c.revenue)}</span>{canAdd && <QuickAdd action={quickDealAction} fields={{ stageId: c.stage.id }} placeholder={t("Deal name")} extra={<input name="contactName" placeholder={t("Contact")} aria-label={t("Contact")} />} />}</header>
               {c.count > 0 && (() => { const m = dueMix(c.leads); return <div className="kprog" title={t("{late} late, {soon} due this week", { late: m.bad, soon: m.warn })}>{(["ok", "warn", "bad"] as const).map((k) => m[k] > 0 && <i key={k} className={k} style={{ width: `${(m[k] / c.leads.length) * 100}%` }} />)}</div>; })()}
               {c.leads.map((l, i) => card(l, i, board))}
               {c.count === 0 && <p className="muted">{t("Nothing here.")}</p>}
-              {c.count > 0 && <span className="muted">{t("Forecast")}: {c.weighted}</span>}
+              {c.count > 0 && <span className="muted">{t("Forecast")}: {groupDigits(c.weighted)}</span>}
             </section>
           ))}
         </KanbanDnd>
@@ -121,7 +122,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   <td>{l.kind === "lead" ? <span className="badge info">{t("Lead")}</span> : l.stage_name}</td>
                   <td>{l.owner_name ?? ""}</td>
                   <td>{l.expected_close ?? ""}</td>
-                  <td className="num" style={{ textAlign: "right" }}>{l.expected_revenue}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{groupDigits(l.expected_revenue)}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.probability)}</td>
                   <td className="num" style={{ textAlign: "right" }}>{l.score || ""}</td>
                 </tr>

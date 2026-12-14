@@ -3,6 +3,7 @@ import { listTrips } from "@modules/fleet/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function TripsPage() {
   const canAdd = await userCan(s, "fleet.trip", "create");
   return (
     <main>
-      <h1>{t("Trips")}</h1>
+      <ControlPanel crumbs={[{ label: t("Trips") }]} />
       {canAdd && <p><Link className="btn" href="/fleet/trips/new">{t("Plan a trip")}</Link></p>}
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Trip")}</th><th>{t("Date")}</th><th>{t("Van")}</th><th>{t("Client")}</th><th>{t("Route")}</th><th style={{ textAlign: "right" }}>{t("Price")}</th><th style={{ textAlign: "right" }}>{t("Costs")}</th><th style={{ textAlign: "right" }}>{t("Crew")}</th><th>{t("Status")}</th></tr></thead>

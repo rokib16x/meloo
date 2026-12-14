@@ -17,7 +17,7 @@ export default async function QualityPage({ searchParams }: { searchParams: Prom
   const show = sp.show === "all" ? "all" : "open";
   const [stats, list, canDo, canAccept] = await orNotFound(Promise.all([qualityStats(s), listChecks(s, { blocking: show === "open", pageSize: 100 }), userCan(s, "quality.check", "write"), userCan(s, "quality.check", "accept")]));
   return (
-    <main style={{ maxWidth: 980 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Quality") }]} />
       <KpiStrip items={[
         { label: t("To do"), value: String(stats.todo), href: "/quality", tone: stats.todo ? "warn" : undefined },

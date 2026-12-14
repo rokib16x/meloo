@@ -5,6 +5,8 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { addCategoryAction, addUnitAction, deleteCategoryAction } from "../actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ export default async function UnitsPage() {
   return (
     <main>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">{t("← Products")}</Link></nav>
-      <h1>{t("Units and categories")}</h1>
+      <ControlPanel crumbs={[{ label: t("Units and categories") }]} />
 
       <h2>{t("Units")}</h2>
       <p className="muted">{t("Units of the same kind convert exactly into each other. The base unit of each kind is 1.")}</p>
@@ -36,7 +38,7 @@ export default async function UnitsPage() {
         </table>
       </div>
       {canEdit && (
-        <div className="card" style={{ maxWidth: 480, marginTop: 16 }}>
+        <AddDialog title={t("Add unit")} trigger={t("New")} where="top">
           <Form action={addUnitAction} submit={t("Add unit")}>
             <label>
               {t("Kind")}
@@ -55,7 +57,7 @@ export default async function UnitsPage() {
               <input name="ratio" inputMode="decimal" required placeholder="10" />
             </label>
           </Form>
-        </div>
+        </AddDialog>
       )}
 
       <h2>{t("Product categories")}</h2>

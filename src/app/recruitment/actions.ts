@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createApplicant, createOpening, deleteApplicant, deleteOpening, deleteStage, hireApplicant, moveApplicant, refuseApplicant, reopenApplicant, saveStage, setOpeningState, updateApplicant, updateOpening } from "@modules/recruitment/service";
+import { createApplicant, createOpening, deleteApplicant, deleteOpening, deleteRefuseReason, deleteStage, hireApplicant, moveApplicant, refuseApplicant, reopenApplicant, saveRefuseReason, saveStage, setKanbanState, setOpeningState, toggleFavorite, updateApplicant, updateOpening, type KanbanState } from "@modules/recruitment/service";
+import { runBulk } from "../ui/bulk";
 import { addInterview, makeOffer, removeInterview, setOfferState, withdrawOffer } from "@modules/recruitment/interviews";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
@@ -22,7 +23,10 @@ async function run(work: () => Promise<unknown>, ok: string): Promise<Result> {
   return { ok: true, message: ok };
 }
 
-const applicantFields = (f: FormData) => ({ openingId: str(f, "openingId"), name: str(f, "name"), email: str(f, "email"), phone: str(f, "phone"), source: str(f, "source"), notes: str(f, "notes"), priority: Number(str(f, "priority") || 0), expectedSalary: str(f, "expectedSalary") });
+const applicantFields = (f: FormData) => ({
+  openingId: str(f, "openingId"), name: str(f, "name"), email: str(f, "email"), phone: str(f, "phone"), source: str(f, "source"), notes: str(f, "notes"), priority: Number(str(f, "priority") || 0), expectedSalary: str(f, "expectedSalary"),
+  ...(f.has("recruiterId") ? { recruiterId: str(f, "recruiterId"), tags: str(f, "tags"), linkedin: str(f, "linkedin"), degree: str(f, "degree"), availability: str(f, "availability"), proposedSalary: str(f, "proposedSalary") } : {}),
+});
 
 export async function createApplicantAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
@@ -48,7 +52,7 @@ export async function moveApplicantAction(f: FormData): Promise<void> {
 export async function refuseApplicantAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => refuseApplicant(s, str(f, "id"), str(f, "reason")), t("Refused."));
+  return run(() => refuseApplicant(s, str(f, "id"), str(f, "reason"), { reasonId: str(f, "reasonId") || undefined }), t("Refused."));
 }
 export async function reopenApplicantAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
@@ -69,7 +73,10 @@ export async function deleteApplicantAction(_p: Result, f: FormData): Promise<Re
 export async function saveOpeningAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  const body = { name: str(f, "name"), jobId: str(f, "jobId"), departmentId: str(f, "departmentId"), recruiterId: str(f, "recruiterId"), positions: Number(str(f, "positions") || 1), description: str(f, "description") };
+  const body = {
+    name: str(f, "name"), jobId: str(f, "jobId"), departmentId: str(f, "departmentId"), recruiterId: str(f, "recruiterId"), positions: Number(str(f, "positions") || 1), description: str(f, "description"),
+    ...(f.has("tags") ? { tags: str(f, "tags"), salaryMin: str(f, "salaryMin"), salaryMax: str(f, "salaryMax"), isPublished: f.get("isPublished") === "on" } : {}),
+  };
   return run(() => (str(f, "id") ? updateOpening(s, str(f, "id"), body) : createOpening(s, body)), t("Saved."));
 }
 export async function setOpeningStateAction(_p: Result, f: FormData): Promise<Result> {
@@ -85,7 +92,7 @@ export async function deleteOpeningAction(_p: Result, f: FormData): Promise<Resu
 export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, isHired: f.get("isHired") === "on" }), t("Saved."));
+  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, isHired: f.get("isHired") === "on", color: str(f, "color") }), t("Saved."));
 }
 export async function deleteStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
@@ -129,4 +136,34 @@ export async function withdrawOfferAction(_p: Result, f: FormData): Promise<Resu
   const s = await requireSession();
   const t = await getT();
   return run(() => withdrawOffer(s, str(f, "id")), t("Offer withdrawn."));
+}
+
+/** The star on a job position card. */
+export async function toggleFavoriteAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  await toggleFavorite(s, str(f, "id")).catch(() => undefined);
+  revalidatePath("/recruitment", "layout");
+}
+/** The dot on an applicant card: in progress, ready, waiting, blocked. */
+export async function setKanbanStateAction(f: FormData): Promise<void> {
+  const s = await requireSession();
+  const k = str(f, "state");
+  if (["normal", "done", "waiting", "blocked"].includes(k)) await setKanbanState(s, str(f, "id"), k as KanbanState).catch(() => undefined);
+  revalidatePath("/recruitment", "layout");
+}
+export async function refuseApplicantBulk(reasonId: string, ids: string[]): Promise<Result> {
+  const s = await requireSession();
+  const r = await runBulk(ids, (id) => refuseApplicant(s, id, "", { reasonId }));
+  revalidatePath("/recruitment", "layout");
+  return r;
+}
+export async function saveRefuseReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveRefuseReason(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, isActive: str(f, "id") ? f.get("isActive") === "on" : undefined }), t("Saved."));
+}
+export async function deleteRefuseReasonAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteRefuseReason(s, str(f, "id")), t("Deleted."));
 }

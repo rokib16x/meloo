@@ -6,6 +6,7 @@ import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { deletePageAction, savePageAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,9 @@ export default async function PageEditor({ params }: { params: Promise<{ id: str
   if (!p) notFound();
   const [canWrite, canDelete] = await Promise.all([userCan(s, "website.page", "write"), userCan(s, "website.page", "delete")]);
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Website"), href: "/website" }, { label: p.title }]}>
-        <div className="rec-head no-print"><div className="toolbar">{canDelete && <Form action={deletePageAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={p.id} /></Form>}</div></div>
+        <div className="rec-head no-print"><div className="toolbar">{canDelete && <RowMenu><Form action={deletePageAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={p.id} /></Form></RowMenu>}</div></div>
       </ControlPanel>
       {canWrite && <div className="card"><Form action={savePageAction} submit={t("Save")}>
         <input type="hidden" name="id" value={p.id} />

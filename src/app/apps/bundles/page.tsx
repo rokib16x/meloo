@@ -6,6 +6,7 @@ import { requireSession, userHasGroup } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { AppIcon } from "../../ui/icons";
 import { applyBundleAction } from "./actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function Bundles({ searchParams }: { searchParams: Promise<
   const s = await requireSession();
   const t = await getT();
   if (!(await userHasGroup(s, "base.apps_admin"))) {
-    return <main><h1>{t("Set up your business")}</h1><p className="badge bad msg">{t("You don't have permission to manage apps. Ask an administrator for the “Manage apps” permission.")}</p></main>;
+    return <main><ControlPanel crumbs={[{ label: t("Set up your business") }]} /><p className="badge bad msg">{t("You don't have permission to manage apps. Ask an administrator for the “Manage apps” permission.")}</p></main>;
   }
   const plans = new Map(await Promise.all(BUNDLES.map(async (b) => [b.id, await planBundle(s.tenantId, b.id)] as const)));
   const applied = new Map((await appliedBundles(s.tenantId)).map((a) => [a.bundle, a]));

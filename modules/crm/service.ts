@@ -16,7 +16,7 @@ const REASON = "crm.lost_reason";
 const TAG = "crm.tag";
 const TEAM = "crm.team";
 
-export interface Stage { id: string; name: string; seq: number; probability: string }
+export interface Stage { id: string; name: string; seq: number; probability: string; color: string | null }
 export interface LostReason { id: string; name: string; is_active: boolean }
 export interface Tag { id: string; name: string }
 export interface Team { id: string; name: string; leader_id: string | null; is_active: boolean }
@@ -97,19 +97,19 @@ const friendly = (err: unknown): never => {
 export const listStages = (ctx: Ctx) =>
   withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, STAGE, "read");
-    return (await tx.query("SELECT id, name, seq, probability::text FROM crm_stage ORDER BY seq, name")).rows as Stage[];
+    return (await tx.query("SELECT id, name, seq, probability::text, color FROM crm_stage ORDER BY seq, name")).rows as Stage[];
   });
 
-export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; probability?: string | number }): Promise<Stage> {
-  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(80), seq: z.number().int().min(0).max(10000).optional(), probability: pct.optional() }), input, UserError);
+export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; probability?: string | number; color?: string | null }): Promise<Stage> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(80), seq: z.number().int().min(0).max(10000).optional(), probability: pct.optional(), color: z.preprocess((v) => (v === "" ? null : v), z.enum(["primary", "info", "ok", "warn", "bad", "accent", "neutral"]).nullable()).optional() }), input, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
-    const vals = { name: d.name, ...(d.seq !== undefined ? { seq: d.seq } : {}), ...(d.probability !== undefined ? { probability: d.probability } : {}) };
+    const vals = { name: d.name, ...(d.seq !== undefined ? { seq: d.seq } : {}), ...(d.probability !== undefined ? { probability: d.probability } : {}), ...(d.color !== undefined ? { color: d.color } : {}) };
     if (d.id) await updateRow(tx, ctx, catalogue, STAGE, d.id, vals);
     else {
       const next = (await tx.query("SELECT COALESCE(max(seq), 0) + 10 AS n FROM crm_stage")).rows[0].n;
       d.id = ((await insertRow<{ id: string }>(tx, ctx, catalogue, STAGE, { seq: next, ...vals })) as { id: string }).id;
     }
-    return (await tx.query("SELECT id, name, seq, probability::text FROM crm_stage WHERE id = $1", [d.id])).rows[0] as Stage;
+    return (await tx.query("SELECT id, name, seq, probability::text, color FROM crm_stage WHERE id = $1", [d.id])).rows[0] as Stage;
   }).catch(friendly);
 }
 
@@ -163,12 +163,12 @@ export const deleteTeam = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx
 // ---------------------------------------------------------------- leads
 
 async function firstStage(tx: Tx): Promise<Stage> {
-  const s = (await tx.query("SELECT id, name, seq, probability::text FROM crm_stage ORDER BY seq, name LIMIT 1")).rows[0] as Stage | undefined;
+  const s = (await tx.query("SELECT id, name, seq, probability::text, color FROM crm_stage ORDER BY seq, name LIMIT 1")).rows[0] as Stage | undefined;
   if (!s) throw new UserError("Add a pipeline stage first (CRM → Setup).");
   return s;
 }
 async function stageById(tx: Tx, id: string): Promise<Stage> {
-  const s = (await tx.query("SELECT id, name, seq, probability::text FROM crm_stage WHERE id = $1", [id])).rows[0] as Stage | undefined;
+  const s = (await tx.query("SELECT id, name, seq, probability::text, color FROM crm_stage WHERE id = $1", [id])).rows[0] as Stage | undefined;
   if (!s) throw new UserError("That stage doesn't exist.");
   return s;
 }
@@ -374,7 +374,7 @@ export async function pipelineBoard(ctx: Ctx, f: LeadFilter = {}): Promise<Board
     const params: unknown[] = [...scope.params];
     const w = where({ ...f, kind: "opportunity", states: ["open"] }, ctx, "TRUE", params);
     const src = `(SELECT * FROM crm_lead WHERE ${scope.sql}) l ${JOINS}`;
-    const stages = (await tx.query("SELECT id, name, seq, probability::text FROM crm_stage ORDER BY seq, name")).rows as Stage[];
+    const stages = (await tx.query("SELECT id, name, seq, probability::text, color FROM crm_stage ORDER BY seq, name")).rows as Stage[];
     const sums = await tx.query(`SELECT l.stage_id, count(*)::int AS n, COALESCE(sum(l.expected_revenue), 0)::numeric(20,2)::text AS revenue, COALESCE(sum(round(l.expected_revenue * l.probability / 100, 2)), 0)::numeric(20,2)::text AS weighted FROM ${src} WHERE ${w} GROUP BY l.stage_id`, params);
     const cards = await tx.query(`${SELECT} FROM ${src} WHERE ${w} ORDER BY l.priority DESC, l.expected_revenue DESC, l.id LIMIT 500`, params);
     return stages.map((stage) => {

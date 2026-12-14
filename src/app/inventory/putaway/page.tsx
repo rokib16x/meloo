@@ -6,6 +6,8 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { deletePutawayAction, addPutawayAction } from "../actions";
+import { DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,15 +17,15 @@ export default async function PutawayPage() {
   const [rules, canEdit, locations, { rows: products }, categories] = await orNotFound(Promise.all([listPutawayRules(s), userCan(s, "inventory.putaway", "create"), listLocations(s), listProducts(s, { pageSize: 500 }), listCategories(s)]));
   const places = locations.filter((l) => l.kind === "internal" && l.is_active);
   return (
-    <main style={{ maxWidth: 860 }}>
-      <h1>{t("Putaway rules")}</h1>
+    <main>
+      <ControlPanel crumbs={[{ label: t("Putaway rules") }]} />
       <p className="lead">{t("Goods received at one place are sent on to the right shelf or room. A rule for a product wins over one for its category, which wins over one for everything.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Received at")}</th><th>{t("What")}</th><th>{t("Goes to")}</th><th /></tr></thead>
         <tbody>
           {rules.map((r) => (
             <tr key={r.id}><td>{r.from_name}</td><td>{r.product_name ?? (r.category_name ? `${t("Category")}: ${r.category_name}` : t("Everything"))}</td><td>{r.to_name}</td>
-              <td>{canEdit && <form action={deletePutawayAction}><input type="hidden" name="id" value={r.id} /><button className="btn ghost small" type="submit">{t("Delete")}</button></form>}</td></tr>
+              <td>{canEdit && <RowMenu><DeleteForm action={deletePutawayAction} label={t("Delete")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={r.id} /></DeleteForm></RowMenu>}</td></tr>
           ))}
           {rules.length === 0 && <tr><td colSpan={4} className="muted">{t("No rules yet.")}</td></tr>}
         </tbody>

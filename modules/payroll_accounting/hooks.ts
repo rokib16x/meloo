@@ -26,10 +26,10 @@ onEvent<Paid>("payroll.run.paid", "payroll_accounting", async (tx, ctx, p) => {
   const owed = s.crew_payable;
   if (!owed) throw new UserError("The staff payable account isn't set. Check Accounting settings.");
   const j = p.journalId
-    ? (await tx.query("SELECT code, kind FROM journal WHERE id = $1 AND is_active", [p.journalId])).rows[0]
-    : (await tx.query("SELECT code, kind FROM journal WHERE kind = 'bank' AND is_active ORDER BY code LIMIT 1")).rows[0];
+    ? (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE id = $1 AND is_active", [p.journalId])).rows[0]
+    : (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE kind = 'bank' AND is_active ORDER BY code LIMIT 1")).rows[0];
   if (!j || (j.kind !== "bank" && j.kind !== "cash")) throw new UserError("Choose a bank or cash journal to pay from.");
-  const money = j.kind === "bank" ? s.bank : s.cash;
+  const money = j.default_account_id ?? (j.kind === "bank" ? s.bank : s.cash);
   if (!money) throw new UserError("The bank or cash account isn't set. Check Accounting settings.");
   const entry = await postSystemEntryTx(tx, ctx, {
     journalCode: j.code, outletId: await rootOutletId(tx), date: p.date, ref: p.number, narration: `Salaries paid for ${p.number}`, sourceType: "payroll_payment", sourceId: p.runId,

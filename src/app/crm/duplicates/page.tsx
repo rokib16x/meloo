@@ -14,7 +14,7 @@ export default async function DuplicatesPage() {
   const t = await getT();
   const [groups, canMerge] = await orNotFound(Promise.all([duplicateGroups(s), userCan(s, "crm.lead", "merge")]));
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Pipeline"), href: "/crm" }, { label: t("Duplicate leads") }]} />
       <p className="lead">{t("Open leads that share an email address or a phone number. Choose the one to keep; the others are merged into it.")}</p>
       {groups.length === 0 && <p className="muted">{t("No duplicates found.")}</p>}

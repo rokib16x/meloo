@@ -10,6 +10,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { createContractAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function NewContract() {
   return (
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/coldstorage">{t("← Contracts")}</Link></nav>
-      <h1>{t("New storage contract")}</h1>
+      <ControlPanel crumbs={[{ label: t("New storage contract") }]} />
       <div className="card">
         <Form action={createContractAction} submit={t("Create contract")}>
           <label>{t("Client")}<select name="clientId">{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

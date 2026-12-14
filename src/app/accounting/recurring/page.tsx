@@ -7,6 +7,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { createRecurringAction, toggleRecurringAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -21,7 +22,7 @@ export default async function Recurring() {
   const [accounts, journals, outlets] = canEdit ? await Promise.all([listAccounts(s), listJournals(s), outletChoices(s, catalogue, "accounting.move", "create")]) : [[], [], []];
   return (
     <main>
-      <h1>{t("Recurring entries")}</h1>
+      <ControlPanel crumbs={[{ label: t("Recurring entries") }]} />
       <p className="lead">{t("An entry that repeats (rent, a subscription, a monthly accrual). Meloo creates it on each date, as a draft for you to check or already posted. If a period is locked it waits and tells you why.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Name")}</th><th>{t("Every")}</th><th style={right}>{t("Amount")}</th><th>{t("Next")}</th><th>{t("Kind")}</th><th /></tr></thead>

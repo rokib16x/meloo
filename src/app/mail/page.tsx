@@ -5,6 +5,7 @@ import { orNotFound, userCan } from "../ui/can";
 import { Form } from "../ui/form";
 import { ControlPanel } from "../ui/kit/control-panel";
 import { createAliasAction, deleteAliasAction, renewAliasAction, toggleAliasAction } from "./actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function InboundMailPage() {
   const tone = { created: "ok", replied: "info", ignored: "", failed: "bad" } as Record<string, string>;
   const label = { created: t("Created"), replied: t("Added to a ticket"), ignored: t("Ignored"), failed: t("Failed") } as Record<string, string>;
   return (
-    <main style={{ maxWidth: 940 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Inbound mail") }]} />
       <p className="lead">{t("Turn email into tickets and leads. Make an address here, then set your mail service (Postmark, Mailgun, SendGrid, or a forwarder) to post what it receives to the web address shown. A reply that carries a ticket number in its subject is added to that ticket.")}</p>
       <h2>{t("Addresses")}</h2>
@@ -27,11 +28,9 @@ export default async function InboundMailPage() {
               <td>{a.name}</td><td>{a.target === "ticket" ? t("A helpdesk ticket") : t("A CRM lead")}</td><td className="num" style={{ textAlign: "right" }}>{a.received}</td><td>{a.last_received_at ? a.last_received_at.slice(0, 16) : "—"}</td>
               <td><span className={`badge ${a.is_active ? "ok" : ""}`}>{a.is_active ? t("On") : t("Off")}</span></td>
               <td>{canEdit && (
-                <span className="inline-row">
-                  <Form action={toggleAliasAction} submit={a.is_active ? t("Turn off") : t("Turn on")} className=""><input type="hidden" name="id" value={a.id} /><input type="hidden" name="active" value={a.is_active ? "0" : "1"} /></Form>
-                  <Form action={renewAliasAction} submit={t("New address")} className=""><input type="hidden" name="id" value={a.id} /></Form>
-                  <Form action={deleteAliasAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={a.id} /></Form>
-                </span>
+                <RowMenu>
+                  <Form action={deleteAliasAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={a.id} /></Form>
+                </RowMenu>
               )}</td>
             </tr>
           ))}
@@ -39,12 +38,12 @@ export default async function InboundMailPage() {
         </tbody>
       </table></div>
       {canEdit && (
-        <div className="card" style={{ maxWidth: 520, marginTop: 12 }}>
+        <AddDialog title={t("Make an address")} trigger={t("New")} where="top">
           <Form action={createAliasAction} submit={t("Make an address")}>
             <label>{t("Name")}<input name="name" required maxLength={80} placeholder="support" /></label>
             <label>{t("What a message becomes")}<select name="target"><option value="ticket">{t("A helpdesk ticket")}</option><option value="lead">{t("A CRM lead")}</option></select></label>
           </Form>
-        </div>
+        </AddDialog>
       )}
       <h2>{t("What arrived")}</h2>
       <div className="scroll"><table className="data">

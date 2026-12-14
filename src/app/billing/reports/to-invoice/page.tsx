@@ -16,7 +16,7 @@ export default async function ToInvoicePage() {
   const r = on ? await orNotFound(salesToInvoice(s)) : { rows: [], total: "0.00" };
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Invoicing"), href: "/billing" }, { label: t("Delivered, not invoiced") }]} />
       <p className="muted">{t("Confirmed sales orders with goods delivered that have not been invoiced yet. Amounts are before tax: what could be invoiced today.")}</p>
       <div className="scroll"><table className="data">

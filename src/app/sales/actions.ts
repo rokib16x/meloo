@@ -10,6 +10,7 @@ import { deleteCommissionPlan, saveCommissionPlan } from "@modules/sales/commiss
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
+import { runBulk } from "../ui/bulk";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const isRedirect = (e: unknown) => (e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT");
@@ -62,6 +63,13 @@ export async function confirmOrderAction(_p: Result, f: FormData) {
   const s = await requireSession();
   const t = await getT();
   return run(() => confirmSalesOrder(s, str(f, "id")), t("Order confirmed."));
+}
+/** Confirm every ticked quote; each goes through the same checks as its own Confirm button. */
+export async function confirmOrdersBulk(ids: string[]): Promise<Result> {
+  const s = await requireSession();
+  const r = await runBulk(ids, (id) => confirmSalesOrder(s, id));
+  revalidatePath("/sales", "layout");
+  return r;
 }
 export async function cancelOrderAction(_p: Result, f: FormData) {
   const s = await requireSession();

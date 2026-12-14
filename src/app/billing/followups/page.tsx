@@ -3,6 +3,7 @@ import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { sendFollowupAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -15,7 +16,7 @@ export default async function Followups({ searchParams }: { searchParams: Promis
   const canSend = await userCan(s, "billing.invoice", "write");
   return (
     <main>
-      <h1>{t("Follow-ups")}</h1>
+      <ControlPanel crumbs={[{ label: t("Follow-ups") }]} />
       <p className="lead">{t("Customers with invoices past their due date. A reminder goes out by email, and gets firmer the later the oldest invoice is. Nobody is reminded twice in a week.")}</p>
       {sp.error && <p role="alert" className="badge bad msg">{sp.error}</p>}
       {sp.sent && <p role="status" className="badge ok msg">{t("Reminder queued. See Settings → Outbox if no mail server is set up yet.")}</p>}

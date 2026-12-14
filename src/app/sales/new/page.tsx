@@ -24,7 +24,7 @@ export default async function NewQuote() {
     userCan(s, "sales.order", "discount"),
   ]);
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href="/sales">← {t("Quotes and orders")}</Link></nav>
       <h1>{t("New quote")}</h1>
       {customers.length === 0 ? <p className="note">{t("Add a customer in Contacts first.")}</p> : (

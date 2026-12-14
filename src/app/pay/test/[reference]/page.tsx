@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { availableProviders } from "@modules/payments_online/providers";
 import { finishTestPayment } from "@modules/payments_online/service";
 import { getT } from "@/i18n/server";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function TestPayPage({ params }: { params: Promise<{ refere
   }
   return (
     <main style={{ maxWidth: 480 }}>
-      <h1>{t("Test payment")}</h1>
+      <ControlPanel crumbs={[{ label: t("Test payment") }]} />
       <p className="lead">{t("No real money moves here. Choose what happens.")}</p>
       <form action={finish} className="card" style={{ display: "grid", gap: 8 }}>
         <button className="btn" name="result" value="done">{t("Pay")}</button>

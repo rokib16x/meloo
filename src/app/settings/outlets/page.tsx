@@ -4,6 +4,7 @@ import { listOutlets } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { createOutletAction } from "../actions";
 import { getT } from "@/i18n/server";
+import { AddDialog } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export default async function OutletsPage() {
       {canEdit && (
         <>
           <h2>{t("Add a place")}</h2>
-          <div className="card" style={{ maxWidth: 520 }}>
+          <AddDialog title={t("Add")} trigger={t("New")} where="top">
             <Form action={createOutletAction} submit={t("Add")}>
               <label>
                 {t("Name")}
@@ -76,7 +77,7 @@ export default async function OutletsPage() {
                 <input name="code" maxLength={12} />
               </label>
             </Form>
-          </div>
+          </AddDialog>
         </>
       )}
     </main>

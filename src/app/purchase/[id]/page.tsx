@@ -18,6 +18,7 @@ import { userCan } from "../../ui/can";
 import { billOrderAction } from "../../billing/actions";
 import { cancelOrderAction, confirmOrderAction, createReceiptAction, deleteOrderAction, deleteReceiptAction, validateReceiptAction } from "../actions";
 import { OrderForm } from "../order-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const remaining = order.lines.filter((l) => l.kind === "goods" && Number(l.qty) > Number(l.qty_received));
 
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <PageHeader printable back={{ href: "/purchase", label: t("Purchase orders") }} title={order.number} sub={<>{order.supplier_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</>}
         status={<StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "confirmed", label: t("Ordered") }, { key: "received", label: t("Received") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />} />
 
@@ -70,8 +71,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
       <div className="toolbar">
         {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-        {isDraft && <Form action={deleteOrderAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+        {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className="" tone="ghost"><input type="hidden" name="id" value={order.id} /></Form>}
+        {isDraft && <RowMenu><Form action={deleteOrderAction} submit={t("Delete draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={order.id} /></Form></RowMenu>}
         {canBill && (
           <Form action={billOrderAction} submit={t("Create bill for what was received")} className="">
             <input type="hidden" name="orderId" value={order.id} />
@@ -124,7 +125,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
               {r.status === "draft" && (
                 <div className="toolbar">
                   <Form action={validateReceiptAction} submit={t("Validate: goods are in")} className=""><input type="hidden" name="id" value={r.id} /></Form>
-                  <Form action={deleteReceiptAction} submit={t("Discard draft")} className=""><input type="hidden" name="id" value={r.id} /></Form>
+                  <RowMenu><Form action={deleteReceiptAction} submit={t("Discard draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={r.id} /></Form></RowMenu>
                 </div>
               )}
             </div>

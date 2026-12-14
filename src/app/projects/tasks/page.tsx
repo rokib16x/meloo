@@ -5,6 +5,9 @@ import { getT } from "@/i18n/server";
 import { orNotFound } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { parseSearch, type SearchSpec } from "../../ui/kit/search";
+import { KanbanDnd } from "../../ui/kit/kanban-dnd";
+import { dragTaskAction } from "../actions";
+import { userCan } from "../../ui/can";
 
 export const dynamic = "force-dynamic";
 const PAGE = 25;
@@ -14,6 +17,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const raw = await searchParams;
   const s = await requireSession();
   const t = await getT();
+  const canMove = await userCan(s, "projects.task", "write");
   const spec: SearchSpec = {
     filters: [
       { key: "mine", label: t("My tasks"), group: "who" }, { key: "unassigned", label: t("Unassigned"), group: "who" },
@@ -50,15 +54,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </tbody>
         </table></div>
       ) : (
-        <div className="kanban">
+        <KanbanDnd move={dragTaskAction}>
           {board.map((c) => (
-            <section className="kcol" key={c.stage.id} aria-label={c.stage.name}>
+            <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id} data-color={c.stage.color ?? undefined}>
               <header><b>{c.stage.name}</b><span>{c.tasks.length}</span></header>
-              {c.tasks.map((x) => <article className="kcard lead" key={x.id}><Link href={`/projects/tasks/${x.id}`}><b>{x.title}</b></Link><span className="muted">{x.project_name}</span><span className="muted">{x.assignee_name ?? t("Unassigned")}{x.deadline ? ` · ${x.deadline}` : ""}</span></article>)}
+              {c.tasks.map((x) => <article className="kcard lead" key={x.id} data-card={canMove && x.state === "open" ? x.id : undefined} draggable={canMove && x.state === "open"}><Link href={`/projects/tasks/${x.id}`}><b>{x.title}</b></Link><span className="muted">{x.project_name}</span><span className="muted">{x.assignee_name ?? t("Unassigned")}{x.deadline ? ` · ${x.deadline}` : ""}</span></article>)}
               {c.tasks.length === 0 && <p className="muted">{t("Nothing here.")}</p>}
             </section>
           ))}
-        </div>
+        </KanbanDnd>
       )}
     </main>
   );

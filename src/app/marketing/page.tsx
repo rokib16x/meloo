@@ -15,7 +15,7 @@ export default async function MarketingPage() {
   const [campaigns, lists, canAdd] = await orNotFound(Promise.all([listCampaigns(s), listLists(s), userCan(s, "marketing.campaign", "create")]));
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Campaigns") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Campaign")}</th><th>{t("List")}</th><th>{t("Status")}</th><th style={right}>{t("Sent")}</th><th style={right}>{t("Opened")}</th></tr></thead>

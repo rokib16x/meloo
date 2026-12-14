@@ -6,6 +6,8 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../../ui/form";
 import { orNotFound, userCan } from "../../../ui/can";
 import { deleteBankRuleAction, saveBankRuleAction, toggleBankRuleAction } from "../../actions";
+import { AddDialog, DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ export default async function BankRules() {
   return (
     <main>
       <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href="/accounting/reconcile">← {t("Bank reconciliation")}</Link></nav>
-      <h1>{t("Bank rules")}</h1>
+      <ControlPanel crumbs={[{ label: t("Bank rules") }]} />
       <p className="lead">{t("When a statement line fits a rule, it can be booked to the rule's account in one click. Automatic rules are applied by “Apply the rules”. The first rule that fits wins, lowest order first.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Order")}</th><th>{t("Rule")}</th><th>{t("When")}</th><th>{t("Book to")}</th><th>{t("How")}</th><th /></tr></thead>
@@ -28,14 +30,14 @@ export default async function BankRules() {
               <td>{dir(r.direction)}{r.contains ? ` · “${r.contains}”` : ""}{r.amount_min ? ` · ≥ ${r.amount_min}` : ""}{r.amount_max ? ` · ≤ ${r.amount_max}` : ""}</td>
               <td>{r.account_name}</td><td>{r.is_auto ? t("Automatic") : t("Suggested")}</td>
               <td className="inline-row">{canEdit && <><form action={toggleBankRuleAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="active" value={r.is_active ? "no" : "yes"} /><button className="btn ghost" type="submit">{r.is_active ? t("Turn off") : t("Turn on")}</button></form>
-                <form action={deleteBankRuleAction}><input type="hidden" name="id" value={r.id} /><button className="btn ghost" type="submit">{t("Delete")}</button></form></>}</td>
+                <RowMenu><DeleteForm action={deleteBankRuleAction} label={t("Delete")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={r.id} /></DeleteForm></RowMenu></>}</td>
             </tr>
           ))}
           {rules.length === 0 && <tr><td colSpan={6} className="muted">{t("No rules yet.")}</td></tr>}
         </tbody>
       </table></div>
       {canEdit && (
-        <div className="card" style={{ maxWidth: 560, marginTop: 12 }}>
+        <AddDialog title={t("Add rule")} trigger={t("New")} where="top">
           <Form action={saveBankRuleAction} submit={t("Add rule")}>
             <label>{t("Name")}<input name="name" required placeholder={t("Bank charges")} /></label>
             <label>{t("Money")}<select name="direction"><option value="any">{t("Either")}</option><option value="in">{t("Money in")}</option><option value="out">{t("Money out")}</option></select></label>
@@ -47,7 +49,7 @@ export default async function BankRules() {
             <label>{t("Order")}<input name="seq" type="number" defaultValue={10} /></label>
             <label className="inline"><input type="checkbox" name="isAuto" /> {t("Apply automatically")}</label>
           </Form>
-        </div>
+        </AddDialog>
       )}
     </main>
   );

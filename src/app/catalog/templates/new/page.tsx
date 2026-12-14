@@ -6,6 +6,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { createTemplateAction } from "../../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function NewTemplate() {
   return (
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/templates">{t("← Templates")}</Link></nav>
-      <h1>{t("New template")}</h1>
+      <ControlPanel crumbs={[{ label: t("New template") }]} />
       <div className="card">
         <Form action={createTemplateAction} submit={t("Create the products")}>
           <label>{t("Name")}<input name="name" required placeholder="T-shirt" /></label>

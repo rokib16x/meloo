@@ -2,9 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useT } from "@/i18n/client";
+import { Modal } from "../../../ui/kit/dialogs";
 import { DISPLAY_CHANNEL, type DisplayState } from "../../display/board";
 import { enqueue, flag, loadQueue, remove, type QueuedSale } from "./offline";
-import { batchesAction, checkoutAction, giftBalanceAction, loyaltyAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
+import { LineOptions } from "./line-options";
+import { CustomerBox, type Member } from "./customer-box";
+import { TillMenu } from "./till-menu";
+import { PayScreen, type PayLine } from "./pay-screen";
+import { batchesAction, checkoutAction, giftBalanceAction, pushDisplayAction, receiptLinkAction, loyaltyAction, lookupAction, quoteAction, rxLinesAction } from "../../actions";
 
 export interface TillProduct {
   id: string;
@@ -22,22 +27,23 @@ const cents = (v: string) => Math.round(Number(v) * 100);
 const fmt = (c: number) => (c / 100).toFixed(2);
 const clean = (v: string) => String(Number(v));
 
-type Method = "cash" | "card" | "mobile";
-interface Line { key: string; p: TillProduct; qty: number; disc: number; extra: Record<string, string>; note: string }
+interface Line { key: string; p: TillProduct; qty: number; disc: number; extra: Record<string, string>; note: string; price?: string; memo?: string }
 type Batch = Awaited<ReturnType<typeof batchesAction>>[number];
 type RxLine = Awaited<ReturnType<typeof rxLinesAction>>[number];
 
-export function Terminal({ sessionId, outletId, taxRate, products, customers, canDiscount, vouchers = false }: {
-  sessionId: string; outletId: string; taxRate: string; products: TillProduct[]; customers: { id: string; name: string }[]; canDiscount: boolean;
+export function Terminal({ sessionId, outletId, taxRate, products, canDiscount, vouchers = false }: {
+  sessionId: string; outletId: string; taxRate: string; products: TillProduct[]; canDiscount: boolean;
   /** Gift cards and loyalty points can be taken as payment (the retail pack is on). */
   vouchers?: boolean;
 }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [cart, setCart] = useState<Line[]>([]);
-  const [customer, setCustomer] = useState("");
-  const [method, setMethod] = useState<Method>("cash");
-  const [tendered, setTendered] = useState("");
+  const [member, setMember] = useState<Member | null>(null);
+  const customer = member?.id ?? "";
+  const [askMember, setAskMember] = useState<TillProduct | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [linked, setLinked] = useState(false);
   const [coupon, setCoupon] = useState("");
   const [giftCode, setGiftCode] = useState("");
   const [giftAmount, setGiftAmount] = useState("");
@@ -75,7 +81,8 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basketKey]);
 
-  const unit = (l: Line) => prices[l.key] ?? l.p.price;
+  const unit = (l: Line) => l.price ?? prices[l.key] ?? l.p.price;
+  const [editKey, setEditKey] = useState<string | null>(null);
   const lineCents = (l: Line) => Math.round(l.qty * cents(unit(l)) * (1 - l.disc / 100));
   const rate = Number(taxRate);
   const sub = cart.reduce((n, l) => n + lineCents(l), 0);
@@ -84,8 +91,6 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   // Gift card and points pay part of the bill first; the chosen method pays what is left.
   const voucher = Math.min(total, cents(giftAmount || "0") + cents(pointsAmount || "0"));
   const due = Math.max(0, total - voucher);
-  const paid = method === "cash" ? (tendered === "" ? due : cents(tendered)) : due;
-  const change = Math.max(0, paid - due);
   useEffect(() => {
     if (!vouchers || !customer) { setLoyalty(null); setPointsAmount(""); return; }
     let live = true;
@@ -108,7 +113,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     if (p.tracking === "none" && p.schedule === "otc") return push(p, qty);
     start(async () => {
       const [batches, rx] = await Promise.all([p.tracking !== "none" ? batchesAction(outletId, p.id) : Promise.resolve([]), p.schedule !== "otc" && customer ? rxLinesAction(customer, p.id) : Promise.resolve([])]);
-      if (p.schedule !== "otc" && !customer) { setError(t("{name} needs a prescription: choose the patient as the customer first.", { name: p.name })); return; }
+      if (p.schedule !== "otc" && !customer) { setAskMember(p); return; }
       setChosenLot(""); setChosenRx(rx[0]?.id ?? "");
       setPick({ p, qty, batches, rx });
     });
@@ -169,21 +174,22 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const charge = () => {
+  const charge = (pay: PayLine[], change: number, tip = 0) => {
     setError("");
     const input = {
       clientId: crypto.randomUUID(),
       coupons: coupon.trim() ? [coupon.trim()] : [],
       sessionId,
       customerId: customer || undefined,
-      lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty), discountPct: String(l.disc), extra: l.extra })),
+      tip: fmt(tip),
+      lines: cart.map((l) => ({ productId: l.p.id, qty: String(l.qty), discountPct: String(l.disc), extra: l.extra, ...(l.price ? { unitPrice: l.price } : {}), ...(l.memo ? { description: l.memo } : {}) })),
       payments: [
         ...(cents(giftAmount || "0") > 0 ? [{ method: "gift_card" as const, amount: giftAmount, reference: giftCode }] : []),
         ...(cents(pointsAmount || "0") > 0 ? [{ method: "loyalty" as const, amount: pointsAmount }] : []),
-        ...(due > 0 ? [{ method, amount: fmt(method === "cash" ? Math.max(paid, due) : due) }] : []),
+        ...pay.map((l) => ({ method: l.method, amount: fmt(l.cents) })),
       ],
     };
-    const done = () => { setCart([]); setTendered(""); setMethod("cash"); setGiftCode(""); setGiftAmount(""); setGiftLeft(undefined); setPointsAmount(""); setCoupon(""); };
+    const done = () => { setCart([]); setMember(null); setPaying(false); setGiftCode(""); setGiftAmount(""); setGiftLeft(undefined); setPointsAmount(""); setCoupon(""); };
     start(async () => {
       let res: Awaited<ReturnType<typeof checkoutAction>>;
       try {
@@ -204,6 +210,14 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   // The customer's screen (a second window) follows the basket.
   const channel = useRef<BroadcastChannel | null>(null);
   const shownState = useRef<DisplayState | null>(null);
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  useEffect(() => {
+    setReceiptPath(null);
+    if (!receipt || receipt.offline) return;
+    let live = true;
+    void receiptLinkAction(receipt.orderId).then((p) => { if (live) setReceiptPath(p); });
+    return () => { live = false; };
+  }, [receipt]);
   useEffect(() => {
     const ch = new BroadcastChannel(DISPLAY_CHANNEL);
     channel.current = ch;
@@ -212,12 +226,16 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
   }, []);
   useEffect(() => {
     const state: DisplayState = receipt && cart.length === 0 && !receipt.offline
-      ? { lines: [], subtotal: "0.00", tax: "0.00", total: receipt.total, paid: { number: receipt.number, change: receipt.change } }
+      ? { lines: [], subtotal: "0.00", tax: "0.00", total: receipt.total, paid: { number: receipt.number, change: receipt.change, ...(receiptPath ? { receiptPath } : {}) } }
       : { lines: cart.map((l) => ({ name: l.p.name, qty: l.qty, amount: fmt(lineCents(l)) })), subtotal: fmt(sub), tax: fmt(tax), total: fmt(total) };
     shownState.current = state;
     channel.current?.postMessage(state);
+    // A screen on another device follows through the server, a moment behind.
+    if (!linked) return;
+    const timer = setTimeout(() => void pushDisplayAction(sessionId, state), 250);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, prices, receipt]);
+  }, [cart, prices, receipt, linked, receiptPath]);
 
   const keepOffline = async () => {
     const reg = await navigator.serviceWorker?.ready;
@@ -242,7 +260,7 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
       </section>
 
       <aside className="till-cart" aria-label={t("Sale")}>
-        <p className="muted"><a href="/pos/display" target="_blank" rel="noopener">{t("Open the customer screen")}</a></p>
+        <TillMenu sessionId={sessionId} online={online} waiting={queue.filter((x) => !x.error).length} onLinked={() => setLinked(true)} />
         {(!online || queue.length > 0) && (
           <div className={`till-offline ${queue.some((x) => x.error) ? "bad" : ""}`} role="status">
             <strong>{online ? t("Saved sales") : t("No connection")}</strong>
@@ -260,15 +278,10 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
             {receipt.offline ? <span className="muted">{t("It will be sent when the connection is back.")}</span> : <a href={`/pos/orders/${receipt.orderId}`}>{t("View receipt")}</a>}
           </div>
         )}
-        {customers.length > 0 && (
-          <label className="till-tender">{t("Customer")}
-            <select value={customer} onChange={(e) => setCustomer(e.target.value)}><option value="">{t("Walk-in")}</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          </label>
-        )}
         <ul className="till-lines">
           {cart.map((l) => (
             <li key={l.key}>
-              <div className="till-line-name">{l.p.name}<span className="muted num"> {clean(unit(l))}{l.disc > 0 ? ` −${l.disc}%` : ""}{unit(l) !== l.p.price ? " · " + t("list price") : ""}</span>{l.note && <div className="muted">{l.note}</div>}</div>
+              <div className="till-line-name"><button type="button" className="till-line-edit" aria-label={t("Line options")} onClick={() => setEditKey(l.key)}>{l.p.name}</button><span className="muted num"> {clean(unit(l))}{l.disc > 0 ? ` −${l.disc}%` : ""}{unit(l) !== l.p.price ? " · " + t("list price") : ""}</span>{(l.note || l.memo) && <div className="muted">{[l.note, l.memo].filter(Boolean).join(" · ")}</div>}</div>
               <div className="till-qty">
                 <button type="button" aria-label={t("Less")} onClick={() => bump(l.key, -1)}>−</button>
                 <span className="num">{l.qty}</span>
@@ -285,9 +298,6 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
           <div><dt>{t("VAT {rate}%", { rate: taxRate })}</dt><dd>{fmt(tax)}</dd></div>
           <div className="big"><dt>{t("Total")}</dt><dd>{fmt(total)}</dd></div>
         </dl>
-        <div className="till-methods" role="radiogroup" aria-label={t("Payment method")}>
-          {(["cash", "card", "mobile"] as Method[]).map((m) => <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? "on" : ""} onClick={() => setMethod(m)}>{m === "cash" ? t("Cash") : m === "card" ? t("Card") : t("Mobile")}</button>)}
-        </div>
         {vouchers && cart.length > 0 && (
           <label className="till-tender">{t("Coupon code")}<input value={coupon} onChange={(e) => setCoupon(e.target.value.toUpperCase())} placeholder="WELCOME20" /></label>
         )}
@@ -308,16 +318,30 @@ export function Terminal({ sessionId, outletId, taxRate, products, customers, ca
             {voucher > 0 && <p className="muted num">{t("Still to pay: {amount}", { amount: fmt(due) })}</p>}
           </fieldset>
         )}
-        {method === "cash" && cart.length > 0 && due > 0 && (
-          <label className="till-tender">{t("Cash received")}<input inputMode="decimal" placeholder={fmt(due)} value={tendered} onChange={(e) => setTendered(e.target.value)} /></label>
-        )}
-        {method === "cash" && change > 0 && <p className="till-change num">{t("Change {amount}", { amount: fmt(change) })}</p>}
         {error && <p role="alert" className="badge bad msg">{error}</p>}
         {canKeep && (
           <p className="muted"><button type="button" className="btn ghost small" onClick={() => void keepOffline()}>{t("Keep this till available offline")}</button> {keepMsg}</p>
         )}
-        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0 || paid < due} onClick={charge}>{pending ? t("Working…") : t("Charge {amount}", { amount: fmt(total) })}</button>
+        <button className="btn lg till-charge" type="button" disabled={pending || cart.length === 0} onClick={() => { setError(""); setPaying(true); }}>{t("Payment")} · {fmt(due)}</button>
       </aside>
+
+      {paying && <PayScreen due={due} customer={<CustomerBox value={member} onChange={setMember} />} pending={pending} error={error} onBack={() => setPaying(false)} onPay={(lines, change, tip) => charge(lines, change, tip)} />}
+
+      {editKey && (() => {
+        const l = cart.find((x) => x.key === editKey);
+        return l ? <LineOptions name={l.p.name} listPrice={l.p.price} canDiscount={canDiscount} value={{ qty: l.qty, disc: l.disc, price: l.price, memo: l.memo }}
+          onSave={(v) => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, ...v } : x)))} onRemove={() => setCart((c) => c.filter((x) => x.key !== l.key))} onClose={() => setEditKey(null)} /> : null;
+      })()}
+
+      {askMember && (
+        <Modal title={t("Who is the patient?")} onClose={() => setAskMember(null)}>
+          <div className="display-choices">
+            <p className="muted">{t("{name} needs a prescription: find the patient by phone number.", { name: askMember.name })}</p>
+            <CustomerBox value={member} onChange={setMember} />
+            <button type="button" className="btn" disabled={!member} onClick={() => { const p = askMember; setAskMember(null); add(p); }}>{t("Continue")}</button>
+          </div>
+        </Modal>
+      )}
 
       {pick && (
         <div className="sheet-scrim" role="presentation" onClick={() => setPick(null)}>

@@ -18,7 +18,7 @@ export default async function NewQuote({ searchParams }: { searchParams: Promise
   const p = await orNotFound(getProject(s, sp.project).catch((e) => { if (/invalid input syntax/.test(String(e?.message))) notFound(); throw e; }));
   const kind = sp.kind === "variation" ? "variation" : "original";
   return (
-    <main style={{ maxWidth: 980 }}>
+    <main>
       <PageHeader back={{ href: `/interior/projects/${p.id}`, label: p.name }} title={kind === "variation" ? t("New variation") : t("New quotation")} sub={`${p.number} · ${p.client_name}`} />
       <Form action={quoteSaveAction} submit={t("Save draft")}>
         <input type="hidden" name="projectId" value={p.id} /><input type="hidden" name="kind" value={kind} />

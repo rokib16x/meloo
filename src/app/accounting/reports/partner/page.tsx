@@ -3,6 +3,7 @@ import { partnerLedger } from "@modules/accounting/extras";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +17,7 @@ export default async function PartnerLedgerPage({ searchParams }: { searchParams
   const l = party ? await orNotFound(partnerLedger(s, { partyId: party.id, from: sp.from || undefined, to: sp.to || undefined })) : null;
   return (
     <main>
-      <h1>{t("Partner ledger")}</h1>
+      <ControlPanel crumbs={[{ label: t("Partner ledger") }]} />
       <p className="lead">{t("Everything owed to or by one customer or supplier: invoices, payments and credit notes, with a running balance. Positive means they owe you.")}</p>
       <form className="toolbar" action="/accounting/reports/partner">
         <select name="party" defaultValue={party?.id ?? ""} aria-label={t("Customer or supplier")}><option value="">{t("Choose…")}</option>{parties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>

@@ -27,6 +27,12 @@ export interface Journal {
   name: string;
   kind: "sales" | "purchase" | "bank" | "cash" | "general";
   is_active: boolean;
+  /** Bank and cash journals: the account the money moves through; null means the company's bank or cash account. */
+  default_account_id: string | null;
+  /** The bank account number, for bank journals. */
+  bank_account: string | null;
+  /** Bank journals: where this bank's cheque leaf wants each field, in millimetres (null: the standard layout). */
+  cheque_layout?: Record<string, number | boolean> | null;
 }
 export interface Dimension {
   id: string;
@@ -62,7 +68,7 @@ export interface MoveLineView {
   debit: string;
   credit: string;
   due_date: string | null;
-  tags: { dimension_id: string; dimension: string; value_id: string; value: string }[];
+  tags: { dimension_id: string; dimension: string; value_id: string; value: string; share: string }[];
 }
 export interface MoveView extends Move {
   journal_code: string;
@@ -129,22 +135,83 @@ export async function updateAccount(ctx: Ctx, id: string, patch: { name?: string
   });
 }
 
-export const listJournals = (ctx: Ctx) =>
-  withTenant(ctx.tenantId, (tx) => listRows<Journal>(tx, ctx, catalogue, "accounting.journal", { orderBy: "code", limit: 100 })).then((r) => r.rows);
+/** Active journals, for pickers; pass includeArchived for the configuration list. */
+export const listJournals = (ctx: Ctx, opts: { includeArchived?: boolean } = {}) =>
+  withTenant(ctx.tenantId, (tx) =>
+    listRows<Journal>(tx, ctx, catalogue, "accounting.journal", { where: opts.includeArchived ? {} : { is_active: true }, orderBy: "code", limit: 200 }),
+  ).then((r) => r.rows);
 
-export async function createJournal(ctx: Ctx, input: { code: string; name: string; kind: Journal["kind"] }): Promise<Journal> {
+/** The journals the system books to by code (invoices, bills, stock, till sales, payroll, closing); they can be renamed but not archived. */
+const SYSTEM_JOURNALS = ["SAL", "PUR", "BNK", "CSH", "GEN", "POS", "STK"];
+
+const journalExtras = {
+  defaultAccountId: z.string().uuid().nullable().optional().or(z.literal("").transform(() => null)),
+  bankAccount: z.string().trim().max(60).optional().transform((v) => v || null),
+};
+const JOURNAL_COLS = "id, code, name, kind, is_active, default_account_id, bank_account";
+
+/** A bank or cash journal's own account must be an active bank (or cash) account; other journals take none. */
+async function checkJournalAccount(tx: Tx, kind: Journal["kind"], accountId: string | null | undefined, code?: string): Promise<void> {
+  if (!accountId) return;
+  if (kind === "general") throw new UserError("Miscellaneous journals don't have an account of their own.");
+  // Invoices and bills post to SAL and PUR; other sales journals (the point of sale) take their accounts from where they come from.
+  if ((kind === "sales" || kind === "purchase") && code !== undefined && code !== "SAL" && code !== "PUR") throw new UserError("Only the main sales and purchase journals (SAL, PUR) use a default account.");
+  const a = (await tx.query("SELECT type, subtype, is_active FROM account WHERE id = $1", [accountId])).rows[0];
+  if (!a || !a.is_active) throw new UserError("That account doesn't exist or is archived.");
+  // Bank and cash journals post money to their account; sales and purchase journals use theirs for invoice lines that name none.
+  if (kind === "sales" && a.type !== "income") throw new UserError("Choose an income account for a sales journal.");
+  if (kind === "purchase" && a.type !== "expense") throw new UserError("Choose an expense account for a purchase journal.");
+  if ((kind === "bank" || kind === "cash") && a.subtype !== kind) throw new UserError(kind === "bank" ? "Choose an account of type bank." : "Choose an account of type cash.");
+}
+
+export async function createJournal(
+  ctx: Ctx,
+  input: { code: string; name: string; kind: Journal["kind"]; defaultAccountId?: string | null; bankAccount?: string },
+): Promise<Journal> {
   const d = check(
-    z.object({ code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,8}$/, "Use 2 to 8 letters or digits."), name: z.string().trim().min(1, "Enter a name."), kind: z.enum(["sales", "purchase", "bank", "cash", "general"]) }),
+    z.object({
+      code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,8}$/, "Use 2 to 8 letters or digits."),
+      name: z.string().trim().min(1, "Enter a name."),
+      kind: z.enum(["sales", "purchase", "bank", "cash", "general"]),
+      ...journalExtras,
+    }),
     input,
     UserError,
   );
   return withTenant(ctx.tenantId, async (tx) => {
     await assertCanActAt(tx, ctx, catalogue, ACCOUNT, "configure", null);
-    const r = await tx.query("INSERT INTO journal (tenant_id, code, name, kind) VALUES ($1,$2,$3,$4) RETURNING id, code, name, kind, is_active", [ctx.tenantId, d.code, d.name, d.kind]);
+    await checkJournalAccount(tx, d.kind, d.defaultAccountId, d.code);
+    const r = await tx.query(
+      `INSERT INTO journal (tenant_id, code, name, kind, default_account_id, bank_account) VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${JOURNAL_COLS}`,
+      [ctx.tenantId, d.code, d.name, d.kind, d.defaultAccountId ?? null, d.kind === "bank" ? d.bankAccount : null],
+    );
     return r.rows[0] as Journal;
   }).catch((e) => {
     if (uniqueViolation(e) !== null) throw new UserError("A journal with this code already exists.");
     throw e;
+  });
+}
+
+/** Rename a journal, change its account or bank number, or archive it. Its code and kind stay, because entries are numbered by them. */
+export async function updateJournal(ctx: Ctx, id: string, input: { name?: string; defaultAccountId?: string | null; bankAccount?: string; isActive?: boolean }): Promise<Journal> {
+  const d = check(z.object({ name: z.string().trim().min(1, "Enter a name.").optional(), isActive: z.boolean().optional(), ...journalExtras }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCanActAt(tx, ctx, catalogue, ACCOUNT, "configure", null);
+    const j = (await tx.query("SELECT code, kind FROM journal WHERE id = $1", [id])).rows[0] as { code: string; kind: Journal["kind"] } | undefined;
+    if (!j) throw new UserError("That journal no longer exists.");
+    if (d.isActive === false && SYSTEM_JOURNALS.includes(j.code)) throw new UserError("This journal is used by the system for automatic entries, so it can't be archived. You can rename it.");
+    await checkJournalAccount(tx, j.kind, d.defaultAccountId, j.code);
+    const r = await tx.query(
+      `UPDATE journal SET name = COALESCE($2, name), is_active = COALESCE($3, is_active),
+              default_account_id = CASE WHEN $4::boolean THEN $5::uuid ELSE default_account_id END,
+              bank_account = CASE WHEN $6::boolean THEN $7 ELSE bank_account END
+        WHERE id = $1 RETURNING ${JOURNAL_COLS}`,
+      [id, d.name ?? null, d.isActive ?? null, input.defaultAccountId !== undefined, d.defaultAccountId ?? null, input.bankAccount !== undefined, j.kind === "bank" ? d.bankAccount : null],
+    );
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'update','accounting.journal',$3,$4)", [
+      ctx.tenantId, ctx.userId, id, JSON.stringify({ fields: Object.keys(input).filter((k) => input[k as keyof typeof input] !== undefined) }),
+    ]);
+    return r.rows[0] as Journal;
   });
 }
 
@@ -235,6 +302,8 @@ const lineInput = z.object({
   outletId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
   /** dimension id -> value id */
   tags: z.record(z.string().uuid(), z.string().uuid()).optional(),
+  /** dimension id -> the line split across several values, each with its share in percent (adding up to 100). Takes the place of tags[dimension]. */
+  split: z.record(z.string().uuid(), z.array(z.object({ valueId: z.string().uuid(), share: z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter each share as a percentage like 60 or 33.33.") })).min(1).max(20)).optional(),
 });
 const moveInput = z.object({
   id: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
@@ -251,7 +320,65 @@ export type MoveInput = z.input<typeof moveInput>;
 /** Validate an entry the way saving does; for code that creates drafts inside its own transaction. */
 export const parseMoveInput = (raw: MoveInput) => check(moveInput, raw, UserError);
 
+/** A line shared across several tags of one category: dimension id -> values with their share in percent. */
+export type TagSplit = Record<string, { valueId: string; share: string }[]>;
+
+/**
+ * Tag a ledger line: whole tags, splits (shares adding up to 100), then, on income and expense lines, any distribution
+ * model for a category the line still has no tag in. The database checks the shares again when the transaction commits.
+ */
+/** Active distribution models, loaded once per entry; empty for entries that must not be tagged by them. */
+type Models = { dimension_id: string; account_id: string | null; party_id: string | null; distribution: { valueId: string; share: string }[] }[];
+async function loadModelsTx(tx: Tx): Promise<Models> {
+  // Only tags still in use: a model never writes a tag that has been switched off.
+  return (await tx.query(
+    `SELECT m.dimension_id, m.account_id, m.party_id, m.distribution FROM analytic_model m
+      WHERE m.is_active AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(m.distribution) x JOIN analytic_value v ON v.id = (x->>'valueId')::uuid WHERE NOT v.is_active)`,
+  )).rows;
+}
+
+/** The one customer or supplier an entry is about, when all its lines that name one name the same; else none (models by partner don't apply). */
+const soleParty = (lines: { partyId?: string | null }[]): string | null => {
+  const ids = new Set(lines.map((l) => l.partyId).filter((x): x is string => !!x));
+  return ids.size === 1 ? [...ids][0]! : null;
+};
+
+async function writeLineTags(
+  tx: Tx, ctx: Ctx, lineId: string, accountId: string, partyId: string | null,
+  tags: Record<string, string> | undefined, split: TagSplit | undefined, models: Models,
+): Promise<void> {
+  const insert = (dimension: string, value: string, share: string) =>
+    tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id, share) VALUES ($1,$2,$3,$4,$5)", [ctx.tenantId, lineId, dimension, value, share]);
+  const done = new Set<string>();
+  for (const [dimension, parts] of Object.entries(split ?? {})) {
+    if (!parts.length) continue;
+    if (new Set(parts.map((x) => x.valueId)).size !== parts.length) throw new UserError("A tag can be named only once in a split.");
+    const ok = (await tx.query("SELECT sum(x::numeric) = 100 AND bool_and(x::numeric > 0) AS ok FROM unnest($1::text[]) x", [parts.map((x) => x.share)])).rows[0].ok;
+    if (!ok) throw new UserError("The shares of a split must add up to 100%.");
+    for (const x of parts) await insert(dimension, x.valueId, x.share);
+    done.add(dimension);
+  }
+  for (const [dimension, value] of Object.entries(tags ?? {})) {
+    if (done.has(dimension) || !value) continue;
+    await insert(dimension, value, "100");
+    done.add(dimension);
+  }
+  const matching = models.filter((m) => !done.has(m.dimension_id) && (!m.account_id || m.account_id === accountId) && (!m.party_id || m.party_id === partyId));
+  if (!matching.length) return;
+  const type = (await tx.query("SELECT type FROM account WHERE id = $1", [accountId])).rows[0]?.type;
+  if (type !== "income" && type !== "expense") return;
+  // Most specific first: account and partner, then account, then partner.
+  const rank = (m: Models[number]) => (m.account_id && m.party_id ? 0 : m.account_id ? 1 : 2);
+  for (const m of matching.sort((x, y) => rank(x) - rank(y))) {
+    if (done.has(m.dimension_id)) continue;
+    for (const x of m.distribution) await insert(m.dimension_id, x.valueId, x.share);
+    done.add(m.dimension_id);
+  }
+}
+
 async function writeLines(tx: Tx, ctx: Ctx, moveId: string, defaultOutlet: string, lines: z.output<typeof lineInput>[]): Promise<void> {
+  const docParty = soleParty(lines);
+  const models = await loadModelsTx(tx);
   const outlets = new Set([defaultOutlet, ...lines.map((l) => l.outletId).filter((x): x is string => !!x)]);
   for (const o of outlets) await assertCanCreateAt(tx, ctx, catalogue, MOVE, o);
   let seq = 0;
@@ -262,9 +389,7 @@ async function writeLines(tx: Tx, ctx: Ctx, moveId: string, defaultOutlet: strin
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [ctx.tenantId, moveId, ++seq, l.outletId ?? defaultOutlet, l.accountId, l.partyId ?? null, l.description || null, l.debit, l.credit, l.dueDate ?? null],
     );
-    for (const [dimension, value] of Object.entries(l.tags ?? {})) {
-      await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) VALUES ($1,$2,$3,$4)", [ctx.tenantId, r.rows[0].id, dimension, value]);
-    }
+    await writeLineTags(tx, ctx, r.rows[0].id as string, l.accountId, l.partyId ?? docParty, l.tags, l.split, models);
   }
 }
 
@@ -306,6 +431,7 @@ export async function postMoveTx(tx: Tx, ctx: Ctx, id: string): Promise<Move> {
   const year = m.move_date.slice(0, 4);
   const number = await nextNumber(tx, ctx.tenantId, `accounting.move.${j.rows[0].code}.${year}`, `${j.rows[0].code}/${year}`);
   await tx.query("UPDATE move SET status = 'posted', number = $2, posted_by = $3, posted_at = now() WHERE id = $1", [id, number, ctx.userId]);
+  await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'post','accounting.move',$3,$4)", [ctx.tenantId, ctx.userId, id, JSON.stringify({ number })]);
   return getRow<Move>(tx, ctx, catalogue, MOVE, id);
 }
 
@@ -356,7 +482,7 @@ export async function reverseMove(ctx: Ctx, id: string, opts: { date?: string; n
         "INSERT INTO move_line (tenant_id, move_id, seq, outlet_id, account_id, party_id, description, debit, credit, due_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
         [ctx.tenantId, rev.id, ++seq, l.outlet_id, l.account_id, l.party_id, l.description, l.credit, l.debit, l.due_date],
       );
-      await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) SELECT tenant_id, $2, dimension_id, value_id FROM move_line_tag WHERE line_id = $1", [l.id, nl.rows[0].id]);
+      await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id, share) SELECT tenant_id, $2, dimension_id, value_id, share FROM move_line_tag WHERE line_id = $1", [l.id, nl.rows[0].id]);
     }
     return postMoveTx(tx, ctx, rev.id);
   }).catch(mapLedgerError);
@@ -370,7 +496,7 @@ export async function getMoveTx(tx: Tx, ctx: Ctx, id: string): Promise<MoveView>
   const lines = await tx.query(
     `SELECT l.id, l.seq, l.outlet_id, l.account_id, a.code AS account_code, a.name AS account_name, l.party_id, p.name AS party_name, l.description,
             l.debit::text AS debit, l.credit::text AS credit, l.due_date::text AS due_date,
-            COALESCE((SELECT json_agg(json_build_object('dimension_id', d.id, 'dimension', d.name, 'value_id', v.id, 'value', v.name) ORDER BY d.name)
+            COALESCE((SELECT json_agg(json_build_object('dimension_id', d.id, 'dimension', d.name, 'value_id', v.id, 'value', v.name, 'share', t.share::text) ORDER BY d.name)
                         FROM move_line_tag t JOIN analytic_dimension d ON d.id = t.dimension_id JOIN analytic_value v ON v.id = t.value_id
                        WHERE t.line_id = l.id), '[]') AS tags
        FROM move_line l JOIN account a ON a.id = l.account_id LEFT JOIN party p ON p.id = l.party_id
@@ -435,11 +561,13 @@ export interface TrialRow {
 }
 
 /** Every account's debits and credits up to a date (or within a range). Debits equal credits in total. */
-export async function trialBalance(ctx: Ctx, f: { from?: string; to?: string } = {}): Promise<{ rows: TrialRow[]; total_debit: string; total_credit: string }> {
+export async function trialBalance(ctx: Ctx, f: { from?: string; to?: string; tagId?: string } = {}): Promise<{ rows: TrialRow[]; total_debit: string; total_credit: string }> {
   return withTenant(ctx.tenantId, async (tx) => {
     const { cte, params } = await postedLines(tx, ctx);
     const p = [...params];
     const cond: string[] = [];
+    // Only the accounts that carry an account tag.
+    if (f.tagId) cond.push(`EXISTS (SELECT 1 FROM account_tag_link k WHERE k.account_id = a.id AND k.tag_id = $${p.push(f.tagId)}::uuid)`);
     if (f.from) cond.push(`pl.move_date >= $${p.push(f.from)}`);
     if (f.to) cond.push(`pl.move_date <= $${p.push(f.to)}`);
     const r = await tx.query(
@@ -515,7 +643,7 @@ export async function profitAndLoss(
     const r = await tx.query(
       `WITH ${cte}
        SELECT a.id AS account_id, a.code, a.name, a.type,
-              (CASE WHEN a.type = 'income' THEN sum(pl.credit - pl.debit) ELSE sum(pl.debit - pl.credit) END)::text AS amount
+              (CASE WHEN a.type = 'income' THEN sum(${f.tag ? "(pl.credit - pl.debit) * t.share / 100" : "pl.credit - pl.debit"}) ELSE sum(${f.tag ? "(pl.debit - pl.credit) * t.share / 100" : "pl.debit - pl.credit"}) END)::numeric(20, 2)::text AS amount
          FROM pl JOIN account a ON a.id = pl.account_id AND a.type IN ('income', 'expense') ${tagJoin}
         WHERE ${range} GROUP BY a.id ORDER BY a.code`,
       p,
@@ -548,18 +676,54 @@ export async function profitByTag(ctx: Ctx, f: { dimensionKey: string; from: str
     const k = `$${p.length - 2}`;
     const r = await tx.query(
       `WITH ${cte}, tagged AS (
-         SELECT pl.*, a.type, v.id AS value_id, COALESCE(v.name, 'Untagged') AS value_name
+         SELECT pl.id, pl.debit * COALESCE(t.share, 100) / 100 AS debit, pl.credit * COALESCE(t.share, 100) / 100 AS credit,
+                pl.move_date, pl.source_type, a.type, v.id AS value_id, COALESCE(v.name, 'Untagged') AS value_name
            FROM pl JOIN account a ON a.id = pl.account_id AND a.type IN ('income', 'expense')
            LEFT JOIN (move_line_tag t JOIN analytic_dimension d ON d.id = t.dimension_id AND d.key = ${k} JOIN analytic_value v ON v.id = t.value_id) ON t.line_id = pl.id
           WHERE pl.move_date >= $${p.length - 1} AND pl.move_date <= $${p.length} AND pl.source_type IS DISTINCT FROM 'year_close')
        SELECT value_id, value_name AS value,
-              COALESCE(sum(credit - debit) FILTER (WHERE type = 'income'), 0)::text AS income,
-              COALESCE(sum(debit - credit) FILTER (WHERE type = 'expense'), 0)::text AS expense,
-              (COALESCE(sum(credit - debit) FILTER (WHERE type = 'income'), 0) - COALESCE(sum(debit - credit) FILTER (WHERE type = 'expense'), 0))::text AS profit
+              COALESCE(sum(credit - debit) FILTER (WHERE type = 'income'), 0)::numeric(20, 2)::text AS income,
+              COALESCE(sum(debit - credit) FILTER (WHERE type = 'expense'), 0)::numeric(20, 2)::text AS expense,
+              (COALESCE(sum(credit - debit) FILTER (WHERE type = 'income'), 0) - COALESCE(sum(debit - credit) FILTER (WHERE type = 'expense'), 0))::numeric(20, 2)::text AS profit
          FROM tagged GROUP BY value_id, value_name ORDER BY value_name`,
       p,
     );
     return r.rows;
+  });
+}
+
+export type AnalyticDim = "value" | "account" | "month" | "partner" | "journal";
+
+/**
+ * The analytic report: posted lines tagged in one category (business line, vehicle, project...), crossed by two of tag,
+ * account, month, partner and journal. Amounts are credit less debit, so income is positive and costs negative, and a
+ * tag's total is what it earned. Only tagged lines count; untagged lines are not analytic.
+ */
+export async function analyticReport(
+  ctx: Ctx,
+  f: { dimensionKey: string; rows: AnalyticDim; cols: AnalyticDim; from?: string; to?: string; accountTypes?: AccountType[] },
+): Promise<{ row: string | null; col: string | null; count: number; total: string }[]> {
+  check(z.object({ from: isoDate.optional(), to: isoDate.optional() }), { from: f.from || undefined, to: f.to || undefined }, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    const { cte, params } = await postedLines(tx, ctx);
+    const p = [...params];
+    const dim = (d: AnalyticDim) =>
+      d === "value" ? "v.name" : d === "account" ? "(a.code || ' ' || a.name)" : d === "month" ? "to_char(pl.move_date, 'YYYY-MM')" : d === "partner" ? "COALESCE(pa.name, '—')" : "j.code";
+    const where = [`d.key = $${p.push(f.dimensionKey)}`];
+    if (f.from) where.push(`pl.move_date >= $${p.push(f.from)}::date`);
+    if (f.to) where.push(`pl.move_date <= $${p.push(f.to)}::date`);
+    if (f.accountTypes?.length) where.push(`a.type = ANY($${p.push(f.accountTypes)}::text[])`);
+    const r = await tx.query(
+      `WITH ${cte}
+       SELECT ${dim(f.rows)} AS r, ${dim(f.cols)} AS c, count(*)::int AS count, COALESCE(sum((pl.credit - pl.debit) * t.share / 100), 0)::numeric(20, 2)::text AS total
+         FROM pl JOIN move_line_tag t ON t.line_id = pl.id JOIN analytic_dimension d ON d.id = t.dimension_id JOIN analytic_value v ON v.id = t.value_id
+         JOIN account a ON a.id = pl.account_id JOIN move m ON m.id = pl.move_id JOIN journal j ON j.id = m.journal_id
+         LEFT JOIN party pa ON pa.id = pl.party_id
+        WHERE ${where.join(" AND ")} AND pl.source_type IS DISTINCT FROM 'year_close'
+        GROUP BY GROUPING SETS ((${dim(f.rows)}, ${dim(f.cols)}), (${dim(f.rows)}), (${dim(f.cols)}), ())`,
+      p,
+    );
+    return r.rows.map((x) => ({ row: x.r, col: x.c, count: x.count, total: x.total }));
   });
 }
 
@@ -634,7 +798,7 @@ export interface SystemEntry {
   narration?: string;
   sourceType?: string;
   sourceId?: string;
-  lines: { accountId: string; partyId?: string | null; debit?: string; credit?: string; description?: string; dueDate?: string | null; tags?: Record<string, string> }[];
+  lines: { accountId: string; partyId?: string | null; debit?: string; credit?: string; description?: string; dueDate?: string | null; tags?: Record<string, string>; split?: TagSplit }[];
 }
 
 /**
@@ -651,6 +815,10 @@ export async function postSystemEntryTx(tx: Tx, ctx: Ctx, e: SystemEntry): Promi
     [ctx.tenantId, e.outletId, j.rows[0].id, e.date, e.ref ?? null, e.narration ?? null, e.sourceType ?? null, e.sourceId ?? null, ctx.userId],
   );
   const id = m.rows[0].id as string;
+  // Distribution models match on the document's customer or supplier, which only its receivable or payable line names.
+  const docParty = soleParty(e.lines);
+  // The year-end close empties income and expense into retained earnings; tagging it would cancel each tag's year.
+  const models = e.sourceType === "year_close" ? [] : await loadModelsTx(tx);
   let seq = 0;
   for (const l of e.lines) {
     const debit = l.debit ?? "0";
@@ -661,9 +829,7 @@ export async function postSystemEntryTx(tx: Tx, ctx: Ctx, e: SystemEntry): Promi
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [ctx.tenantId, id, ++seq, e.outletId, l.accountId, l.partyId ?? null, l.description ?? null, debit, credit, l.dueDate ?? null],
     );
-    for (const [dimension, value] of Object.entries(l.tags ?? {})) {
-      await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) VALUES ($1,$2,$3,$4)", [ctx.tenantId, r.rows[0].id, dimension, value]);
-    }
+    await writeLineTags(tx, ctx, r.rows[0].id as string, l.accountId, l.partyId ?? docParty, l.tags, l.split, models);
   }
   const year = e.date.slice(0, 4);
   const number = await nextNumber(tx, ctx.tenantId, `accounting.move.${e.journalCode}.${year}`, `${e.journalCode}/${year}`);
@@ -688,7 +854,7 @@ export async function reverseSystemEntryTx(tx: Tx, ctx: Ctx, moveId: string, dat
       "INSERT INTO move_line (tenant_id, move_id, seq, outlet_id, account_id, party_id, description, debit, credit, due_date) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
       [ctx.tenantId, rev.rows[0].id, ++seq, l.outlet_id, l.account_id, l.party_id, l.description, l.credit, l.debit, l.due_date],
     );
-    await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id) SELECT tenant_id, $2, dimension_id, value_id FROM move_line_tag WHERE line_id = $1", [l.id, nl.rows[0].id]);
+    await tx.query("INSERT INTO move_line_tag (tenant_id, line_id, dimension_id, value_id, share) SELECT tenant_id, $2, dimension_id, value_id, share FROM move_line_tag WHERE line_id = $1", [l.id, nl.rows[0].id]);
   }
   const code = (await tx.query("SELECT code FROM journal WHERE id = $1", [m.journal_id])).rows[0].code as string;
   const number = await nextNumber(tx, ctx.tenantId, `accounting.move.${code}.${date.slice(0, 4)}`, `${code}/${date.slice(0, 4)}`);
@@ -700,4 +866,57 @@ export async function reverseSystemEntryTx(tx: Tx, ctx: Ctx, moveId: string, dat
 export async function settingsTx(tx: Tx): Promise<Record<string, string>> {
   const r = await tx.query("SELECT key, account_id FROM account_setting");
   return Object.fromEntries(r.rows.map((x) => [x.key, x.account_id as string]));
+}
+
+export interface JournalCard {
+  id: string;
+  code: string;
+  name: string;
+  kind: Journal["kind"];
+  drafts: number;
+  /** Posted entries this month and what they moved (sum of debits). */
+  thisMonth: { count: number; amount: string };
+  /** Bank and cash journals: the balance of their own account, or of the company's bank or cash account. Other journals: null. */
+  balance: string | null;
+  /** Posted amount per month for the last twelve months (for the small chart only). */
+  months: { month: string; label: string; value: number }[];
+}
+
+/** One card per active journal for the accounting dashboard. Every sum is done in the database. */
+export async function journalCards(ctx: Ctx): Promise<JournalCard[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, MOVE, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, MOVE, "read");
+    const src = `(SELECT * FROM move WHERE ${scope.sql}) m`;
+    // A bank or cash journal shows the balance of its own account, or of the company's bank or cash account when it has none.
+    const settings = await settingsTx(tx);
+    const bankP = scope.params.length + 1;
+    const cashP = scope.params.length + 2;
+    const head = await tx.query(
+      `SELECT j.id, j.code, j.name, j.kind,
+              (SELECT count(*)::int FROM ${src} WHERE m.journal_id = j.id AND m.status = 'draft') AS drafts,
+              (SELECT count(*)::int FROM ${src} WHERE m.journal_id = j.id AND m.status = 'posted' AND date_trunc('month', m.move_date) = date_trunc('month', current_date)) AS month_n,
+              (SELECT COALESCE(sum(l.debit), 0)::numeric(20,2)::text FROM ${src} JOIN move_line l ON l.move_id = m.id
+                WHERE m.journal_id = j.id AND m.status = 'posted' AND date_trunc('month', m.move_date) = date_trunc('month', current_date)) AS month_amount,
+              CASE WHEN j.kind IN ('bank', 'cash') THEN
+                (SELECT COALESCE(sum(l.debit - l.credit), 0)::numeric(20,2)::text FROM ${src} JOIN move_line l ON l.move_id = m.id
+                  WHERE m.status = 'posted' AND l.account_id = COALESCE(j.default_account_id, CASE j.kind WHEN 'bank' THEN $${bankP}::uuid ELSE $${cashP}::uuid END)) END AS balance
+         FROM journal j WHERE j.is_active
+        ORDER BY array_position(ARRAY['sales', 'purchase', 'bank', 'cash', 'general'], j.kind), j.code NOT IN ('SAL', 'PUR', 'BNK', 'CSH', 'GEN'), j.code`,
+      [...scope.params, settings.bank, settings.cash],
+    );
+    const months = await tx.query(
+      `WITH g AS (SELECT to_char(x, 'YYYY-MM') AS month, to_char(x, 'Mon') AS label FROM generate_series(date_trunc('month', current_date) - interval '11 months', date_trunc('month', current_date), interval '1 month') x)
+       SELECT j.id AS journal_id, g.month, g.label,
+              COALESCE((SELECT sum(l.debit) FROM ${src} JOIN move_line l ON l.move_id = m.id
+                         WHERE m.journal_id = j.id AND m.status = 'posted' AND to_char(m.move_date, 'YYYY-MM') = g.month), 0)::float8 AS value
+         FROM journal j CROSS JOIN g WHERE j.is_active ORDER BY g.month`,
+      scope.params,
+    );
+    return head.rows.map((r) => ({
+      id: r.id, code: r.code, name: r.name, kind: r.kind, drafts: r.drafts,
+      thisMonth: { count: r.month_n, amount: r.month_amount }, balance: r.balance ?? null,
+      months: months.rows.filter((x) => x.journal_id === r.id).map((x) => ({ month: x.month, label: x.label, value: x.value })),
+    }));
+  });
 }

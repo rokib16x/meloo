@@ -16,7 +16,7 @@ export default async function CartPage({ params }: { params: Promise<{ company: 
   const c = (await cartTotals(company))!;
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <h1>{t("Your cart")}</h1>
       {c.problems.length > 0 && <p className="badge warn msg" role="status">{t(c.problems[0]!)}</p>}
       {c.lines.length === 0 ? <p className="muted">{t("Your cart is empty.")} <Link href={`/w/${company}/shop`}>{t("Keep shopping")}</Link></p> : (

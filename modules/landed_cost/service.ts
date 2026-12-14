@@ -90,10 +90,10 @@ export async function openLc(ctx: Ctx, raw: LcInput): Promise<Lc> {
     });
     if (po.status === "draft" || po.status === "cancelled") throw new UserError("An LC can only be opened for a confirmed purchase order.");
     if (Number((await tx.query("SELECT ($1::numeric > $2::numeric)::int AS over", [d.marginAmount, d.lcAmount])).rows[0].over)) throw new UserError("The margin can't be more than the LC amount.");
-    const journal = (await tx.query("SELECT code, kind FROM journal WHERE id = $1 AND is_active", [d.journalId])).rows[0];
+    const journal = (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE id = $1 AND is_active", [d.journalId])).rows[0];
     if (!journal || (journal.kind !== "bank" && journal.kind !== "cash")) throw new UserError("Choose a bank or cash journal.");
     const settings = await settingsTx(tx);
-    const money = journal.kind === "bank" ? settings.bank : settings.cash;
+    const money = journal.default_account_id ?? (journal.kind === "bank" ? settings.bank : settings.cash);
     if (!money || !settings.lc_margin || !settings.landed_cost_clearing) throw new UserError("The LC margin, landed cost clearing or bank accounts aren't set. Check Accounting settings.");
 
     const paid = (await tx.query("SELECT ($1::numeric + $2::numeric)::text AS t", [d.marginAmount, d.chargesAmount])).rows[0].t as string;

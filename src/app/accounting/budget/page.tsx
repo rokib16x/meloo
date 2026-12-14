@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { setBudgetAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -21,7 +22,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const accounts = canEdit ? (await listAccounts(s)).filter((a) => a.type === "income" || a.type === "expense") : [];
   return (
     <main>
-      <h1>{t("Budget")}</h1>
+      <ControlPanel crumbs={[{ label: t("Budget") }]} />
       <p className="lead">{t("What you planned for each income and expense account, against what was really booked. For income, a positive difference is good; for expenses, a positive difference means overspending.")}</p>
       <form className="toolbar" action="/accounting/budget">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>

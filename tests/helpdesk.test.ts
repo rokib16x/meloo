@@ -39,6 +39,12 @@ describe("setup", () => {
     expect((await listTeams(ann))[0]!.name).toBe("Customer care");
     await expect(saveStage(ann, { name: "Sneaky" })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(saveTeam(ann, { name: "Nope" })).rejects.toBeInstanceOf(ForbiddenError);
+    const colored = await saveStage(mgr, { name: "Colourful", color: "ok" });
+    expect(colored.color).toBe("ok");
+    expect((await listStages(mgr)).find((x) => x.id === colored.id)?.color).toBe("ok");
+    await expect(saveStage(mgr, { id: colored.id, name: "Colourful", color: "pink" })).rejects.toThrow();
+    expect((await saveStage(mgr, { id: colored.id, name: "Colourful", color: "" })).color).toBeNull();
+    await deleteStage(mgr, colored.id);
     const s = await saveStage(mgr, { name: "Waiting for customer" });
     await deleteStage(mgr, s.id);
   });

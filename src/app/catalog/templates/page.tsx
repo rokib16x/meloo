@@ -3,6 +3,7 @@ import { listTemplates } from "@modules/catalog/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -14,7 +15,7 @@ export default async function Templates() {
   const canAdd = await userCan(s, "catalog.template", "create");
   return (
     <main>
-      <h1>{t("Product templates")}</h1>
+      <ControlPanel crumbs={[{ label: t("Product templates") }]} />
       <p className="lead">{t("A template is one item that comes in sizes, colours or other choices. Meloo makes a real product, with its own code, barcode, stock and price, for every combination.")}</p>
       {canAdd && <p><Link className="btn" href="/catalog/templates/new">{t("New template")}</Link></p>}
       <div className="scroll"><table className="data">

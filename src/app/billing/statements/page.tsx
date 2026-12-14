@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { sendAllStatementsAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function Statements({ searchParams }: { searchParams: Promi
   const canSend = await userCan(s, "billing.invoice", "write");
   return (
     <main>
-      <h1>{t("Customer statements")}</h1>
+      <ControlPanel crumbs={[{ label: t("Customer statements") }]} />
       <p className="lead">{t("A statement shows what a customer owed at the start of a period, every invoice, credit note and payment, and what they owe at the end. Send them to customers who owe something.")}</p>
       <form className="toolbar" action="/billing/statements">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>

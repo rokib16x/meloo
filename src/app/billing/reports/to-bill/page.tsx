@@ -16,7 +16,7 @@ export default async function ToBillPage() {
   const r = on ? await orNotFound(purchaseToBill(s)) : { rows: [], total: "0.00" };
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Invoicing"), href: "/billing" }, { label: t("Received, not billed") }]} />
       <p className="muted">{t("Confirmed purchase orders with goods received that have not been billed yet. Amounts are before tax: the bills still to come.")}</p>
       <div className="scroll"><table className="data">

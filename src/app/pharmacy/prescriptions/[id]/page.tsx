@@ -17,7 +17,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ i
   const rx = await orNotFound(getPrescription(s, id));
   const canVoid = rx.state === "active" && (await userCan(s, "pharmacy.prescription", "void"));
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <PageHeader back={{ href: "/pharmacy", label: t("Prescriptions") }} title={rx.number} sub={t("{patient} · {prescriber} · written {issued}, valid until {valid}", { patient: rx.patient_name, prescriber: rx.prescriber_name + (rx.prescriber_reg ? ` (${rx.prescriber_reg})` : ""), issued: rx.issued_on, valid: rx.valid_until })}
         status={<StatusBar steps={[{ key: "active", label: t("Open") }, { key: "fulfilled", label: t("Fulfilled") }]} current={rx.state === "expired" ? "active" : rx.state} cancelled={rx.state === "void"} />} />
       {rx.state === "expired" && <p className="badge warn msg">{t("This prescription has expired. Nothing more can be dispensed on it.")}</p>}

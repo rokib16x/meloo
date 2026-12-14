@@ -12,6 +12,7 @@ import { Attachments } from "../../ui/attachments";
 import { ArticleForm } from "../article-form";
 import { ArticleView } from "../article-view";
 import { deleteArticleAction, favouriteAction, publishAction, restoreRevisionAction, saveArticleAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
           <form action={favouriteAction}>{idField}<button className="btn ghost" type="submit">{a.favourite ? t("★ Remove from favourites") : t("☆ Add to favourites")}</button></form>
           {canWrite && <Form action={publishAction} submit={a.is_published ? t("Make a draft") : t("Publish")} className="">{idField}<input type="hidden" name="publish" value={a.is_published ? "0" : "1"} /></Form>}
           {canWrite && <Link className="btn ghost" href={`/knowledge/new?parent=${a.id}`}>{t("Add a sub-article")}</Link>}
-          {canDelete && <Form action={deleteArticleAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteArticleAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div></div>
       </ControlPanel>
       <p className="muted">{a.is_published ? t("Published") : t("Draft")} · {a.author_name ?? ""} · {a.updated_at.slice(0, 10)}</p>
@@ -50,7 +51,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ id: st
                   <tr key={r.id}>
                     <td>{r.replaced_at.slice(0, 16)}</td><td>{r.replaced_by_name}</td><td>{r.title}</td>
                     <td><details><summary>{r.body.slice(0, 60) || "—"}</summary><pre style={{ whiteSpace: "pre-wrap" }}>{r.body}</pre></details></td>
-                    <td>{canWrite && <Form action={restoreRevisionAction} submit={t("Restore")} className="">{idField}<input type="hidden" name="revisionId" value={r.id} /></Form>}</td>
+                    <td>{canWrite && <Form action={restoreRevisionAction} submit={t("Restore")} className="" tone="ghost">{idField}<input type="hidden" name="revisionId" value={r.id} /></Form>}</td>
                   </tr>
                 ))}</tbody>
               </table></div>

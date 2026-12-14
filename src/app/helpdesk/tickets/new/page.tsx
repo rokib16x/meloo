@@ -14,7 +14,7 @@ export default async function NewTicket() {
   const t = await getT();
   const [teams, agents, { rows }] = await orNotFound(Promise.all([listTeams(s), listAgents(s), listParties(s, { pageSize: 300 })]));
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Helpdesk"), href: "/helpdesk" }, { label: t("New ticket") }]} />
       <div className="card"><TicketForm action={createTicketAction} teams={teams} agents={agents} customers={rows.map((c) => ({ id: c.id, name: c.name }))} submit={t("Create ticket")} /></div>
     </main>

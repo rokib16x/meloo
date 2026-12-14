@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { cancelDeferralAction, createDeferralAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,8 @@ export default async function DeferralsPage() {
   const accounts = canEdit ? await listAccounts(s) : [];
   const schedules = new Map(await Promise.all(rows.filter((r) => r.state === "active").map(async (r) => [r.id, await deferralSchedule(s, r.id)] as const)));
   return (
-    <main style={{ maxWidth: 980 }}>
-      <h1>{t("Deferrals")}</h1>
+    <main>
+      <ControlPanel crumbs={[{ label: t("Deferrals") }]} />
       <p className="lead">{t("Money received for the future (deferred revenue) or paid ahead (prepaid expense) is booked to a balance sheet account first, then recognised in the profit and loss month by month. Enter what was booked and Meloo posts each month once it has ended.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Name")}</th><th>{t("Kind")}</th><th className="num">{t("Total")}</th><th className="num">{t("Recognised")}</th><th className="num">{t("Remaining")}</th><th>{t("Months")}</th><th>{t("Status")}</th><th /></tr></thead>
@@ -26,7 +27,7 @@ export default async function DeferralsPage() {
               <td>{r.name}<br /><span className="muted">{r.balance_account} → {r.pl_account}</span>{r.last_error && <><br /><span className="badge bad">{r.last_error}</span></>}</td>
               <td>{r.kind === "revenue" ? t("Deferred revenue") : t("Prepaid expense")}</td><td className="num">{r.total}</td><td className="num">{r.recognised}</td><td className="num">{r.remaining}</td>
               <td>{r.recognised_count}/{r.months} · {r.start_month.slice(0, 7)}</td><td><span className={`badge ${r.state === "active" ? "ok" : ""}`}>{r.state === "active" ? t("Running") : r.state === "done" ? t("Finished") : t("Cancelled")}</span></td>
-              <td>{canEdit && r.state === "active" && <Form action={cancelDeferralAction} submit={t("Stop")} className=""><input type="hidden" name="id" value={r.id} /></Form>}</td>
+              <td>{canEdit && r.state === "active" && <Form action={cancelDeferralAction} submit={t("Stop")} className="" tone="ghost"><input type="hidden" name="id" value={r.id} /></Form>}</td>
             </tr>
           ))}
           {rows.length === 0 && <tr><td colSpan={8} className="muted">{t("No deferrals yet.")}</td></tr>}

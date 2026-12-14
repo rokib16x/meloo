@@ -3,6 +3,7 @@ import { franchiseReport, listGroups } from "@modules/chain/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -19,7 +20,7 @@ export default async function FranchiseReport({ searchParams }: { searchParams: 
   const groups = await listGroups(s).catch(() => []);
   return (
     <main>
-      <h1>{t("Franchise report")}</h1>
+      <ControlPanel crumbs={[{ label: t("Franchise report") }]} />
       <form className="toolbar" action="/chain">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

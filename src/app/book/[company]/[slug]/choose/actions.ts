@@ -23,7 +23,13 @@ export async function bookAction(_p: Result, f: FormData): Promise<Result> {
   const base = process.env.MELOO_BASE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3001"}`;
   let token: string;
   try {
-    token = (await bookSlot(tenantId, type.id, { startsAt: String(f.get("startsAt") ?? ""), name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), phone: String(f.get("phone") ?? ""), note: String(f.get("note") ?? "") }, base)).token;
+    // Answers arrive as q-<question id>; checkbox questions send one field per ticked answer. Only this kind's questions are read.
+    const answers: Record<string, string[]> = {};
+    for (const q of type.questions) answers[q.id] = f.getAll(`q-${q.id}`).map(String).slice(0, 30);
+    token = (await bookSlot(tenantId, type.id, {
+      startsAt: String(f.get("startsAt") ?? ""), name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), phone: String(f.get("phone") ?? ""), note: String(f.get("note") ?? ""),
+      staffId: String(f.get("staffId") ?? ""), answers,
+    }, base)).token;
   } catch (e) {
     return failure(e);
   }

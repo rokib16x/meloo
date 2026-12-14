@@ -67,7 +67,7 @@ export async function portalAccount(ctx: Ctx): Promise<PortalAccount> {
     const invoices = (
       await tx.query(
         `SELECT i.id, i.number, i.kind, i.invoice_date::text, i.due_date::text, i.currency, i.total::text,
-                (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0))::numeric(20,2)::text AS residual,
+                (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id OR a.refund_id = i.id), 0))::numeric(20,2)::text AS residual,
                 (i.kind = 'out_invoice' AND EXISTS (SELECT 1 FROM invoice_due_open d WHERE d.invoice_id = i.id AND d.due_date < current_date AND d.residual > 0)) AS overdue
            FROM invoice i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind IN ('out_invoice', 'out_refund') ORDER BY i.invoice_date DESC, i.number DESC LIMIT 300`,
         [party.id],
@@ -79,15 +79,15 @@ export async function portalAccount(ctx: Ctx): Promise<PortalAccount> {
   });
 }
 
-export interface PortalInvoiceView extends PortalInvoice { company: string; ref: string | null; subtotal: string; tax_total: string; lines: { description: string; qty: string; unit_price: string; discount_pct: string; tax_rate: string; line_subtotal: string }[]; payments: { on: string; amount: string; from: string | null }[] }
+export interface PortalInvoiceView extends PortalInvoice { company: string; ref: string | null; subtotal: string; tax_total: string; rounding: string; delivery_address: string | null; incoterm: string | null; incoterm_place: string | null; lines: { description: string; qty: string; unit_price: string; discount_pct: string; tax_rate: string; line_subtotal: string }[]; payments: { on: string; amount: string; from: string | null }[] }
 
 export async function portalInvoice(ctx: Ctx, id: string): Promise<PortalInvoiceView> {
   return withTenant(ctx.tenantId, async (tx) => {
     const party = await linkedParty(tx, ctx);
     const inv = (
       await tx.query(
-        `SELECT i.id, i.number, i.kind, i.invoice_date::text, i.due_date::text, i.currency, i.total::text, i.subtotal::text, i.tax_total::text, i.ref,
-                (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0))::numeric(20,2)::text AS residual, false AS overdue,
+        `SELECT i.id, i.number, i.kind, i.invoice_date::text, i.due_date::text, i.currency, i.total::text, i.subtotal::text, i.tax_total::text, i.rounding::text, i.delivery_address, i.incoterm, i.incoterm_place, i.ref,
+                (i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id OR a.refund_id = i.id), 0))::numeric(20,2)::text AS residual, false AS overdue,
                 (SELECT name FROM tenant) AS company
            FROM invoice i WHERE i.id = $1 AND i.party_id = $2 AND i.status = 'posted' AND i.kind IN ('out_invoice', 'out_refund')`,
         [id, party.id],

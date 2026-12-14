@@ -6,6 +6,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound } from "../../ui/can";
 import { royaltyAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -20,7 +21,7 @@ export default async function Royalty() {
   const franchisees = (await franchiseReport(s, { from: first, to: last, ownership: "franchise" })).by_franchisee;
   return (
     <main>
-      <h1>{t("Royalty invoices")}</h1>
+      <ControlPanel crumbs={[{ label: t("Royalty invoices") }]} />
       <p className="lead">{t("Draft a franchisee's invoice for royalty and marketing fees from their net till sales. It opens as a draft in Invoicing. A period is billed once per franchisee.")}</p>
       <div className="card" style={{ maxWidth: 440 }}>
         <Form action={royaltyAction} submit={t("Draft invoice")}>

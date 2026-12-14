@@ -36,7 +36,7 @@ export default async function TodoPage() {
   );
   const empty = Object.values(g).every((x) => x.length === 0);
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("To-do") }]} />
       <div className="card" style={{ marginBottom: 16 }}>
         <Form action={addItemAction} submit={t("Add")} className="inline-row">

@@ -14,7 +14,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const { rows, totals } = await orNotFound(depreciationSchedule(s, year));
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 960 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Fixed assets"), href: "/assets" }, { label: t("Depreciation schedule") }]} />
       <form className="toolbar" method="get"><label className="inline">{t("Year")} <input type="number" name="year" min={1990} max={2200} defaultValue={year} /></label><button className="btn" type="submit">{t("Show")}</button></form>
       <div className="scroll"><table className="data">

@@ -50,7 +50,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       ) : (
         <KanbanDnd move={dragTicketAction}>
           {stages.map((st, i) => (
-            <section className="kcol" key={st.id} aria-label={st.name} data-col={st.id}>
+            <section className="kcol" key={st.id} aria-label={st.name} data-col={st.id} data-color={st.color ?? undefined}>
               <header><b>{st.name}</b><span>{list.rows.filter((r) => r.stage_id === st.id).length}</span></header>
               {list.rows.filter((r) => r.stage_id === st.id).map((r) => (
                 <article className="kcard lead" key={r.id} data-card={canWork ? r.id : undefined} draggable={canWork}>

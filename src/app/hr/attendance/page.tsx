@@ -7,6 +7,7 @@ import { orNotFound, userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { KpiStrip } from "../../ui/kit/dashboard";
 import { addAttendanceAction, checkInAction, checkOutAction, deleteAttendanceAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 const stamp = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 16).replace("T", " ") : "—");
@@ -54,7 +55,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         <tbody>
           {list.rows.map((r) => (
             <tr key={r.id}><td>{r.employee_name}</td><td>{stamp(r.check_in)}</td><td>{r.open ? <span className="badge ok">{t("At work")}</span> : stamp(r.check_out)}</td><td className="num">{r.hours}</td><td>{r.note ?? ""}{r.source === "manual" ? ` (${t("added by HR")})` : ""}</td>
-              <td>{adjust && <Form action={deleteAttendanceAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={r.id} /></Form>}</td></tr>
+              <td>{adjust && <RowMenu><Form action={deleteAttendanceAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={r.id} /></Form></RowMenu>}</td></tr>
           ))}
           {list.rows.length === 0 && <tr><td colSpan={6} className="muted">{t("No attendance in this period.")}</td></tr>}
         </tbody>

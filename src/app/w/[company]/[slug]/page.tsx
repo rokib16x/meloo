@@ -10,5 +10,5 @@ export default async function SitePage({ params }: { params: Promise<{ company: 
   const site = await loadSite(company);
   const p = await publicPage(site.tenantId, slug);
   if (!p) notFound();
-  return <main style={{ maxWidth: 760 }}><h1>{p.title}</h1><ArticleView body={p.body} /></main>;
+  return <main><h1>{p.title}</h1><ArticleView body={p.body} /></main>;
 }

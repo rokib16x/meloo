@@ -3,6 +3,7 @@ import { listParties } from "@modules/contacts/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
 
   return (
     <main>
-      <h1>{t("Contacts")}</h1>
+      <ControlPanel crumbs={[{ label: t("Contacts") }]} />
       <form className="toolbar" action="/contacts">
         <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search name, email, phone, BIN")} aria-label={t("Search")} style={{ minWidth: 260 }} />
         <select name="role" defaultValue={role ?? ""} aria-label={t("Filter")}>

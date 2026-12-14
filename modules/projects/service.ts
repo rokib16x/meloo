@@ -14,7 +14,7 @@ const TASK = "projects.task";
 const STAGE = "projects.stage";
 const TIME = "projects.timesheet";
 
-export interface Stage { id: string; name: string; seq: number; is_done: boolean }
+export interface Stage { id: string; name: string; seq: number; is_done: boolean; color: string | null }
 export interface Project {
   id: string; number: string; name: string; customer_id: string | null; manager_id: string | null; description: string | null; state: "active" | "closed";
   start_date: string | null; end_date: string | null; billable: boolean; hourly_rate: string; allocated_hours: string | null; created_by: string; created_at: string; updated_at: string;
@@ -44,13 +44,13 @@ const money = decimal({ int: 16, frac: 2, message: "Enter an amount like 1500.00
 export const listStages = (ctx: Ctx) =>
   withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, STAGE, "read");
-    return (await tx.query("SELECT id, name, seq, is_done FROM project_stage ORDER BY seq, name")).rows as Stage[];
+    return (await tx.query("SELECT id, name, seq, is_done, color FROM project_stage ORDER BY seq, name")).rows as Stage[];
   });
 
-export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; isDone?: boolean }): Promise<Stage> {
-  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(60), seq: z.number().int().min(0).max(10000).optional(), isDone: z.boolean().optional() }), input, UserError);
+export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; isDone?: boolean; color?: string | null }): Promise<Stage> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(60), seq: z.number().int().min(0).max(10000).optional(), isDone: z.boolean().optional(), color: z.preprocess((v) => (v === "" ? null : v), z.enum(["primary", "info", "ok", "warn", "bad", "accent", "neutral"]).nullable()).optional() }), input, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
-    const vals = { name: d.name, ...(d.seq !== undefined ? { seq: d.seq } : {}), ...(d.isDone !== undefined ? { is_done: d.isDone } : {}) };
+    const vals = { name: d.name, ...(d.seq !== undefined ? { seq: d.seq } : {}), ...(d.isDone !== undefined ? { is_done: d.isDone } : {}), ...(d.color !== undefined ? { color: d.color } : {}) };
     if (d.id) return updateRow<Stage>(tx, ctx, catalogue, STAGE, d.id, vals);
     const next = (await tx.query("SELECT COALESCE(max(seq), 0) + 10 AS n FROM project_stage")).rows[0].n;
     return insertRow<Stage>(tx, ctx, catalogue, STAGE, { seq: next, ...vals });

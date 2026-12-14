@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/i18n/client";
+import { THEME_KEY as KEY } from "./appearance";
 
 type Mode = "auto" | "light" | "dark";
-const KEY = "meloo.theme";
 
 /** Light, dark, or follow the device. Remembered on this device; the page script in the layout applies it before first paint. */
 export function ThemeSwitch({ className = "" }: { className?: string }) {
@@ -37,6 +37,3 @@ export function ThemeSwitch({ className = "" }: { className?: string }) {
     </div>
   );
 }
-
-/** Runs in the head, before anything is drawn, so the chosen theme never flashes the other one first. */
-export const THEME_BOOT = `try{var v=localStorage.getItem("${KEY}");if(v==="light"||v==="dark")document.documentElement.dataset.theme=v}catch(e){}`;

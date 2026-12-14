@@ -74,7 +74,7 @@ export async function saveProvider(ctx: Ctx, raw: z.input<typeof saveInput>): Pr
 // ---------------------------------------------------------------- pay links
 
 /** What is still owed on a posted customer invoice, in its own currency. */
-const RESIDUAL = `(i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id), 0))`;
+const RESIDUAL = `(i.total - COALESCE((SELECT sum(amount) FROM invoice_allocation a WHERE a.invoice_id = i.id OR a.refund_id = i.id), 0))`;
 
 /** Make (or replace) the link a customer pays an invoice through. The secret part is shown once; only its hash is kept. */
 export async function createPayLink(ctx: Ctx, invoiceId: string): Promise<{ token: string }> {

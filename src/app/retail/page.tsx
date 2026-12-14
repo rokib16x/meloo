@@ -5,6 +5,8 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { createListAction } from "./actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +18,7 @@ export default async function PriceLists() {
   const canEdit = await userCan(s, "retail.pricelist", "create");
   return (
     <main>
-      <h1>{t("Price lists")}</h1>
+      <ControlPanel crumbs={[{ label: t("Price lists") }]} />
       <p className="lead">{t("The default list applies to everyone. A customer on their own list gets that list's prices first. Inside a list, the biggest quantity break reached wins.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("List")}</th><th>{t("When")}</th><th style={right}>{t("Prices")}</th><th style={right}>{t("Customers")}</th><th>{t("Status")}</th></tr></thead>
@@ -35,14 +37,14 @@ export default async function PriceLists() {
       {canEdit && (
         <>
           <h2>{t("New price list")}</h2>
-          <div className="card" style={{ maxWidth: 440 }}>
+          <AddDialog title={t("Add list")} trigger={t("New")} where="top">
             <Form action={createListAction} submit={t("Add list")}>
               <label>{t("Name")}<input name="name" required placeholder={t("Wholesale")} /></label>
               <label className="checks"><span><input type="checkbox" name="isDefault" /> {t("Default list (everyone)")}</span></label>
               <label>{t("Starts on")}<input type="date" name="startsOn" /></label>
               <label>{t("Ends on")}<input type="date" name="endsOn" /></label>
             </Form>
-          </div>
+          </AddDialog>
         </>
       )}
     </main>

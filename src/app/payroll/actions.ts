@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { confirmRun, createContract, createRun, deleteComponent, deleteRun, endContract, payRun, recomputeRun, saveComponent } from "@modules/payroll/service";
+import { confirmRun, createContract, createRun, deleteAdjustment, deleteComponent, deleteRun, endContract, payRun, recomputeRun, saveAdjustment, saveComponent, setAdjustmentState } from "@modules/payroll/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -77,4 +77,37 @@ export async function deleteComponentAction(_p: Result, f: FormData): Promise<Re
   const s = await requireSession();
   const t = await getT();
   return run(() => deleteComponent(s, str(f, "id")), t("Deleted."));
+}
+
+// ---------------------------------------------------------------- adjustments
+
+const adjustmentFields = (f: FormData) => ({
+  employeeId: str(f, "employeeId"),
+  name: str(f, "name"),
+  kind: str(f, "kind") as "earning" | "deduction",
+  amount: str(f, "amount"),
+  startMonth: str(f, "startMonth"),
+  recurring: f.get("recurring") === "on",
+  total: str(f, "total"),
+  note: str(f, "note"),
+});
+
+export async function saveAdjustmentAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const id = str(f, "id") || undefined;
+  return run(() => saveAdjustment(s, { ...adjustmentFields(f), id }), id ? t("Saved.") : t("Adjustment added."));
+}
+
+export async function setAdjustmentStateAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  const state = str(f, "state") === "done" ? "done" : "running";
+  return run(() => setAdjustmentState(s, str(f, "id"), state), state === "done" ? t("Ended. Later payslips leave it out.") : t("Running again."));
+}
+
+export async function deleteAdjustmentAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteAdjustment(s, str(f, "id")), t("Deleted."));
 }

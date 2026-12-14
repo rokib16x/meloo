@@ -8,14 +8,14 @@ import { ControlPanel } from "../../ui/kit/control-panel";
 export const dynamic = "force-dynamic";
 const PAGE = 50;
 
-export default async function JournalItemsPage({ searchParams }: { searchParams: Promise<{ q?: string; from?: string; to?: string; page?: string }> }) {
+export default async function JournalItemsPage({ searchParams }: { searchParams: Promise<{ q?: string; from?: string; to?: string; page?: string; review?: string }> }) {
   const sp = await searchParams;
   const s = await requireSession();
   const t = await getT();
   const page = Math.max(Number(sp.page) || 1, 1);
-  const r = await orNotFound(journalItems(s, { q: sp.q, from: sp.from || undefined, to: sp.to || undefined, page, pageSize: PAGE }));
+  const r = await orNotFound(journalItems(s, { q: sp.q, from: sp.from || undefined, to: sp.to || undefined, page, pageSize: PAGE, toReview: sp.review === "1" }));
   const pages = Math.max(Math.ceil(r.total / PAGE), 1);
-  const link = (p: number) => `/accounting/items?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}), page: String(p) })}`;
+  const link = (p: number) => `/accounting/items?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}), ...(sp.review ? { review: sp.review } : {}), page: String(p) })}`;
   const right = { textAlign: "right" } as const;
   return (
     <main>
@@ -24,6 +24,7 @@ export default async function JournalItemsPage({ searchParams }: { searchParams:
           <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search entry, account, partner or description")} aria-label={t("Search")} style={{ minWidth: 280 }} />
           <label>{t("From")} <input type="date" name="from" defaultValue={sp.from ?? ""} /></label>
           <label>{t("To")} <input type="date" name="to" defaultValue={sp.to ?? ""} /></label>
+          <label className="checks"><span><input type="checkbox" name="review" value="1" defaultChecked={sp.review === "1"} /> {t("To review")}</span></label>
           <button className="btn ghost" type="submit">{t("Show")}</button>
         </form>
       </ControlPanel>

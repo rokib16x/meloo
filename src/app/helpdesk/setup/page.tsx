@@ -6,7 +6,9 @@ import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
+import { StageColor } from "@/app/ui/kit/stage-color";
 import { saveHoursAction, deleteCannedAction, deleteSlaAction, deleteStageAction, deleteTeamAction, saveCannedAction, saveSlaAction, saveStageAction, saveTeamAction } from "../actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +16,9 @@ export default async function HelpdeskSetup() {
   const s = await requireSession();
   const t = await getT();
   const [teams, stages, slas, agents, canned, canEdit, hours] = await orNotFound(Promise.all([listTeams(s, true), listStages(s), listSlas(s), listAgents(s), listCanned(s, true), userCan(s, "helpdesk.team", "write"), getWorkingHours(s)]));
-  const del = (action: (p: never, f: FormData) => never, id: string) => <Form action={action as never} submit={t("Delete")} className=""><input type="hidden" name="id" value={id} /></Form>;
+  const del = (action: (p: never, f: FormData) => never, id: string) => <RowMenu><Form action={action as never} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={id} /></Form></RowMenu>;
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Helpdesk"), href: "/helpdesk" }, { label: t("Setup") }]} />
       <h2>{t("Teams")}</h2>
       {teams.map((x) => (
@@ -32,23 +34,23 @@ export default async function HelpdeskSetup() {
           {canEdit && del(deleteTeamAction as never, x.id)}
         </div>
       ))}
-      {canEdit && <div className="card"><Form action={saveTeamAction} submit={t("Add a team")}><label>{t("Name")}<input name="name" required /></label></Form></div>}
+      {canEdit && <AddDialog title={t("Add a team")} trigger={t("Add a team")} where="inline"><Form action={saveTeamAction} submit={t("Add a team")}><label>{t("Name")}<input name="name" required /></label></Form></AddDialog>}
 
       <h2>{t("Stages")}</h2>
-      <ul className="plain">{stages.map((x) => <li key={x.id}>{canEdit ? <Form action={saveStageAction} submit={t("Save")} className="inline-row"><input type="hidden" name="id" value={x.id} /><input name="name" defaultValue={x.name} required /><input name="seq" type="number" defaultValue={x.seq} style={{ width: 80 }} /><label className="inline"><input type="checkbox" name="isClosing" defaultChecked={x.is_closing} /> {t("Closes the ticket")}</label></Form> : x.name}{canEdit && del(deleteStageAction as never, x.id)}</li>)}</ul>
-      {canEdit && <div className="card"><Form action={saveStageAction} submit={t("Add a stage")}><label>{t("Name")}<input name="name" required /></label><label className="inline"><input type="checkbox" name="isClosing" /> {t("Closes the ticket")}</label></Form></div>}
+      <ul className="plain">{stages.map((x) => <li key={x.id}>{canEdit ? <Form action={saveStageAction} submit={t("Save")} className="inline-row"><input type="hidden" name="id" value={x.id} /><input name="name" defaultValue={x.name} required /><input name="seq" type="number" defaultValue={x.seq} style={{ width: 80 }} /><label className="inline"><input type="checkbox" name="isClosing" defaultChecked={x.is_closing} /> {t("Closes the ticket")}</label><StageColor defaultValue={x.color} /></Form> : x.name}{canEdit && del(deleteStageAction as never, x.id)}</li>)}</ul>
+      {canEdit && <AddDialog title={t("Add a stage")} trigger={t("Add a stage")} where="inline"><Form action={saveStageAction} submit={t("Add a stage")}><label>{t("Name")}<input name="name" required /></label><label className="inline"><input type="checkbox" name="isClosing" /> {t("Closes the ticket")}</label><label>{t("Colour")}<StageColor /></label></Form></AddDialog>}
 
       <h2>{t("Service levels")}</h2>
       <p className="muted">{t("A promise to answer, or to solve, within so many hours of a ticket being opened. The tightest one that fits a ticket's team and priority counts.")}</p>
       <div className="scroll"><table className="data"><thead><tr><th>{t("Name")}</th><th>{t("Promise")}</th><th>{t("Hours")}</th><th>{t("Team")}</th><th>{t("From priority")}</th><th /></tr></thead>
         <tbody>{slas.map((x) => <tr key={x.id}><td>{x.name}</td><td>{x.kind === "first_response" ? t("First answer") : t("Solution")}</td><td className="num">{x.target_hours}</td><td>{teams.find((tm) => tm.id === x.team_id)?.name ?? t("Every team")}</td><td>{x.min_priority}</td><td>{canEdit && del(deleteSlaAction as never, x.id)}</td></tr>)}{slas.length === 0 && <tr><td colSpan={6} className="muted">{t("No service levels yet.")}</td></tr>}</tbody></table></div>
-      {canEdit && <div className="card" style={{ maxWidth: 560, marginTop: 12 }}><Form action={saveSlaAction} submit={t("Add a service level")}>
+      {canEdit && <AddDialog title={t("Add a service level")} trigger={t("Add a service level")} where="inline"><Form action={saveSlaAction} submit={t("Add a service level")}>
         <label>{t("Name")}<input name="name" required placeholder={t("First answer in 4 hours")} /></label>
         <label>{t("Promise")}<select name="kind"><option value="first_response">{t("First answer")}</option><option value="resolution">{t("Solution")}</option></select></label>
         <label>{t("Hours")}<input name="targetHours" inputMode="decimal" required /></label>
         <label>{t("Team")}<select name="teamId"><option value="">{t("Every team")}</option>{teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <label>{t("From priority")}<select name="minPriority"><option value="0">{t("Normal")}</option><option value="1">{t("Medium")}</option><option value="2">{t("High")}</option><option value="3">{t("Urgent")}</option></select></label>
-      </Form></div>}
+      </Form></AddDialog>}
 
       <h2>{t("Working hours")}</h2>
       <p className="muted">{t("When the helpdesk is open. Promised times count only these hours, so a ticket opened on Thursday evening is not late on Friday morning. Leave empty to count round the clock.")}</p>
@@ -82,7 +84,7 @@ export default async function HelpdeskSetup() {
         </div>
       ))}
       {canned.length === 0 && <p className="muted">{t("No saved replies yet.")}</p>}
-      {canEdit && <div className="card"><Form action={saveCannedAction} submit={t("Add a saved reply")}><label>{t("Name")}<input name="name" required maxLength={80} /></label><label>{t("Text")}<textarea name="body" rows={3} required maxLength={2000} /></label></Form></div>}
+      {canEdit && <AddDialog title={t("Add a saved reply")} trigger={t("Add a saved reply")} where="inline"><Form action={saveCannedAction} submit={t("Add a saved reply")}><label>{t("Name")}<input name="name" required maxLength={80} /></label><label>{t("Text")}<textarea name="body" rows={3} required maxLength={2000} /></label></Form></AddDialog>}
     </main>
   );
 }

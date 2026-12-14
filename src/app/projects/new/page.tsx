@@ -14,7 +14,7 @@ export default async function NewProject() {
   const t = await getT();
   const [people, { rows }] = await orNotFound(Promise.all([listAssignees(s), listParties(s, { role: "customer", pageSize: 300 })]));
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Projects"), href: "/projects" }, { label: t("New project") }]} />
       <div className="card"><ProjectForm action={createProjectAction} customers={rows.map((c) => ({ id: c.id, name: c.name }))} people={people} submit={t("Create project")} /></div>
     </main>

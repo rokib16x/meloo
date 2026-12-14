@@ -4,6 +4,7 @@ import { Form } from "../../ui/form";
 import { orNotFound } from "../../ui/can";
 import { issueSerialsAction, receiveAction, receiveSerialsAction } from "../actions";
 import { LocationSelect, ProductSelect, loadPickers } from "../pickers";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function ReceivePage() {
   const serialProducts = products.filter((p) => p.tracking === "serial");
   return (
     <main style={{ maxWidth: 520 }}>
-      <h1>{t("Receive stock")}</h1>
+      <ControlPanel crumbs={[{ label: t("Receive stock") }]} />
       <div className="card">
         <Form action={receiveAction} submit={t("Receive")}>
           <ProductSelect products={products} />

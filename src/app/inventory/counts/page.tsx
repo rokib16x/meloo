@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
 import { startCountAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -17,7 +18,7 @@ export default async function Counts() {
   const places = canStart ? (await listLocations(s)).filter((l) => l.kind === "internal" && l.is_active) : [];
   return (
     <main>
-      <h1>{t("Stock counts")}</h1>
+      <ControlPanel crumbs={[{ label: t("Stock counts") }]} />
       <p className="lead">{t("Make a sheet for a place, count what is really there, then apply it. Stock is set to what you counted and the difference goes to stock adjustments.")}</p>
       {canStart && (
         <form action={startCountAction} className="toolbar">

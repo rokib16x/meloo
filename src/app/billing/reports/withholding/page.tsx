@@ -2,6 +2,7 @@ import { withholdingReport } from "@modules/billing/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export default async function WithholdingPage({ searchParams }: { searchParams: 
   const right = { textAlign: "right" } as const;
   return (
     <main>
-      <h1>{t("Withholding tax")}</h1>
+      <ControlPanel crumbs={[{ label: t("Withholding tax") }]} />
       <form className="toolbar" action="/billing/reports/withholding">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

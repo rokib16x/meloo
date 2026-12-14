@@ -131,7 +131,7 @@ export async function setPriorityAction(id: string, priority: number): Promise<{
 export async function saveStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, probability: str(f, "probability") || undefined }), t("Saved."));
+  return run(() => saveStage(s, { id: str(f, "id") || undefined, name: str(f, "name"), seq: str(f, "seq") ? Number(str(f, "seq")) : undefined, probability: str(f, "probability") || undefined, color: str(f, "color") }), t("Saved."));
 }
 export async function deleteStageAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();

@@ -22,10 +22,10 @@ export default async function SignRequestPage({ params }: { params: Promise<{ id
   const tone = { pending: "warn", completed: "ok", cancelled: "bad" };
   const sl = { pending: t("Waiting"), signed: t("Signed"), declined: t("Declined") };
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Signature requests"), href: "/sign" }, { label: r.number }]}>
         <div className="rec-head no-print"><div className="toolbar">
-          {canWrite && r.status === "pending" && <Form action={cancelSignRequestAction} submit={t("Cancel request")} className=""><input type="hidden" name="id" value={r.id} /></Form>}
+          {canWrite && r.status === "pending" && <Form action={cancelSignRequestAction} submit={t("Cancel request")} className="" tone="ghost"><input type="hidden" name="id" value={r.id} /></Form>}
           <PrintButton />
         </div><span className={`badge ${tone[r.status]}`}>{label[r.status]}</span></div>
       </ControlPanel>

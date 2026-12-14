@@ -122,6 +122,7 @@ The eight components exist in `src/app/ui/kit/` and **Sales** (list and record) 
 | Stat buttons | `StatButtons` | Done |
 | Line grid with sections and notes, running totals | `LineGrid` | Done for sales quotes (`sales_line_label`); invoices, purchase and others still use `LinesEditor` |
 | Conversation panel: notes, planned activities, changes | `Chatter` (tables `record_note`, `record_activity`; service `src/platform/records/chatter.ts`) | Done. Notes are permanent. No emails or followers yet |
+| Ticking rows: "N selected ×" replaces the search, bulk buttons, Export to CSV, ticked rows tinted | `Selectable`, `AllCheck`, `RowCheck` (`kit/list-selection.tsx`); server side `runBulk` (`ui/bulk.ts`) | Done on quotes (Confirm) and invoices (Post). Each row goes through the single-record service, so permissions and checks are the same; a failure does not stop the others |
 | Dashboard cards, KPI strip, list banner, mini bars | `DashboardCard`, `KpiStrip`, `ListBanner`, `MiniBars` | Done; used by the Sales list banner. App home dashboards still to build |
 
 Still to build from this guide: saved favourites, pivot and calendar views, drag between board columns, "my activities" list and the badge in the top bar, settings blocks per app, toasts and undo, followers and sent emails in the conversation, the company switcher.
@@ -132,4 +133,29 @@ Still to build from this guide: saved favourites, pivot and calendar views, drag
 2. Put the service's filters in the service (SQL, scoped by `scopedWhere`); return rows, totals and, for grouping and graphs, sums computed in the database.
 3. Render `<ControlPanel crumbs actions search pager views />`, then `<ListBanner />` if the app has "what to do next" counts, then the view for `state.view`.
 4. For a record: `<ControlPanel crumbs>` with the buttons and `<StatusBar>` as children, `<StatButtons />`, the form (use `<LineGrid />` for lines), and `<Chatter />` on the right inside `<div className="rec">`.
-5. Put the new texts into `src/i18n/bn/kit.ts` (or the app's own file).
+5. To let people tick rows: wrap the table in `<Selectable ids={rows.map(r => r.id)} actions={[{ label, run }]}>`, put `<AllCheck />` first in the header and `<RowCheck id />` first in each row (give the `<tr>` a `data-id`), and write the action as `runBulk(ids, id => service(session, id))` in the app's `actions.ts`.
+6. Put the new texts into `src/i18n/bn/kit.ts` (or the app's own file).
+
+## 14. The visual layer (measured again 2026-12-13, light theme)
+
+Re-measured in the public demo after its latest release. The patterns above still hold; these are the exact proportions, and how each maps onto Meloo's own tokens. In the signed-in app the colours and type follow the reference too; icons and the wordmark stay Meloo's. The rules live in `src/app/workspace.css`, loaded after `globals.css`, so the look can be changed in one place.
+
+| Thing | Measured | Meloo |
+|---|---|---|
+| Page | `#f8f9fa`, text `#212529`, 14 px system font | `--bg`, `--text`, 14 px system font (workspace default) |
+| Top bar | 46 px, **no fill of its own**: it sits on the page colour; app name 16.8 px; sections are 26 px text buttons, radius 6, padding 0 8 | `--bg`, the same sizes |
+| Control panel | padding 8 16 16; row 37 px; New 33 px filled; secondary buttons white with `#ced4da` border | same, `--primary-solid`, `--border-strong` |
+| Buttons | 33 px, padding 5 10, radius 6, weight 500 | `.btn` |
+| Search | 37 px, pill on the left, white; facet chip 23 px radius 6 on the page colour, its icon in a tinted square | `.sbar-field`, `.chip` |
+| Menus | radius 12, 1 px `#dee2e6`, shadow `0 8px 16px rgb(0 0 0 / .15)`; items 27 px, radius 8, padding 3 20, weight 500 | `--shadow-2`, `--radius-menu` |
+| Search menu | three columns (Filters, Group by, Favourites), 15.4 px headings with an icon, separators between groups | `.sbar-menu` |
+| List | full width, **no outer border or radius**, white; header 39 px, normal case, muted, weight 400; rows 41 px, padding 8 5 8 16, 1 px line under each row; selected row tint `#d1ecf1`; footer sums weight 500 | `table.data` inside `.scroll` |
+| Selection | ticking rows swaps the search for "*N* selected ×" and the bulk actions; footer sums only the selected rows | `ListSelection` (still to build) |
+| Board | columns 348 px with no background, padding 0 16 16; title 16.8 px weight 500; a 13 px progress bar under it; sum on the right; cards white, 1 px border, radius 8, padding 8, 13 px text | `.kanban`, `.kcol`, `.kcard` |
+| Form | status row 41 px: buttons on the left, the stage track on the right (one white segmented control, radius 8, current stage tinted); sheet white, 1 px border, radius 8, padding 24; title 33.6 px weight 500; labels weight 500; field values 14 px; tabs underlined in the primary colour | `.rsheet`, `.sheet-title`, `.fgrid`, `.statusbar` |
+| Conversation | a column beside the sheet (530 px at 1440 wide) on the page colour, buttons in one row at the top (Send message filled, Log note, Activity), day separators centred | `.rec`, `.chatter` |
+| Dialog | 620 px wide, radius 8, header 18.2 px weight 500, footer buttons primary first, on the left | `.dlg` |
+| Badges / tags | pill, 12 px weight 500, tinted fill with a darker 1 px edge | `.badge` |
+| Numbers | thousands separators, currency symbol before the figure, tabular figures | `groupDigits()` in `src/app/ui/format.ts` |
+
+Colour and type follow the reference in the signed-in app: neutral greys, system type, one solid accent for filled buttons and one action colour for links and selection (`--ws-solid`, `--ws-action` in `workspace.css`; change the pair there). Both themes are measured (dark on 2026-12-13: page `#1f1f23`, cards `#2c2e35`, borders `#3e3f47`, text `#ebebeb`, filled buttons `#92427d`); in dark, links stay lighter than the reference's `#398a88` so they keep 4.5:1, and warn and bad are ours. Meloo's indigo and Satoshi stay on the front page and as a choice under Settings > Appearance. Meloo's app icons and wordmark stay. Never copied: the reference's name, logo, icon artwork, illustrations, CSS or code.

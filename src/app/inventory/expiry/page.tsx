@@ -2,6 +2,7 @@ import { stockReport } from "@modules/inventory/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
   const today = new Date().toISOString().slice(0, 10);
   return (
     <main>
-      <h1>{t("Expiring stock")}</h1>
+      <ControlPanel crumbs={[{ label: t("Expiring stock") }]} />
       <form className="toolbar" action="/inventory/expiry">
         <label>{t("Within")} <input name="days" type="number" min={1} max={730} defaultValue={days} style={{ width: 80 }} /> {t("days")}</label>
         <button className="btn ghost" type="submit">{t("Show")}</button>

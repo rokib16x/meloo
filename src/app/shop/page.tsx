@@ -24,7 +24,7 @@ export default async function ShopAdmin({ searchParams }: { searchParams: Promis
   const base = process.env.MELOO_BASE_URL ?? "http://localhost:3001";
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 980 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Online shop") }]} />
       <p className="lead">{settings.is_open && slug ? <>{t("Your shop is open at")} <a href={`/w/${slug}/shop`}>{base}/w/{slug}/shop</a></> : t("Your shop is closed. Visitors see nothing until you open it.")}</p>
       {canEdit && (

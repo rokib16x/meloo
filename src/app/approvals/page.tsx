@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../ui/form";
 import { when } from "../ui/time";
 import { cancelAction, decideAction } from "./actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -19,7 +20,7 @@ export default async function Requests() {
   const link = (r: (typeof all)[number]) => GUARDED.find((g) => g.entity === r.entity)?.route(r.record_id);
   return (
     <main>
-      <h1>{t("Approvals")}</h1>
+      <ControlPanel crumbs={[{ label: t("Approvals") }]} />
       {toDecide.length > 0 && (
         <>
           <h2>{t("Waiting for you")}</h2>

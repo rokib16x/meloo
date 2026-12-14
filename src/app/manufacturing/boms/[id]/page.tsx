@@ -10,6 +10,7 @@ import { ControlPanel } from "../../../ui/kit/control-panel";
 import { StatButtons } from "../../../ui/kit/stat-buttons";
 import { BomForm } from "../../bom-form";
 import { deleteBomAction, saveBomAction, saveByProductsAction, saveOperationsAction, toggleBomAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +25,11 @@ export default async function BomPage({ params }: { params: Promise<{ id: string
   const idField = <input type="hidden" name="id" value={bom.id} />;
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Manufacturing orders"), href: "/manufacturing" }, { label: t("Bills of materials"), href: "/manufacturing/boms" }, { label: bom.name }]}>
         <div className="rec-head no-print"><div className="toolbar">
           {canEdit && <Form action={toggleBomAction} submit={bom.is_active ? t("Switch off") : t("Switch on")} className="">{idField}<input type="hidden" name="active" value={bom.is_active ? "no" : "yes"} /></Form>}
-          {canDelete && <Form action={deleteBomAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteBomAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div></div>
       </ControlPanel>
       <StatButtons always stats={[{ label: t("Parts"), count: bom.lines, href: "#" }, ...(bom.cost !== null ? [{ label: t("Cost each"), count: bom.cost, href: "#" }] : [])]} />

@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { groupAction, termsAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function Outlets() {
   const parties = canEdit ? (await listParties(s, { pageSize: 200 })).rows : [];
   return (
     <main>
-      <h1>{t("Outlets")}</h1>
+      <ControlPanel crumbs={[{ label: t("Outlets") }]} />
       <div className="grid">
         {outlets.map((o) => (
           <section className="card" key={o.outlet_id}>

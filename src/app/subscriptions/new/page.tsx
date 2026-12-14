@@ -15,7 +15,7 @@ export default async function NewSubscription() {
   const t = await getT();
   const [plans, { rows }] = await orNotFound(Promise.all([listPlans(s), listParties(s, { pageSize: 300 })]));
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Subscriptions"), href: "/subscriptions" }, { label: t("New subscription") }]} />
       <div className="card"><Form action={createSubscriptionAction} submit={t("Create subscription")}>
         <label>{t("Customer")}<select name="customerId" required><option value="" />{rows.filter((c) => c.is_customer).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

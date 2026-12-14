@@ -13,7 +13,7 @@ export default async function MessagesPage() {
   const t = await getT();
   const [rows, canWrite] = await orNotFound(Promise.all([listMessages(s), userCan(s, "website.message", "write")]));
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Website"), href: "/website" }, { label: t("Messages from visitors") }]} />
       {rows.map((m) => (
         <div className="card" key={m.id}>

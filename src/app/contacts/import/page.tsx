@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { userCan } from "../../ui/can";
 import { ImportForm } from "../../ui/import-form";
 import { importContactsAction } from "../import-actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function ImportContacts() {
   return (
     <main style={{ maxWidth: 640 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">{t("← Contacts")}</Link></nav>
-      <h1>{t("Import contacts")}</h1>
+      <ControlPanel crumbs={[{ label: t("Import contacts") }]} />
       <div className="card">
         <ImportForm action={importContactsAction} columns={t("name (required); kind, legal_name, email, phone, tax_id, address, city, country, customer, supplier, active")} />
       </div>

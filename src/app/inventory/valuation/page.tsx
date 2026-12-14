@@ -2,6 +2,7 @@ import { stockValuation } from "@modules/inventory/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export default async function ValuationPage() {
   const rows = await orNotFound(stockValuation(s));
   return (
     <main>
-      <h1>{t("Stock value")}</h1>
+      <ControlPanel crumbs={[{ label: t("Stock value") }]} />
       <p className="lead">{t("The company's own stock at cost. Stock held for clients is not included.")}</p>
       <div className="scroll">
         <table className="data">

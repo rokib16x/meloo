@@ -9,6 +9,7 @@ import { Form } from "../../ui/form";
 import { when } from "../../ui/time";
 import { createClientAction, createTokenAction, createWebhookAction, deleteWebhookAction, revokeClientAction, revokeTokenAction, toggleWebhookAction } from "../actions";
 import { getT } from "@/i18n/server";
+import { AddDialog, DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,10 @@ export default async function ApiPage() {
           {tokens.length === 0 && <tr><td colSpan={7} className="muted">{t("No tokens yet.")}</td></tr>}
         </tbody>
       </table></div>
-      <div className="card" style={{ maxWidth: 520 }}>
+      <AddDialog title={t("Create token")} trigger={t("Create token")} where="inline">
         <Form action={createTokenAction} submit={t("Create token")}><label>{t("Name")}<input name="name" required placeholder={t("Accounting export")} /></label><label>{t("Access")}<select name="scope"><option value="read">{t("Read only")}</option><option value="write">{t("Read and write (create products and contacts)")}</option></select></label>
           <fieldset><legend>{t("Limit to these areas (none ticked: everything you can use)")}</legend><div className="checks">{areas.map((x) => <label key={x}><span><input type="checkbox" name="areas" value={x} /> {x}</span></label>)}</div></fieldset></Form>
-      </div>
+      </AddDialog>
 
       <h2>{t("OAuth clients")}</h2>
       <p className="muted">{t("For a server that signs in by itself: it posts grant_type=client_credentials with its client id and secret to /api/oauth/token and gets a token that lasts an hour. It acts as you, with your permissions, and can be limited to read access or some areas.")}</p>
@@ -56,10 +57,10 @@ export default async function ApiPage() {
           {clients.length === 0 && <tr><td colSpan={7} className="muted">{t("No OAuth clients yet.")}</td></tr>}
         </tbody>
       </table></div>
-      <div className="card" style={{ maxWidth: 520 }}>
+      <AddDialog title={t("Create client")} trigger={t("Create client")} where="inline">
         <Form action={createClientAction} submit={t("Create client")}><label>{t("Name")}<input name="name" required placeholder={t("Warehouse scanner")} /></label><label>{t("Access")}<select name="scope"><option value="read">{t("Read only")}</option><option value="write">{t("Read and write (create products and contacts)")}</option></select></label>
           <fieldset><legend>{t("Limit to these areas (none ticked: everything you can use)")}</legend><div className="checks">{areas.map((x) => <label key={x}><span><input type="checkbox" name="areas" value={x} /> {x}</span></label>)}</div></fieldset></Form>
-      </div>
+      </AddDialog>
 
       <h2>{t("Webhooks")}</h2>
       <p className="muted">{t("Meloo sends a signed JSON message to your address when one of the chosen things happens. Check the X-Meloo-Signature header: HMAC-SHA256 of timestamp.body with the secret. Failed deliveries are retried.")}</p>
@@ -73,19 +74,19 @@ export default async function ApiPage() {
               <td>{h.last_at ? <>{h.last_status} · {when(h.last_at)}</> : <span className="muted">{t("Not yet")}</span>}</td>
               <td style={{ whiteSpace: "nowrap" }}>
                 <form action={toggleWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><input type="hidden" name="active" value={h.is_active ? "no" : "yes"} /><button className="btn ghost" type="submit">{h.is_active ? t("Pause") : t("Resume")}</button></form>{" "}
-                <form action={deleteWebhookAction} style={{ display: "inline" }}><input type="hidden" name="id" value={h.id} /><button className="btn ghost" type="submit">{t("Delete")}</button></form>
+                <RowMenu><DeleteForm action={deleteWebhookAction} label={t("Delete")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={h.id} /></DeleteForm></RowMenu>
               </td>
             </tr>
           ))}
           {hooks.length === 0 && <tr><td colSpan={4} className="muted">{t("No webhooks yet.")}</td></tr>}
         </tbody>
       </table></div>
-      <div className="card" style={{ maxWidth: 520 }}>
+      <AddDialog title={t("Add webhook")} trigger={t("Add webhook")} where="inline">
         <Form action={createWebhookAction} submit={t("Add webhook")}>
           <label>{t("Address")}<input name="url" type="url" required placeholder="https://example.com/meloo-hook" /></label>
           <fieldset><legend>{t("Events")}</legend><div className="checks">{WEBHOOK_EVENTS.map((e) => <label key={e}><input type="checkbox" name="events" value={e} /> {e}</label>)}</div></fieldset>
         </Form>
-      </div>
+      </AddDialog>
     </main>
   );
 }

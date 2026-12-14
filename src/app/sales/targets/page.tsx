@@ -17,7 +17,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
   const [rows, canSet] = await orNotFound(Promise.all([targetProgress(s, month), userCan(s, "sales.order", "targets")]));
   const users = canSet ? (await listUsers(s).catch(() => [])).filter((u) => u.isActive) : [];
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Sales"), href: "/sales" }, { label: t("Targets") }]} />
       <form className="toolbar" method="get"><label className="inline">{t("Month")} <input type="month" name="month" defaultValue={month} /></label><button className="btn" type="submit">{t("Show")}</button></form>
       <p className="muted">{t("Achieved is the total of orders confirmed in the month.")}</p>

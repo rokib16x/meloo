@@ -12,6 +12,7 @@ import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { completeTripAction, deleteTripAction } from "../../actions";
 import { TripForm } from "../../trip-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
     ? await Promise.all([listVehicles(s), listParties(s, { role: "customer", pageSize: 300 }), listParties(s, { role: "supplier", pageSize: 300 }), outletChoices(s, catalogue, "fleet.trip", "create"), listJournals(s).catch(() => [])])
     : [[], { rows: [] }, { rows: [] }, [], []];
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <PageHeader back={{ href: "/fleet/trips", label: t("Trips") }} title={trip.number ?? t("Draft trip")} sub={<>{trip.reg_no} · {trip.route} · {trip.trip_date}{trip.client_name ? ` · ${trip.client_name}` : ""}</>}
         status={<StatusBar steps={[{ key: "draft", label: t("Planned") }, { key: "done", label: t("Completed") }]} current={trip.status} cancelled={undefined} />} />
       {draft ? (
@@ -51,7 +52,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
             <label>{t("Costs paid from")} <select name="journalId">{journals.filter((j) => j.kind === "cash" || j.kind === "bank").map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select></label>
           </Form>
         )}
-        {draft && <Form action={deleteTripAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={trip.id} /></Form>}
+        {draft && <RowMenu><Form action={deleteTripAction} submit={t("Delete draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={trip.id} /></Form></RowMenu>}
       </div>
     </main>
   );

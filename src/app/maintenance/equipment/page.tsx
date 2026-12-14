@@ -17,7 +17,7 @@ export default async function EquipmentPage() {
   const people = canAdd ? (await listUsers(s).catch(() => [])).filter((u) => u.isActive) : [];
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Maintenance"), href: "/maintenance" }, { label: t("Equipment") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Equipment")}</th><th>{t("Category")}</th><th>{t("Where")}</th><th>{t("Responsible")}</th><th>{t("Warranty")}</th><th style={right}>{t("Open requests")}</th></tr></thead>

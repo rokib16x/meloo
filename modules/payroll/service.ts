@@ -3,7 +3,7 @@ import type { Tx } from "@/platform/db/pool";
 import { withTenant } from "@/platform/db/tx";
 import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
-import { check, decimal, isoDate, uuid } from "@/platform/data/validate";
+import { check, decimal, isoDate, optionalText, uuid } from "@/platform/data/validate";
 import { emit } from "@/platform/events";
 import { UserError, pgCode, uniqueViolation } from "@/platform/errors";
 import { assertCan, assertCanActAt, scopedWhere, type Ctx } from "@/platform/security/authorize";
@@ -13,13 +13,28 @@ const COMPONENT = "payroll.component";
 const CONTRACT = "payroll.contract";
 const RUN = "payroll.run";
 const SLIP = "payroll.slip";
+const ADJUSTMENT = "payroll.adjustment";
 
 export interface Component { id: string; name: string; kind: "earning" | "deduction"; calc: "fixed" | "percent"; is_active: boolean }
 export interface Contract { id: string; employee_id: string; basic: string; start_date: string; end_date: string | null; note: string | null; overtime_multiplier: string | null; created_at: string }
 export interface ContractRow extends Contract { employee_name: string; lines: { component_id: string; name: string; kind: string; calc: string; value: string }[] }
 export interface Run { id: string; number: string | null; month: string; status: "draft" | "confirmed" | "paid"; confirmed_at: string | null; paid_at: string | null; move_id: string | null; payment_move_id: string | null; created_at: string; updated_at: string }
 export interface RunRow extends Run { slips: number; gross: string; deductions: string; net: string }
-export interface SlipRow { id: string; run_id: string; employee_id: string; employee_name: string; month: string; number: string | null; status: Run["status"]; basic: string; earnings: string; unpaid_days: string; unpaid_deduction: string; gross: string; deductions: string; net: string; lines: { name: string; kind: "earning" | "deduction"; amount: string }[] }
+export interface SlipLine { name: string; kind: "earning" | "deduction"; amount: string; quantity: string | null; rate: string | null; base: string | null; adjustment_id: string | null }
+export interface SlipRow {
+  id: string; run_id: string; employee_id: string; employee_name: string; department_name: string | null; month: string; number: string | null; status: Run["status"];
+  basic: string; earnings: string; unpaid_days: string; unpaid_deduction: string; gross: string; deductions: string; net: string; overtime_hours: string; overtime_pay: string;
+  /** Working days in the month (weekends and public holidays left out) and how many of them were paid. */
+  work_days: number; paid_days: string;
+  lines: SlipLine[];
+}
+export type SlipStatus = Run["status"];
+export interface SlipFilter { runId?: string; id?: string; employeeId?: string; statuses?: SlipStatus[]; employees?: string[]; departments?: string[]; months?: string[] }
+export interface Adjustment {
+  id: string; employee_id: string; name: string; kind: "earning" | "deduction"; amount: string; start_month: string; recurring: boolean; total: string | null;
+  state: "running" | "done"; note: string | null; created_at: string; updated_at: string;
+}
+export interface AdjustmentRow extends Adjustment { employee_name: string; paid: string; remaining: string | null; slips: number }
 
 const friendly = (err: unknown): never => {
   if (uniqueViolation(err) !== null) throw new UserError("That already exists.");
@@ -140,10 +155,25 @@ async function buildSlipsTx(tx: Tx, ctx: Ctx, runId: string, month: string): Pro
   )).rows as { id: string; employee_id: string; user_id: string | null; basic: string; ot_mult: string | null }[];
   for (const c of contracts) {
     const parts = (await tx.query(
-      `SELECT p.name, p.kind, round(CASE p.calc WHEN 'fixed' THEN l.value ELSE $2::numeric * l.value / 100 END, 2)::text AS amount
+      `SELECT p.name, p.kind, round(CASE p.calc WHEN 'fixed' THEN l.value ELSE $2::numeric * l.value / 100 END, 2)::text AS amount,
+              CASE p.calc WHEN 'percent' THEN l.value::text END AS rate, CASE p.calc WHEN 'percent' THEN $2::text END AS base, NULL::text AS adjustment_id
          FROM pay_contract_line l JOIN pay_component p ON p.id = l.component_id WHERE l.contract_id = $1 AND p.is_active ORDER BY (p.kind = 'deduction'), p.name`,
       [c.id, c.basic],
-    )).rows as { name: string; kind: "earning" | "deduction"; amount: string }[];
+    )).rows as { name: string; kind: "earning" | "deduction"; amount: string; rate: string | null; base: string | null; adjustment_id: string | null }[];
+    // Adjustments running for this person from this month or before: a one-off one that no confirmed slip has taken yet, or a recurring one,
+    // capped at what is left of its total. Paid so far counts confirmed and paid slips only, so a draft run never counts itself.
+    const adj = (await tx.query(
+      `SELECT a.name, a.kind, NULL::text AS rate, NULL::text AS base, a.id AS adjustment_id,
+              (CASE WHEN a.total IS NULL THEN a.amount ELSE LEAST(a.amount, a.total - COALESCE(p.paid, 0)) END)::numeric(20,2)::text AS amount
+         FROM pay_adjustment a
+         LEFT JOIN LATERAL (SELECT sum(l.amount) AS paid, count(*) AS n FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = a.id AND s.status <> 'draft') p ON true
+        WHERE a.employee_id = $1 AND a.state = 'running' AND a.start_month <= $2::date
+          AND (a.recurring OR COALESCE(p.n, 0) = 0)
+          AND (a.total IS NULL OR a.total - COALESCE(p.paid, 0) > 0)
+        ORDER BY a.kind DESC, a.start_month, a.name`,
+      [c.employee_id, month],
+    )).rows as typeof parts;
+    parts.push(...adj);
     const un = (await tx.query(
       `WITH wd AS (
          SELECT count(*)::numeric AS n FROM generate_series($1::date, ($1::date + interval '1 month - 1 day')::date, interval '1 day') d
@@ -182,10 +212,13 @@ async function buildSlipsTx(tx: Tx, ctx: Ctx, runId: string, month: string): Pro
       [ctx.tenantId, runId, c.employee_id, c.user_id, c.id, c.basic, money.earnings, un.days, un.amount, money.deductions, ot.hours, ot.pay],
     )).rows[0];
     let seq = 0;
-    await tx.query("INSERT INTO pay_slip_line (tenant_id, slip_id, seq, name, kind, amount) VALUES ($1,$2,$3,'Basic salary','earning',$4)", [ctx.tenantId, slip.id, ++seq, c.basic]);
-    for (const p of parts) await tx.query("INSERT INTO pay_slip_line (tenant_id, slip_id, seq, name, kind, amount) VALUES ($1,$2,$3,$4,$5,$6)", [ctx.tenantId, slip.id, ++seq, p.name, p.kind, p.amount]);
-    if (Number(ot.pay) > 0) await tx.query("INSERT INTO pay_slip_line (tenant_id, slip_id, seq, name, kind, amount) VALUES ($1,$2,$3,$4,'earning',$5)", [ctx.tenantId, slip.id, ++seq, `Overtime (${Number(ot.hours)} h at ${Number(c.ot_mult)}x)`, ot.pay]);
-    if (Number(un.amount) > 0) await tx.query("INSERT INTO pay_slip_line (tenant_id, slip_id, seq, name, kind, amount) VALUES ($1,$2,$3,$4,'deduction',$5)", [ctx.tenantId, slip.id, ++seq, `Unpaid leave (${Number(un.days)} days)`, un.amount]);
+    const line = (name: string, kind: string, amount: string, more: { quantity?: string | null; rate?: string | null; base?: string | null; adjustment_id?: string | null } = {}) =>
+      tx.query("INSERT INTO pay_slip_line (tenant_id, slip_id, seq, name, kind, amount, quantity, rate, base, adjustment_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [ctx.tenantId, slip.id, ++seq, name, kind, amount, more.quantity ?? null, more.rate ?? null, more.base ?? null, more.adjustment_id ?? null]);
+    await line("Basic salary", "earning", c.basic);
+    for (const p of parts) await line(p.name, p.kind, p.amount, { rate: p.rate, base: p.base, adjustment_id: p.adjustment_id });
+    if (Number(ot.pay) > 0) await line(`Overtime (${Number(ot.hours)} h at ${Number(c.ot_mult)}x)`, "earning", ot.pay, { quantity: ot.hours, rate: String(Number(c.ot_mult) * 100) });
+    if (Number(un.amount) > 0) await line(`Unpaid leave (${Number(un.days)} days)`, "deduction", un.amount, { quantity: un.days, base: c.basic });
   }
   return contracts.length;
 }
@@ -220,9 +253,28 @@ export async function confirmRun(ctx: Ctx, id: string): Promise<Run> {
     if (r.status !== "draft") throw new UserError("This run is already confirmed.");
     const t = (await tx.query("SELECT count(*)::int AS n, COALESCE(sum(gross), 0)::numeric(20,2)::text AS gross, COALESCE(sum(deductions), 0)::numeric(20,2)::text AS deductions, COALESCE(sum(net), 0)::numeric(20,2)::text AS net FROM pay_slip WHERE run_id = $1", [id])).rows[0];
     if (t.n === 0) throw new UserError("There are no payslips in this run.");
+    // Two draft runs can each hold the same adjustment. Confirm one at a time and check the adjustment lines against what other runs have already
+    // paid, so a one-off amount is never paid twice and a capped one never goes past its total.
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext('payroll.confirm:' || $1))", [ctx.tenantId]);
+    const stale = (await tx.query(
+      `SELECT 1 FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id JOIN pay_adjustment a ON a.id = l.adjustment_id
+         LEFT JOIN LATERAL (SELECT sum(l2.amount) AS paid, count(*) AS n FROM pay_slip_line l2 JOIN pay_slip s2 ON s2.id = l2.slip_id
+                             WHERE l2.adjustment_id = a.id AND s2.status <> 'draft') p ON true
+        WHERE s.run_id = $1
+          AND (a.state <> 'running' OR (NOT a.recurring AND COALESCE(p.n, 0) > 0) OR (a.total IS NOT NULL AND COALESCE(p.paid, 0) + l.amount > a.total))
+        LIMIT 1`,
+      [id],
+    )).rowCount;
+    if (stale) throw new UserError("Another run has already paid some adjustments in this run. Work the run out again, then confirm it.");
     const number = await nextNumber(tx, ctx.tenantId, "payroll.run", "PAY");
     const row = await updateRow<Run>(tx, ctx, catalogue, RUN, id, { status: "confirmed", number, confirmed_at: new Date().toISOString() });
     await tx.query("UPDATE pay_slip SET status = 'confirmed' WHERE run_id = $1", [id]);
+    await tx.query(
+      `UPDATE pay_adjustment a SET state = 'done', updated_at = now()
+        WHERE a.state = 'running' AND a.id IN (SELECT l.adjustment_id FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE s.run_id = $1)
+          AND (NOT a.recurring OR (a.total IS NOT NULL AND a.total <= (SELECT sum(l.amount) FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = a.id AND s.status <> 'draft')))`,
+      [id],
+    );
     await emit(tx, ctx, "payroll.run.confirmed", { runId: id, number, month: r.month.slice(0, 10), gross: t.gross, deductions: t.deductions, net: t.net });
     return row;
   });
@@ -265,22 +317,142 @@ export async function listRuns(ctx: Ctx): Promise<RunRow[]> {
   });
 }
 
+const likeAny = (col: string, params: unknown[], terms: string[]) => `(${terms.map((x) => `${col} ILIKE $${params.push(`%${x.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`).join(" OR ")})`;
+
+/** The FROM and WHERE shared by the payslip list and its totals: the person's read scope plus the search. */
+async function slipSource(tx: Tx, ctx: Ctx, f: SlipFilter): Promise<{ sql: string; where: string; params: unknown[] }> {
+  await assertCan(tx, ctx, catalogue, SLIP, "read");
+  const scope = await scopedWhere(tx, ctx, catalogue, SLIP, "read");
+  const params: unknown[] = [...scope.params];
+  const w = ["TRUE"];
+  if (f.runId) w.push(`s.run_id = $${params.push(f.runId)}`);
+  if (f.id) w.push(`s.id = $${params.push(f.id)}`);
+  if (f.employeeId) w.push(`s.employee_id = $${params.push(f.employeeId)}`);
+  if (f.statuses?.length) w.push(`s.status = ANY($${params.push(f.statuses)}::text[])`);
+  if (f.employees?.length) w.push(likeAny("e.name", params, f.employees));
+  if (f.departments?.length) w.push(likeAny("d.name", params, f.departments));
+  if (f.months?.length) w.push(likeAny("to_char(r.month, 'YYYY-MM')", params, f.months));
+  return {
+    sql: `(SELECT * FROM pay_slip WHERE ${scope.sql}) s JOIN pay_run r ON r.id = s.run_id JOIN hr_employee e ON e.id = s.employee_id
+          LEFT JOIN hr_department d ON d.id = e.department_id`,
+    where: w.join(" AND "),
+    params,
+  };
+}
+
 /** Payslips the person may see: all of them for payroll officers, only their own confirmed ones for everyone else. */
-export async function listSlips(ctx: Ctx, f: { runId?: string; id?: string } = {}): Promise<SlipRow[]> {
+export async function listSlips(ctx: Ctx, f: SlipFilter = {}): Promise<SlipRow[]> {
   return withTenant(ctx.tenantId, async (tx) => {
-    await assertCan(tx, ctx, catalogue, SLIP, "read");
-    const scope = await scopedWhere(tx, ctx, catalogue, SLIP, "read");
-    const params: unknown[] = [...scope.params];
-    const w = ["TRUE"];
-    if (f.runId) w.push(`s.run_id = $${params.push(f.runId)}`);
-    if (f.id) w.push(`s.id = $${params.push(f.id)}`);
+    const src = await slipSource(tx, ctx, f);
     const rows = (await tx.query(
-      `SELECT s.id, s.run_id, s.employee_id, e.name AS employee_name, r.month::text, r.number, s.status, s.basic::text, s.earnings::text, s.unpaid_days::text, s.unpaid_deduction::text, s.gross::text, s.deductions::text, s.net::text
-         FROM (SELECT * FROM pay_slip WHERE ${scope.sql}) s JOIN pay_run r ON r.id = s.run_id JOIN hr_employee e ON e.id = s.employee_id WHERE ${w.join(" AND ")} ORDER BY r.month DESC, e.name`,
-      params,
+      `SELECT s.id, s.run_id, s.employee_id, e.name AS employee_name, d.name AS department_name, r.month::text, r.number, s.status, s.basic::text, s.earnings::text,
+              s.unpaid_days::text, s.unpaid_deduction::text, s.gross::text, s.deductions::text, s.net::text, s.overtime_hours::text, s.overtime_pay::text,
+              wd.n AS work_days, GREATEST(wd.n - s.unpaid_days, 0)::text AS paid_days
+         FROM ${src.sql}
+         CROSS JOIN LATERAL (
+           SELECT count(*)::int AS n FROM generate_series(r.month, (r.month + interval '1 month - 1 day')::date, interval '1 day') g
+            WHERE extract(dow FROM g)::int <> ALL (COALESCE((SELECT weekend FROM hr_setting LIMIT 1), '{5,6}')) AND NOT EXISTS (SELECT 1 FROM hr_holiday h WHERE h.day = g::date)
+         ) wd
+        WHERE ${src.where} ORDER BY r.month DESC, e.name`,
+      src.params,
     )).rows as Omit<SlipRow, "lines">[];
     const out: SlipRow[] = [];
-    for (const r of rows) out.push({ ...r, lines: (await tx.query("SELECT name, kind, amount::text FROM pay_slip_line WHERE slip_id = $1 ORDER BY seq", [r.id])).rows as SlipRow["lines"] });
+    for (const r of rows) {
+      out.push({ ...r, lines: (await tx.query("SELECT name, kind, amount::text, quantity::text, rate::text, base::text, adjustment_id FROM pay_slip_line WHERE slip_id = $1 ORDER BY seq", [r.id])).rows as SlipLine[] });
+    }
     return out;
+  });
+}
+
+export type SlipGroup = "month" | "employee" | "department" | "status";
+/** Gross, deductions and net of the payslips a search finds, in total (key null) or per group, added up in the database. */
+export async function slipTotals(ctx: Ctx, f: SlipFilter = {}, by?: SlipGroup): Promise<{ key: string | null; count: number; gross: string; deductions: string; net: string }[]> {
+  const keyExpr = { month: "to_char(r.month, 'YYYY-MM')", employee: "e.name", department: "d.name", status: "s.status" } as const;
+  return withTenant(ctx.tenantId, async (tx) => {
+    const src = await slipSource(tx, ctx, f);
+    const key = by ? keyExpr[by] : "NULL::text";
+    return (await tx.query(
+      `SELECT ${key} AS key, count(*)::int AS count, COALESCE(sum(s.gross), 0)::numeric(20,2)::text AS gross,
+              COALESCE(sum(s.deductions), 0)::numeric(20,2)::text AS deductions, COALESCE(sum(s.net), 0)::numeric(20,2)::text AS net
+         FROM ${src.sql} WHERE ${src.where} GROUP BY 1`,
+      src.params,
+    )).rows as { key: string | null; count: number; gross: string; deductions: string; net: string }[];
+  });
+}
+
+// ---------------------------------------------------------------- adjustments
+
+const adjustmentInput = z.object({
+  employeeId: uuid("Choose the employee."),
+  name: z.string().trim().min(1, "Give the adjustment a name.").max(80),
+  kind: z.enum(["earning", "deduction"]),
+  amount: decimal({ int: 18, frac: 2, min: "positive", message: "Enter the amount for each payslip." }),
+  startMonth: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, "Choose the first month."),
+  recurring: z.boolean().default(false),
+  total: z.union([z.literal(""), z.null(), decimal({ int: 18, frac: 2, min: "positive", message: "Enter the total, or leave it empty." })]).optional(),
+  note: optionalText(500),
+});
+export type AdjustmentInput = z.input<typeof adjustmentInput>;
+
+/** Adjustments with what has been paid (confirmed and paid slips) and what is left of a total. Officers only. */
+export async function listAdjustments(ctx: Ctx, f: { employeeId?: string; state?: Adjustment["state"]; id?: string } = {}): Promise<AdjustmentRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, ADJUSTMENT, "read");
+    return (await tx.query(
+      `SELECT a.id, a.employee_id, e.name AS employee_name, a.name, a.kind, a.amount::text, a.start_month::text, a.recurring, a.total::text, a.state, a.note, a.created_at::text, a.updated_at::text,
+              COALESCE(p.paid, 0)::numeric(20,2)::text AS paid, (a.total - COALESCE(p.paid, 0))::numeric(20,2)::text AS remaining, COALESCE(p.n, 0)::int AS slips
+         FROM pay_adjustment a JOIN hr_employee e ON e.id = a.employee_id
+         LEFT JOIN LATERAL (SELECT sum(l.amount) AS paid, count(*) AS n FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = a.id AND s.status <> 'draft') p ON true
+        WHERE ($1::uuid IS NULL OR a.employee_id = $1) AND ($2::text IS NULL OR a.state = $2) AND ($3::uuid IS NULL OR a.id = $3)
+        ORDER BY (a.state = 'done'), e.name, a.start_month DESC`,
+      [f.employeeId ?? null, f.state ?? null, f.id ?? null],
+    )).rows as AdjustmentRow[];
+  });
+}
+
+/** Add or change an adjustment. Once a confirmed payslip has taken it, only its name, note and (for a recurring one) total can change. */
+export async function saveAdjustment(ctx: Ctx, input: AdjustmentInput & { id?: string }): Promise<Adjustment> {
+  const d = check(adjustmentInput, input, UserError);
+  const startMonth = monthStart(d.startMonth);
+  if (d.total && !d.recurring) throw new UserError("Only a monthly adjustment can have a total.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    if (d.total) {
+      const ok = (await tx.query("SELECT $1::numeric >= $2::numeric AS ok", [d.total, d.amount])).rows[0].ok as boolean;
+      if (!ok) throw new UserError("The total can't be less than the monthly amount.");
+    }
+    const cols = { employee_id: d.employeeId, name: d.name, kind: d.kind, amount: d.amount, start_month: startMonth, recurring: d.recurring, total: d.total || null, note: d.note || null };
+    if (!input.id) return insertRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, { ...cols, created_by: ctx.userId });
+    const old = await getRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, input.id);
+    const used = (await tx.query("SELECT count(*)::int AS n FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = $1 AND s.status <> 'draft'", [old.id])).rows[0].n as number;
+    if (used > 0) {
+      const same = (await tx.query("SELECT $1::uuid = $2::uuid AND $3 = $4 AND $5::numeric = $6::numeric AND $7::date = $8::date AND $9::boolean = $10::boolean AS same",
+        [old.employee_id, d.employeeId, old.kind, d.kind, old.amount, d.amount, old.start_month, startMonth, old.recurring, d.recurring])).rows[0].same as boolean;
+      if (!same) throw new UserError("Payslips have already used this adjustment. Change only its name, note or total, or end it and add a new one.");
+    }
+    const row = await updateRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, old.id, { ...cols });
+    // Raising the total of a finished one starts it again.
+    if (row.state === "done" && row.total) {
+      const left = (await tx.query("SELECT $1::numeric > COALESCE((SELECT sum(l.amount) FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = $2 AND s.status <> 'draft'), 0) AS left", [row.total, row.id])).rows[0].left as boolean;
+      if (left) return updateRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, row.id, { state: "running" });
+    }
+    return row;
+  }).catch(friendly);
+}
+
+/** Stop an adjustment (no further payslips take it), or start it again. */
+export async function setAdjustmentState(ctx: Ctx, id: string, state: Adjustment["state"]): Promise<Adjustment> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const a = await getRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, id);
+    if (a.state === state) return a;
+    return updateRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, id, { state });
+  });
+}
+
+export async function deleteAdjustment(ctx: Ctx, id: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    const a = await getRow<Adjustment>(tx, ctx, catalogue, ADJUSTMENT, id);
+    const used = (await tx.query("SELECT count(*)::int AS n FROM pay_slip_line l JOIN pay_slip s ON s.id = l.slip_id WHERE l.adjustment_id = $1 AND s.status <> 'draft'", [a.id])).rows[0].n as number;
+    if (used > 0) throw new UserError("Payslips have already used this adjustment. End it instead of deleting it.");
+    await deleteRow(tx, ctx, catalogue, ADJUSTMENT, id);
   });
 }

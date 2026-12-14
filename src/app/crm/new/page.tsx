@@ -16,7 +16,7 @@ export default async function NewLead({ searchParams }: { searchParams: Promise<
   const [owners, teams, tags, { rows: contacts }, stages] = await orNotFound(Promise.all([listOwners(s), listTeams(s), listTags(s), listParties(s, { pageSize: 200 }), listStages(s)]));
   void stages; void listLostReasons;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Pipeline"), href: "/crm" }, { label: t("New") }]} />
       <div className="card"><LeadForm action={createLeadAction} owners={owners} teams={teams} tags={tags} contacts={contacts.map((c) => ({ id: c.id, name: c.name }))} defaultKind={sp.kind === "opportunity" ? "opportunity" : "lead"} submit={t("Create")} /></div>
     </main>

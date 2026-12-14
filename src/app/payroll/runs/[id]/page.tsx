@@ -10,6 +10,7 @@ import { StatusBar } from "../../../ui/page-header";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { confirmRunAction, deleteRunAction, payRunAction, recomputeRunAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           {canConfirm && run.status === "draft" && <Form action={confirmRunAction} submit={t("Confirm run")} className="">{idField}</Form>}
           {canPay && run.status === "confirmed" && <Form action={payRunAction} submit={t("Mark as paid")} className="inline-row">{idField}
             <select name="journalId" aria-label={t("Pay from")}>{journals.filter((j) => j.kind === "bank" || j.kind === "cash").map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select><input type="date" name="date" defaultValue={new Date().toISOString().slice(0, 10)} /></Form>}
-          {canEdit && run.status === "draft" && <Form action={deleteRunAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canEdit && run.status === "draft" && <RowMenu><Form action={deleteRunAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div><StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "confirmed", label: t("Confirmed") }, { key: "paid", label: t("Paid") }]} current={run.status} /></div>
       </ControlPanel>
       <p className="lead">{run.number ?? t("Draft")} · {t("{n} payslips", { n: run.slips })} · {t("gross {gross}, deductions {deductions}, net {net}", { gross: run.gross, deductions: run.deductions, net: run.net })}</p>

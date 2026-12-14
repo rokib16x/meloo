@@ -7,6 +7,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { draftSuggestionsAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -20,7 +21,7 @@ export default async function Suggestions() {
   const withSupplier = groups.filter((g) => g.supplier_id);
   return (
     <main>
-      <h1>{t("What to buy")}</h1>
+      <ControlPanel crumbs={[{ label: t("What to buy") }]} />
       <p className="lead">{t("Products below their reorder point, grouped by the supplier with the best price for the quantity. Tick the suppliers to draft orders for; you still review and confirm each one.")}</p>
       {groups.length === 0 && <p className="muted">{t("Nothing is below its reorder point.")}</p>}
       <Form action={draftSuggestionsAction} submit={t("Draft the orders")}>

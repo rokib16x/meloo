@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../../ui/can";
 import { KitchenBoard } from "./board";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function Kitchen({ searchParams }: { searchParams: Promise<
   const tickets = await orNotFound(listTickets(s, { station }));
   return (
     <main>
-      <h1>{t("Kitchen")}</h1>
+      <ControlPanel crumbs={[{ label: t("Kitchen") }]} />
       <nav className="toolbar" aria-label={t("Station")}>
         <Link className={`btn ${station ? "ghost" : ""}`} href="/restaurant/kitchen">{t("All")}</Link>
         <Link className={`btn ${station === "kitchen" ? "" : "ghost"}`} href="/restaurant/kitchen?station=kitchen">{t("Kitchen")}</Link>

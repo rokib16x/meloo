@@ -8,6 +8,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { addChargeAction, applyAdvancesAction, billMonthAction, deleteChargeAction, updateContractAction } from "../actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const prev = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
   const modeLabel = c.mode === "room" ? t("Room rent") : c.mode === "weight" ? t("By weight") : t("Room rent and weight");
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <PageHeader back={{ href: "/coldstorage", label: t("Contracts") }} title={t("Storage contract")} sub={c.end_date ? t("{mode} · since {start} until {end}", { mode: modeLabel, start: c.start_date, end: c.end_date }) : t("{mode} · since {start}", { mode: modeLabel, start: c.start_date })}
         status={<StatusBar steps={[{ key: "active", label: t("Active") }, { key: "ended", label: t("Ended") }]} current={c.status} cancelled={undefined} />} />
 
@@ -59,19 +60,19 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <div className="scroll"><table className="data"><tbody>
         {charges.map((x) => (
           <tr key={x.id}><td>{x.charge_date}</td><td>{x.label}</td><td className="num" style={{ textAlign: "right" }}>{x.amount}</td><td><span className={`badge ${x.status === "billed" ? "ok" : "warn"}`}>{x.status === "billed" ? t("Billed") : t("Pending")}</span></td>
-            <td>{canCharge && x.status === "pending" && <Form action={deleteChargeAction} submit={t("Remove")} className=""><input type="hidden" name="id" value={x.id} /></Form>}</td></tr>
+            <td>{canCharge && x.status === "pending" && <RowMenu><Form action={deleteChargeAction} submit={t("Remove")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={x.id} /></Form></RowMenu>}</td></tr>
         ))}
         {charges.length === 0 && <tr><td className="muted">{t("None.")}</td></tr>}
       </tbody></table></div>
       {canCharge && (
-        <div className="card" style={{ maxWidth: 480, marginTop: 12 }}>
+        <AddDialog title={t("Add charge")} trigger={t("Add charge")} where="inline">
           <Form action={addChargeAction} submit={t("Add charge")}>
             <input type="hidden" name="contractId" value={c.id} />
             <label>{t("Date")}<input name="date" type="date" defaultValue={today} required /></label>
             <label>{t("What for")}<input name="label" required placeholder={t("Loading 3 pallets")} /></label>
             <label>{t("Amount")}<input name="amount" inputMode="decimal" required /></label>
           </Form>
-        </div>
+        </AddDialog>
       )}
 
       {canBill && (

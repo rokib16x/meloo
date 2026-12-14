@@ -2,7 +2,7 @@ import { defineModule } from "@/platform/modules/define";
 
 export default defineModule({
   name: "payroll",
-  version: "0.1.0",
+  version: "0.2.0",
   label: "Payroll",
   category: "People",
   application: true,
@@ -12,8 +12,9 @@ export default defineModule({
     "payroll.contract": { table: "pay_contract", shared: true },
     "payroll.run": { table: "pay_run", shared: true },
     "payroll.slip": { table: "pay_slip", shared: true },
+    "payroll.adjustment": { table: "pay_adjustment", shared: true },
   },
-  ownedTables: ["pay_slip_line", "pay_slip", "pay_run", "pay_contract_line", "pay_contract", "pay_component"],
+  ownedTables: ["pay_slip_line", "pay_adjustment", "pay_slip", "pay_run", "pay_contract_line", "pay_contract", "pay_component"],
   appendOnlyTables: ["pay_run", "pay_slip", "pay_slip_line"],
   groups: [
     { key: "payroll.user", label: "Payroll: Employee (own payslips)", implies: ["hr.user"] },
@@ -23,7 +24,7 @@ export default defineModule({
   acl: [
     { group: "payroll.user", entity: "payroll.slip", read: true },
     { group: "payroll.officer", entity: "payroll.slip", read: true, write: true, create: true, delete: true },
-    ...["payroll.component", "payroll.contract", "payroll.run"].map((entity) => ({ group: "payroll.officer", entity, read: true, write: true, create: true, delete: true })),
+    ...["payroll.component", "payroll.contract", "payroll.run", "payroll.adjustment"].map((entity) => ({ group: "payroll.officer", entity, read: true, write: true, create: true, delete: true })),
     { group: "payroll.manager", entity: "payroll.run", read: true, write: true, create: true, delete: true, actions: ["confirm", "pay", "export"] },
   ],
   rules: [

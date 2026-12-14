@@ -6,6 +6,7 @@ import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { saveListAction } from "../actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function ListsPage() {
   const [lists, canAdd] = await orNotFound(Promise.all([listLists(s), userCan(s, "marketing.list", "create")]));
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Campaigns"), href: "/marketing" }, { label: t("Mailing lists") }]} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("List")}</th><th style={right}>{t("Subscribed")}</th><th style={right}>{t("Unsubscribed")}</th></tr></thead>
@@ -24,7 +25,7 @@ export default async function ListsPage() {
           {lists.length === 0 && <tr><td colSpan={3} className="muted">{t("No lists yet.")}</td></tr>}
         </tbody>
       </table></div>
-      {canAdd && <div className="card"><Form action={saveListAction} submit={t("Add a list")}><label>{t("Name")}<input name="name" required maxLength={80} /></label></Form></div>}
+      {canAdd && <AddDialog title={t("Add a list")} trigger={t("New")} where="top"><Form action={saveListAction} submit={t("Add a list")}><label>{t("Name")}<input name="name" required maxLength={80} /></label></Form></AddDialog>}
     </main>
   );
 }

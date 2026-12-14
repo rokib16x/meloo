@@ -2,6 +2,7 @@ import { balanceSheet } from "@modules/accounting/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function BalanceSheetPage({ searchParams }: { searchParams:
   );
   return (
     <main>
-      <h1>{t("Balance sheet")}</h1>
+      <ControlPanel crumbs={[{ label: t("Balance sheet") }]} />
       <form className="toolbar" action="/accounting/reports/balance-sheet">
         <label>{t("As of")} <input type="date" name="on" defaultValue={on} /></label>
         <button className="btn ghost" type="submit">{t("Show")}</button>

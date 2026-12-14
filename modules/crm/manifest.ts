@@ -13,7 +13,7 @@ async function seedDefaults(tx: Tx, tenantId: string): Promise<void> {
 
 export default defineModule({
   name: "crm",
-  version: "0.2.0",
+  version: "0.3.0",
   label: "CRM",
   category: "Sales",
   application: true,

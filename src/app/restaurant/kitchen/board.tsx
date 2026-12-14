@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useT } from "@/i18n/client";
-import { advanceAction } from "../actions";
+import { advanceAction, dragTicketAction } from "../actions";
+import { KanbanDnd } from "@/app/ui/kit/kanban-dnd";
 
 export interface BoardTicket {
   id: string; number: string; station: string; status: "new" | "preparing" | "ready"; table: string; tab: string; minutes: number;
@@ -23,21 +24,25 @@ export function KitchenBoard({ tickets }: { tickets: BoardTicket[] }) {
     return () => clearInterval(iv);
   }, [router]);
   const cols: BoardTicket["status"][] = ["new", "preparing", "ready"];
+  const label = (c: BoardTicket["status"]) => (c === "new" ? t("New") : c === "preparing" ? t("Preparing") : t("Ready"));
   return (
-    <div className="kds">
-      {cols.map((c) => (
-        <section key={c} className="kds-col" aria-label={c === "new" ? t("New") : c === "preparing" ? t("Preparing") : t("Ready")}>
-          <h2>{c === "new" ? t("New") : c === "preparing" ? t("Preparing") : t("Ready")} <span className="badge">{tickets.filter((k) => k.status === c).length}</span></h2>
-          {tickets.filter((k) => k.status === c).map((k) => (
-            <article key={k.id} className={`kds-ticket ${k.minutes >= 15 && c !== "ready" ? "late" : ""}`}>
-              <header><strong>{k.table}</strong><span className="muted">{k.number} · {STATION[k.station] ? t(STATION[k.station]!) : k.station} · {t("{n} min", { n: k.minutes })}</span></header>
-              <ul>{k.lines.map((l) => <li key={l.id} className={l.voided ? "voided" : ""}><span className="num">{Number(l.qty)}×</span> {l.name}{l.options && <span className="muted"> — {l.options}</span>}{l.note && <em> “{l.note}”</em>}{l.voided && <span className="badge bad" style={{ marginLeft: 6 }}>{t("void")}</span>}</li>)}</ul>
-              <button className="btn lg" type="button" disabled={pending} onClick={() => start(async () => { await advanceAction(k.id); router.refresh(); })}>{t(NEXT[k.status])}</button>
-            </article>
-          ))}
-          {tickets.filter((k) => k.status === c).length === 0 && <p className="muted">{t("Nothing here.")}</p>}
-        </section>
-      ))}
-    </div>
+    <KanbanDnd move={dragTicketAction} className="kds-board">
+      {cols.map((c) => {
+        const items = tickets.filter((k) => k.status === c);
+        return (
+          <section key={c} className="kcol" aria-label={label(c)} data-col={c}>
+            <header><b>{label(c)}</b><span>{items.length}</span></header>
+            {items.map((k) => (
+              <article key={k.id} className={`kcard kds-ticket ${k.minutes >= 15 && c !== "ready" ? "late" : ""}`} data-card={k.id} draggable>
+                <header><strong>{k.table}</strong><span className="muted">{k.number} · {STATION[k.station] ? t(STATION[k.station]!) : k.station} · {t("{n} min", { n: k.minutes })}</span></header>
+                <ul>{k.lines.map((l) => <li key={l.id} className={l.voided ? "voided" : ""}><span className="num">{Number(l.qty)}×</span> {l.name}{l.options && <span className="muted"> — {l.options}</span>}{l.note && <em> “{l.note}”</em>}{l.voided && <span className="badge">{t("voided")}</span>}</li>)}</ul>
+                <button className="btn" type="button" disabled={pending} onClick={() => start(async () => { await advanceAction(k.id); router.refresh(); })}>{t(NEXT[k.status])}</button>
+              </article>
+            ))}
+            {items.length === 0 && <p className="muted">{t("Nothing here.")}</p>}
+          </section>
+        );
+      })}
+    </KanbanDnd>
   );
 }

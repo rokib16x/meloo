@@ -2,6 +2,7 @@ import { vatReport } from "@modules/billing/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function VatPage({ searchParams }: { searchParams: Promise<
   );
   return (
     <main>
-      <h1>{t("VAT")}</h1>
+      <ControlPanel crumbs={[{ label: t("VAT") }]} />
       <form className="toolbar" action="/billing/reports/vat">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

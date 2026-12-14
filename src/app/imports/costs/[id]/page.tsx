@@ -12,6 +12,7 @@ import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { billCostAction, deleteCostAction, postCostAction } from "../../actions";
 import { CostForm } from "../../cost-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function CostPage({ params }: { params: Promise<{ id: strin
   ]);
   const billing = (await withTenant(s.tenantId, async (tx) => (await tx.query("SELECT 1 FROM module_state WHERE module = 'billing' AND state = 'installed'")).rowCount)) === 1;
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <PageHeader back={{ href: "/imports/costs", label: t("Landed costs") }} title={cost.number ?? t("Draft landed cost")} sub={<>{cost.description} · {t("total {total}", { total: cost.total })}</>}
         status={<StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "posted", label: t("Posted") }]} current={cost.status} cancelled={undefined} />} />
       {draft ? (
@@ -56,7 +57,7 @@ export default async function CostPage({ params }: { params: Promise<{ id: strin
       )}
       <div className="toolbar">
         {draft && canPost && <Form action={postCostAction} submit={t("Post: spread onto the goods")} className=""><input type="hidden" name="id" value={cost.id} /></Form>}
-        {draft && <Form action={deleteCostAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={cost.id} /></Form>}
+        {draft && <RowMenu><Form action={deleteCostAction} submit={t("Delete draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={cost.id} /></Form></RowMenu>}
       </div>
     </main>
   );

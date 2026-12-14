@@ -8,6 +8,7 @@ import { requireSession } from "@/platform/auth/next";
 import { outletChoices } from "@/platform/org/outlets";
 import { userCan } from "../../../ui/can";
 import { TripForm } from "../../trip-form";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,9 @@ export default async function NewTrip() {
   if (!(await userCan(s, "fleet.trip", "create"))) notFound();
   const [vans, { rows: clients }, { rows: people }, outlets] = await Promise.all([listVehicles(s), listParties(s, { role: "customer", pageSize: 300 }), listParties(s, { role: "supplier", pageSize: 300 }), outletChoices(s, catalogue, "fleet.trip", "create")]);
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/fleet/trips">{t("← Trips")}</Link></nav>
-      <h1>{t("Plan a trip")}</h1>
+      <ControlPanel crumbs={[{ label: t("Plan a trip") }]} />
       <div className="card"><TripForm vans={vans} clients={clients} people={people} outlets={outlets} /></div>
     </main>
   );

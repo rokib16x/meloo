@@ -25,6 +25,8 @@ import { invoiceOrderAction } from "../../billing/actions";
 import { acceptanceFor } from "@modules/sales/share";
 import { cancelOrderAction, chooseOptionalAction, saveTemplateAction, shareQuoteAction, confirmOrderAction, createDeliveryAction, deleteDeliveryAction, deleteOrderAction, validateDeliveryAction } from "../actions";
 import { OrderForm } from "../order-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
+import { groupDigits } from "@/app/ui/format";
 
 export const dynamic = "force-dynamic";
 
@@ -53,32 +55,44 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
   return (
     <main>
       <ControlPanel crumbs={[{ label: t("Quotes and orders"), href: "/sales" }, { label: order.number }]}>
-        <div className="rec-head no-print">
-          <div className="toolbar">
-            {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-            {canInvoice && <Form action={invoiceOrderAction} submit={t("Create invoice for what was delivered")} className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
-            <PrintButton />
-            {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-            {isDraft && <Form action={deleteOrderAction} submit={t("Delete quote")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
-          </div>
-          <StatusBar steps={[{ key: "draft", label: t("Quote") }, { key: "confirmed", label: t("Order") }, { key: "delivered", label: t("Delivered") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />
-        </div>
+        <StatButtons stats={[{ label: t("Deliveries"), count: deliveries.length, href: "#deliveries" }, { label: t("Optional extras"), count: order.lines.filter((l) => l.is_optional).length, href: "#extras" }]} />
       </ControlPanel>
-      <StatButtons stats={[{ label: t("Deliveries"), count: deliveries.length, href: "#deliveries" }, { label: t("Optional extras"), count: order.lines.filter((l) => l.is_optional).length, href: "#extras" }]} />
-      <p className="lead">{order.customer_name} · {t("total {amount}", { amount: order.total })} ({t("tax {amount}", { amount: order.tax_total })})</p>
-
-      {credit && credit.limit !== null && (
-        <p className={`badge ${Number(credit.available) < 0 ? "bad" : Number(credit.available) < Number(credit.limit) * 0.2 ? "warn" : "ok"}`} role="status">
-          {t("Credit: limit {limit}, owes {exposure}, available {available}", { limit: credit.limit, exposure: credit.exposure, available: credit.available ?? "" })}
-        </p>
-      )}
-      {margin && !isDraft && <p className="muted">{t("Margin {margin} on {revenue} ({pct}%), cost {cost}", { margin: margin.margin, revenue: margin.revenue, pct: margin.marginPct ?? "—", cost: margin.cost })}</p>}
+      <div className="recbar no-print">
+        <div className="toolbar">
+          {isDraft && canConfirm && <Form action={confirmOrderAction} submit={t("Confirm order")} className=""><input type="hidden" name="id" value={order.id} /></Form>}
+          {canInvoice && <Form action={invoiceOrderAction} submit={t("Create invoice for what was delivered")} className=""><input type="hidden" name="orderId" value={order.id} /></Form>}
+          <PrintButton />
+          {order.status === "confirmed" && canCancel && <Form action={cancelOrderAction} submit={t("Cancel order")} className="" tone="ghost"><input type="hidden" name="id" value={order.id} /></Form>}
+          {isDraft && <RowMenu><Form action={deleteOrderAction} submit={t("Delete quote")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={order.id} /></Form></RowMenu>}
+        </div>
+        <StatusBar steps={[{ key: "draft", label: t("Quote") }, { key: "confirmed", label: t("Order") }, { key: "delivered", label: t("Delivered") }, { key: "done", label: t("Done") }]} current={order.status} cancelled={order.status === "cancelled"} />
+      </div>
 
       <div className="rec">
       <div>
+      <div className="rsheet">
+        <h1 className="sheet-title"><small>{isDraft ? t("Quote") : t("Order")}</small>{order.number}</h1>
+        {credit && credit.limit !== null && (
+          <p className={`badge ${Number(credit.available) < 0 ? "bad" : Number(credit.available) < Number(credit.limit) * 0.2 ? "warn" : "ok"}`} role="status">
+            {t("Credit: limit {limit}, owes {exposure}, available {available}", { limit: credit.limit, exposure: credit.exposure, available: credit.available ?? "" })}
+          </p>
+        )}
+        {!isDraft && <div className="fgrid">
+          <dl>
+            <dt>{t("Customer")}</dt><dd>{order.customer_name}</dd>
+            <dt>{t("Total")}</dt><dd className="num">{groupDigits(order.total)}</dd>
+          </dl>
+          <dl>
+            <dt>{t("Order date")}</dt><dd>{order.order_date}</dd>
+            {order.valid_until && <><dt>{t("Valid until")}</dt><dd>{order.valid_until}</dd></>}
+            {margin && !isDraft && <><dt>{t("Margin")}</dt><dd className="num">{t("{margin} on {revenue} ({pct}%), cost {cost}", { margin: groupDigits(margin.margin), revenue: groupDigits(margin.revenue), pct: margin.marginPct ?? "—", cost: groupDigits(margin.cost) })}</dd></>}
+          </dl>
+        </div>}
+        <div className="stabs" role="presentation"><span className="on">{t("Order lines")}</span></div>
       {isDraft ? (
-        <div className="card"><OrderForm dimensions={dimensions} order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>
+        <div style={{ paddingTop: 16 }}><OrderForm dimensions={dimensions} order={order} customers={customers} products={products} outlets={outlets} canDiscount={canDiscount} /></div>
       ) : (
+        <>
         <div className="scroll">
           <table className="data">
             <thead><tr><th>{t("Product")}</th><th style={{ textAlign: "right" }}>{t("Qty")}</th><th style={{ textAlign: "right" }}>{t("Delivered")}</th><th style={{ textAlign: "right" }}>{t("Price")}</th><th style={{ textAlign: "right" }}>{t("Disc.")}</th><th style={{ textAlign: "right" }}>{t("Tax")}</th><th style={{ textAlign: "right" }}>{t("Amount")}</th></tr></thead>
@@ -90,10 +104,10 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
                   <td>{l.product_name} <span className="muted mono">{l.sku}</span></td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.qty)}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.qty_delivered)}</td>
-                  <td className="num" style={{ textAlign: "right" }}>{l.unit_price}</td>
+                  <td className="num" style={{ textAlign: "right" }}>{groupDigits(l.unit_price)}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.discount_pct)}%</td>
-                  <td className="num" style={{ textAlign: "right" }}>{Number(l.tax_rate)}%</td>
-                  <td className="num" style={{ textAlign: "right" }}>{l.line_subtotal}</td>
+                  <td className="num" style={{ textAlign: "right" }}><span className="badge">{Number(l.tax_rate)}%</span></td>
+                  <td className="num" style={{ textAlign: "right" }}>{groupDigits(l.line_subtotal)}</td>
                 </tr>
                 </Fragment>
               ))}
@@ -101,7 +115,14 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
             </tbody>
           </table>
         </div>
+        <dl className="totals">
+          <div><dt>{t("Untaxed amount")}:</dt><dd>{groupDigits(order.subtotal)}</dd></div>
+          <div><dt>{t("Tax")}:</dt><dd>{groupDigits(order.tax_total)}</dd></div>
+          <div className="grand"><dt>{t("Total")}:</dt><dd>{groupDigits(order.total)}</dd></div>
+        </dl>
+        </>
       )}
+      </div>
 
       {accepted && <p role="status" className="badge ok msg">{t("Accepted online by {name} on {date}. Confirm it as an order when you are ready.", { name: accepted.name, date: accepted.at.slice(0, 10) })}</p>}
       {isDraft && (
@@ -187,7 +208,7 @@ export default async function SalesOrderPage({ params }: { params: Promise<{ id:
               {d.status === "draft" && (
                 <div className="toolbar">
                   <Form action={validateDeliveryAction} submit={t("Validate: goods are out")} className=""><input type="hidden" name="id" value={d.id} /></Form>
-                  <Form action={deleteDeliveryAction} submit={t("Discard draft")} className=""><input type="hidden" name="id" value={d.id} /></Form>
+                  <RowMenu><Form action={deleteDeliveryAction} submit={t("Discard draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={d.id} /></Form></RowMenu>
                 </div>
               )}
             </div>

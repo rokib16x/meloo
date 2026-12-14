@@ -12,7 +12,7 @@ export default async function RunsPage() {
   const t = await getT();
   const [runs, canAdd] = await orNotFound(Promise.all([listRuns(s), userCan(s, "payroll.run", "create")]));
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Payroll"), href: "/payroll" }, { label: t("Pay runs") }]} actions={canAdd && <Link className="btn" href="/payroll/runs/new">{t("New pay run")}</Link>} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Month")}</th><th>{t("Number")}</th><th className="num">{t("Payslips")}</th><th className="num">{t("Gross")}</th><th className="num">{t("Net pay")}</th><th>{t("Status")}</th></tr></thead>

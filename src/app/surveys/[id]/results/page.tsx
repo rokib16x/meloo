@@ -13,7 +13,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
   const sv = await getSurvey(s, id).catch(() => notFound());
   const { responses, results } = await surveyResults(s, id);
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Surveys"), href: "/surveys" }, { label: sv.title, href: `/surveys/${id}` }, { label: t("Results") }]} />
       <p className="lead">{t("{n} answers", { n: responses })}</p>
       {results.map((r) => {

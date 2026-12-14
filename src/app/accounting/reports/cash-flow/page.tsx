@@ -1,7 +1,9 @@
+import { currentFiscalYear } from "@modules/accounting/setup";
 import { cashFlow } from "@modules/accounting/extras";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound } from "../../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -10,13 +12,14 @@ export default async function CashFlowPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const s = await requireSession();
   const t = await getT();
-  const year = new Date().getFullYear();
-  const from = sp.from || `${year}-01-01`;
-  const to = sp.to || `${year}-12-31`;
+  // This fiscal year by default (it may run July to June).
+  const fy = await currentFiscalYear(s).catch(() => ({ from: `${new Date().getUTCFullYear()}-01-01`, to: `${new Date().getUTCFullYear()}-12-31` }));
+  const from = sp.from || fy.from;
+  const to = sp.to || fy.to;
   const f = await orNotFound(cashFlow(s, { from, to }));
   return (
     <main>
-      <h1>{t("Cash flow")}</h1>
+      <ControlPanel crumbs={[{ label: t("Cash flow") }]} />
       <p className="lead">{t("Where the money in your bank and cash accounts came from and went to, by the account on the other side of each entry.")}</p>
       <form className="toolbar" action="/accounting/reports/cash-flow">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>

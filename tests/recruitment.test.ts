@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getEmployee, listEmployees, saveDepartment, saveJob } from "../modules/hr/service";
-import { createApplicant, createOpening, deleteApplicant, deleteOpening, getApplicant, hireApplicant, listApplicants, listOpenings, listStages, moveApplicant, recruitmentStats, refuseApplicant, reopenApplicant, saveStage, setOpeningState, updateApplicant } from "../modules/recruitment/service";
+import { createApplicant, createOpening, deleteApplicant, deleteOpening, deleteStage, getApplicant, hireApplicant, listApplicants, listOpenings, listStages, moveApplicant, recruitmentStats, refuseApplicant, reopenApplicant, saveStage, setOpeningState, updateApplicant } from "../modules/recruitment/service";
 import { UserError } from "../src/platform/errors";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
@@ -80,6 +80,12 @@ describe("recruitment", () => {
   it("lets only managers change openings and stages, and readers only look", async () => {
     await expect(createOpening(rec, { name: "x" })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(saveStage(rec, { name: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+    const colored = await saveStage(boss, { name: "Colourful", color: "ok" });
+    expect(colored.color).toBe("ok");
+    expect((await listStages(boss)).find((x) => x.id === colored.id)?.color).toBe("ok");
+    await expect(saveStage(boss, { id: colored.id, name: "Colourful", color: "pink" })).rejects.toThrow();
+    expect((await saveStage(boss, { id: colored.id, name: "Colourful", color: "" })).color).toBeNull();
+    await deleteStage(boss, colored.id);
     await expect(createApplicant(reader, { openingId: opening, name: "x" })).rejects.toBeInstanceOf(ForbiddenError);
     expect((await listApplicants(reader)).total).toBeGreaterThan(0);
     await expect(deleteOpening(boss, opening)).rejects.toThrow(/applicants/);

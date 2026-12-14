@@ -11,9 +11,9 @@ import { myEmployee } from "../hr/service";
 const SLOT = "planning.slot";
 const ROLE = "planning.role";
 
-export interface Role { id: string; name: string; is_active: boolean }
-export interface Slot { id: string; employee_id: string | null; user_id: string | null; role_id: string | null; starts_at: string; ends_at: string; note: string | null; status: "draft" | "published"; created_at: string; updated_at: string }
-export interface SlotRow extends Slot { employee_name: string | null; role_name: string | null; hours: string; conflict: string | null }
+export interface Role { id: string; name: string; is_active: boolean; color: number | null }
+export interface Slot { id: string; employee_id: string | null; user_id: string | null; role_id: string | null; starts_at: string; ends_at: string; note: string | null; status: "draft" | "published"; series_id: string | null; allow_release: boolean; created_at: string; updated_at: string }
+export interface SlotRow extends Slot { employee_name: string | null; role_name: string | null; role_color: number | null; hours: string; conflict: string | null }
 
 const friendly = (err: unknown): never => {
   if (uniqueViolation(err) !== null) throw new UserError("That name is already used.");
@@ -27,11 +27,12 @@ const friendly = (err: unknown): never => {
 export const listRoles = (ctx: Ctx, includeInactive = false) =>
   withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, ROLE, "read");
-    return (await tx.query("SELECT id, name, is_active FROM plan_role WHERE ($1::boolean OR is_active) ORDER BY name", [includeInactive])).rows as Role[];
+    return (await tx.query("SELECT id, name, is_active, color FROM plan_role WHERE ($1::boolean OR is_active) ORDER BY name", [includeInactive])).rows as Role[];
   });
-export async function saveRole(ctx: Ctx, input: { id?: string; name: string; isActive?: boolean }): Promise<Role> {
-  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(60), isActive: z.boolean().optional() }), input, UserError);
-  return withTenant(ctx.tenantId, (tx) => (d.id ? updateRow<Role>(tx, ctx, catalogue, ROLE, d.id, { name: d.name, ...(d.isActive !== undefined ? { is_active: d.isActive } : {}) }) : insertRow<Role>(tx, ctx, catalogue, ROLE, { name: d.name }))).catch(friendly);
+export async function saveRole(ctx: Ctx, input: { id?: string; name: string; isActive?: boolean; color?: number | null }): Promise<Role> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(60), isActive: z.boolean().optional(), color: z.number().int().min(0).max(11).nullable().optional() }), input, UserError);
+  const color = d.color === undefined ? {} : { color: d.color };
+  return withTenant(ctx.tenantId, (tx) => (d.id ? updateRow<Role>(tx, ctx, catalogue, ROLE, d.id, { name: d.name, ...color, ...(d.isActive !== undefined ? { is_active: d.isActive } : {}) }) : insertRow<Role>(tx, ctx, catalogue, ROLE, { name: d.name, ...color }))).catch(friendly);
 }
 export const deleteRole = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, ROLE, id)).catch(friendly);
 
@@ -43,6 +44,7 @@ const slotInput = z.object({
   roleId: z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || null).optional(),
   startsAt: stamp, endsAt: stamp,
   note: z.string().trim().max(300).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  allowRelease: z.boolean().optional(),
 });
 export type SlotInput = z.input<typeof slotInput>;
 
@@ -79,7 +81,7 @@ export async function createSlot(ctx: Ctx, raw: SlotInput): Promise<Slot> {
       const c = await conflictTx(tx, d.employeeId, d.startsAt, d.endsAt);
       if (c) throw new UserError(c);
     }
-    return insertRow<Slot>(tx, ctx, catalogue, SLOT, { employee_id: d.employeeId ?? null, user_id: user, role_id: d.roleId ?? null, starts_at: d.startsAt, ends_at: d.endsAt, note: d.note, created_by: ctx.userId });
+    return insertRow<Slot>(tx, ctx, catalogue, SLOT, { employee_id: d.employeeId ?? null, user_id: user, role_id: d.roleId ?? null, starts_at: d.startsAt, ends_at: d.endsAt, note: d.note, allow_release: d.allowRelease ?? false, created_by: ctx.userId });
   }).catch(friendly);
 }
 
@@ -97,12 +99,76 @@ export async function updateSlot(ctx: Ctx, id: string, raw: Partial<SlotInput>):
       if (c) throw new UserError(c);
     }
     // Changing a published shift sends it back to draft: staff are not shown a change nobody has approved.
-    return updateRow<Slot>(tx, ctx, catalogue, SLOT, id, { employee_id: employeeId, user_id: user, ...(d.roleId !== undefined ? { role_id: d.roleId } : {}), starts_at: startsAt, ends_at: endsAt, ...(d.note !== undefined ? { note: d.note } : {}), status: "draft" });
+    return updateRow<Slot>(tx, ctx, catalogue, SLOT, id, { employee_id: employeeId, user_id: user, ...(d.roleId !== undefined ? { role_id: d.roleId } : {}), starts_at: startsAt, ends_at: endsAt, ...(d.note !== undefined ? { note: d.note } : {}), ...(d.allowRelease !== undefined ? { allow_release: d.allowRelease } : {}), status: "draft" });
   }).catch(friendly);
 }
 
-export async function deleteSlot(ctx: Ctx, id: string): Promise<void> {
-  await withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, SLOT, id));
+/** Remove a shift, or (following) it and the later shifts of the same repeat series. Returns how many went. */
+export async function deleteSlot(ctx: Ctx, id: string, opts: { following?: boolean } = {}): Promise<number> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    const cur = await getRow<Slot>(tx, ctx, catalogue, SLOT, id);
+    if (!opts.following || !cur.series_id) { await deleteRow(tx, ctx, catalogue, SLOT, id); return 1; }
+    const ids = (await tx.query("SELECT id FROM plan_slot WHERE series_id = $1 AND starts_at >= $2 ORDER BY starts_at", [cur.series_id, cur.starts_at])).rows.map((r) => r.id as string);
+    for (const x of ids) await deleteRow(tx, ctx, catalogue, SLOT, x);
+    return ids.length;
+  });
+}
+
+const repeatInput = z.object({
+  every: z.coerce.number().int().min(1, "Repeat at least every 1.").max(12, "Repeat at most every 12."),
+  unit: z.enum(["day", "week"]),
+  until: isoDate,
+});
+export type RepeatInput = z.input<typeof repeatInput>;
+
+/**
+ * Add a shift, and with repeat the same shift every N days or weeks up to a last day (at most 100), as one series. A repeat that would clash
+ * for the person (another shift, approved time off) is skipped, as when copying a week. The first shift must be possible.
+ */
+export async function createShifts(ctx: Ctx, raw: SlotInput & { repeat?: RepeatInput | null }): Promise<{ first: Slot; made: number; skipped: number }> {
+  if (!raw.repeat) return { first: await createSlot(ctx, raw), made: 1, skipped: 0 };
+  const r = check(repeatInput, raw.repeat, UserError);
+  const d = check(slotInput, raw, UserError);
+  if (Date.parse(d.endsAt) <= Date.parse(d.startsAt)) throw new UserError("A shift must end after it starts.");
+  if (r.until < d.startsAt.slice(0, 10)) throw new UserError("The last day of the repeat can't be before the shift.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SLOT, "create");
+    const user = await ownerUser(tx, d.employeeId ?? null);
+    const series = (await tx.query("SELECT gen_random_uuid() AS id")).rows[0].id as string;
+    const times = (await tx.query(
+      `SELECT (($1::timestamptz) + make_interval(days => g * $3::int))::text AS s, (($2::timestamptz) + make_interval(days => g * $3::int))::text AS e
+         FROM generate_series(0, 100) g WHERE (($1::timestamptz) + make_interval(days => g * $3::int)) < ($4::date + 1) ORDER BY g`,
+      [d.startsAt, d.endsAt, r.unit === "week" ? r.every * 7 : r.every, r.until],
+    )).rows as { s: string; e: string }[];
+    if (times.length > 100) throw new UserError("Repeat at most 100 times at once.");
+    let first: Slot | null = null;
+    let made = 0;
+    let skipped = 0;
+    for (const [i, x] of times.entries()) {
+      const c = d.employeeId ? await conflictTx(tx, d.employeeId, x.s, x.e) : null;
+      if (c && i === 0) throw new UserError(c);
+      if (c) { skipped++; continue; }
+      const row = await insertRow<Slot>(tx, ctx, catalogue, SLOT, { employee_id: d.employeeId ?? null, user_id: user, role_id: d.roleId ?? null, starts_at: x.s, ends_at: x.e, note: d.note, allow_release: d.allowRelease ?? false, series_id: series, created_by: ctx.userId });
+      first ??= row;
+      made++;
+    }
+    return { first: first!, made, skipped };
+  }).catch(friendly);
+}
+
+/** The person on a published shift gives it back before it starts, when the planner allowed that: it becomes an open shift for others to take. */
+export async function releaseShift(ctx: Ctx, id: string): Promise<Slot> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SLOT, "read");
+    const s = await getRow<Slot>(tx, ctx, catalogue, SLOT, id);
+    if (s.user_id !== ctx.userId) throw new UserError("That isn't your shift.");
+    if (!s.allow_release) throw new UserError("This shift can't be given back. Ask your planner.");
+    // Like taking an open shift, this one change is made straight on the table: staff can't edit shifts otherwise.
+    const r = await tx.query("UPDATE plan_slot SET employee_id = NULL, user_id = NULL, updated_at = now() WHERE id = $1 AND user_id = $2 AND starts_at > now() RETURNING id", [id, ctx.userId]);
+    if (r.rowCount !== 1) throw new UserError("That shift has already started.");
+    await tx.query("INSERT INTO audit_log (tenant_id, actor_id, action, entity, entity_id, detail) VALUES ($1,$2,'planning.released',$3,$4,'{}')", [ctx.tenantId, ctx.userId, SLOT, id]);
+    return getRow<Slot>(tx, ctx, catalogue, SLOT, id);
+  });
 }
 
 /** Show every draft shift in the period to staff. Returns how many were published. */
@@ -156,7 +222,14 @@ export async function claimOpenShift(ctx: Ctx, id: string): Promise<Slot> {
   }).catch(friendly);
 }
 
-export interface SlotFilter { from?: string; to?: string; employeeId?: string; mine?: boolean; openOnly?: boolean; page?: number; pageSize?: number }
+export interface SlotFilter {
+  from?: string; to?: string; employeeId?: string; mine?: boolean; openOnly?: boolean; page?: number; pageSize?: number;
+  statuses?: Slot["status"][];
+  /** Shifts with a problem: the person is on approved time off, or has another shift at the same time. */
+  attention?: boolean;
+  employees?: string[]; roles?: string[];
+}
+const likeAny = (col: string, params: unknown[], terms: string[]) => `(${terms.map((x) => `${col} ILIKE $${params.push(`%${x.replace(/[\\%_]/g, (m) => `\\${m}`)}%`)}`).join(" OR ")})`;
 
 export async function listSlots(ctx: Ctx, f: SlotFilter = {}): Promise<SlotRow[]> {
   return withTenant(ctx.tenantId, async (tx) => {
@@ -169,12 +242,20 @@ export async function listSlots(ctx: Ctx, f: SlotFilter = {}): Promise<SlotRow[]
     if (f.employeeId) w.push(`s.employee_id = $${params.push(f.employeeId)}`);
     if (f.mine) w.push(`s.user_id = $${params.push(ctx.userId)}`);
     if (f.openOnly) w.push("s.employee_id IS NULL");
-    const size = Math.min(f.pageSize ?? 200, 500);
+    if (f.statuses?.length) w.push(`s.status = ANY($${params.push(f.statuses)}::text[])`);
+    if (f.employees?.length) w.push(likeAny("e.name", params, f.employees));
+    if (f.roles?.length) w.push(likeAny("r.name", params, f.roles));
+    if (f.attention) w.push("c.conflict IS NOT NULL");
+    const size = Math.min(f.pageSize ?? 300, 1000);
     return (await tx.query(
-      `SELECT s.id, s.employee_id, s.user_id, s.role_id, s.starts_at::text, s.ends_at::text, s.note, s.status, s.created_at::text, s.updated_at::text,
-              e.name AS employee_name, r.name AS role_name, round(extract(epoch FROM (s.ends_at - s.starts_at)) / 3600.0, 2)::text AS hours,
-              (SELECT CASE WHEN EXISTS (SELECT 1 FROM hr_leave l WHERE l.employee_id = s.employee_id AND l.state = 'approved' AND daterange(l.date_from, l.date_to, '[]') && daterange((s.starts_at AT TIME ZONE 'UTC')::date, ((s.ends_at - interval '1 second') AT TIME ZONE 'UTC')::date, '[]')) THEN 'On approved time off' END) AS conflict
+      `SELECT s.id, s.employee_id, s.user_id, s.role_id, s.starts_at::text, s.ends_at::text, s.note, s.status, s.series_id, s.allow_release, s.created_at::text, s.updated_at::text,
+              e.name AS employee_name, r.name AS role_name, r.color AS role_color, round(extract(epoch FROM (s.ends_at - s.starts_at)) / 3600.0, 2)::text AS hours, c.conflict
          FROM (SELECT * FROM plan_slot WHERE ${scope.sql}) s LEFT JOIN hr_employee e ON e.id = s.employee_id LEFT JOIN plan_role r ON r.id = s.role_id
+         CROSS JOIN LATERAL (SELECT CASE
+           WHEN s.employee_id IS NULL THEN NULL
+           WHEN EXISTS (SELECT 1 FROM hr_leave l WHERE l.employee_id = s.employee_id AND l.state = 'approved' AND daterange(l.date_from, l.date_to, '[]') && daterange((s.starts_at AT TIME ZONE 'UTC')::date, ((s.ends_at - interval '1 second') AT TIME ZONE 'UTC')::date, '[]')) THEN 'On approved time off'
+           WHEN EXISTS (SELECT 1 FROM plan_slot o WHERE o.employee_id = s.employee_id AND o.id <> s.id AND tstzrange(o.starts_at, o.ends_at) && tstzrange(s.starts_at, s.ends_at)) THEN 'Another shift at the same time'
+         END AS conflict) c
         WHERE ${w.join(" AND ")} ORDER BY s.starts_at, e.name NULLS FIRST LIMIT ${size}`,
       params,
     )).rows as SlotRow[];
@@ -193,6 +274,31 @@ export async function plannedHours(ctx: Ctx, from: string, to: string): Promise<
         WHERE s.starts_at >= $${params.length - 1}::date AND s.starts_at < ($${params.length}::date + 1) GROUP BY e.id, e.name ORDER BY e.name`,
       params,
     )).rows;
+  });
+}
+
+export interface LoadRow { employee_id: string; employee_name: string; shifts: number; hours: string; capacity: string }
+/**
+ * Every active employee with the hours planned for them in the period and what they could work: the company's daily hours on each working day
+ * (weekends and public holidays left out) less days of approved time off. Planners only, as it lists everyone.
+ */
+export async function scheduleLoad(ctx: Ctx, from: string, to: string): Promise<LoadRow[]> {
+  const a = check(isoDate, from, UserError);
+  const b = check(isoDate, to, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, SLOT, "write");
+    return (await tx.query(
+      `WITH std AS (SELECT COALESCE((SELECT work_hours FROM hr_setting LIMIT 1), 8) AS h, COALESCE((SELECT weekend FROM hr_setting LIMIT 1), '{5,6}') AS wk),
+            days AS (SELECT g::date AS d FROM generate_series($1::date, $2::date, interval '1 day') g, std
+                      WHERE extract(dow FROM g)::int <> ALL (std.wk) AND NOT EXISTS (SELECT 1 FROM hr_holiday h WHERE h.day = g::date))
+       SELECT e.id AS employee_id, e.name AS employee_name, COALESCE(p.shifts, 0)::int AS shifts, COALESCE(p.hours, 0)::numeric(10,2)::text AS hours,
+              (std.h * (SELECT count(*) FROM days WHERE NOT EXISTS (SELECT 1 FROM hr_leave l WHERE l.employee_id = e.id AND l.state = 'approved' AND days.d BETWEEN l.date_from AND l.date_to)))::numeric(10,2)::text AS capacity
+         FROM hr_employee e CROSS JOIN std
+         LEFT JOIN LATERAL (SELECT count(*) AS shifts, round(sum(extract(epoch FROM (s.ends_at - s.starts_at)) / 3600.0), 2) AS hours
+                              FROM plan_slot s WHERE s.employee_id = e.id AND s.starts_at >= $1::date AND s.starts_at < ($2::date + 1)) p ON true
+        WHERE e.state = 'active' OR p.shifts > 0 ORDER BY e.name`,
+      [a, b],
+    )).rows as LoadRow[];
   });
 }
 

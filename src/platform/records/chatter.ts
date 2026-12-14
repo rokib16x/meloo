@@ -76,22 +76,27 @@ export async function openActivities(ctx: Ctx, cat: Catalogue, entity: string, r
   });
 }
 
-export async function scheduleActivity(ctx: Ctx, cat: Catalogue, input: { entity: string; recordId: string; kind: string; summary: string; dueOn: string; assigneeId?: string }): Promise<void> {
+export async function scheduleActivity(ctx: Ctx, cat: Catalogue, input: ActivityInput): Promise<void> {
+  await withTenant(ctx.tenantId, (tx) => scheduleActivityTx(tx, ctx, cat, input));
+}
+
+export interface ActivityInput { entity: string; recordId: string; kind: string; summary: string; dueOn: string; assigneeId?: string }
+
+/** The same, inside a transaction the caller already holds, so several activities (a plan) commit together. */
+export async function scheduleActivityTx(tx: Tx, ctx: Ctx, cat: Catalogue, input: ActivityInput): Promise<void> {
   const kind = ACTIVITY_KINDS.find((k) => k === input.kind);
   if (!kind) throw new UserError("Choose what kind of activity this is.");
   const summary = input.summary.trim();
   if (!summary) throw new UserError("Say what needs doing.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn)) throw new UserError("Pick a due date.");
-  await withTenant(ctx.tenantId, async (tx) => {
-    await assertCanRead(tx, ctx, cat, input.entity, input.recordId);
-    const assignee = input.assigneeId || ctx.userId;
-    const ok = await tx.query("SELECT 1 FROM app_user WHERE id = $1 AND is_active", [assignee]);
-    if (ok.rowCount !== 1) throw new UserError("That person can't be found.");
-    await tx.query(
-      "INSERT INTO record_activity (tenant_id, entity, record_id, kind, summary, due_on, assignee_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-      [ctx.tenantId, input.entity, input.recordId, kind, summary.slice(0, 300), input.dueOn, assignee, ctx.userId],
-    );
-  });
+  await assertCanRead(tx, ctx, cat, input.entity, input.recordId);
+  const assignee = input.assigneeId || ctx.userId;
+  const ok = await tx.query("SELECT 1 FROM app_user WHERE id = $1 AND is_active", [assignee]);
+  if (ok.rowCount !== 1) throw new UserError("That person can't be found.");
+  await tx.query(
+    "INSERT INTO record_activity (tenant_id, entity, record_id, kind, summary, due_on, assignee_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+    [ctx.tenantId, input.entity, input.recordId, kind, summary.slice(0, 300), input.dueOn, assignee, ctx.userId],
+  );
 }
 
 /** Tick an activity off. Only the person it is assigned to, or whoever planned it, may. */

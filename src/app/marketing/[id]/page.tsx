@@ -7,6 +7,7 @@ import { userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { StatButtons } from "../../ui/kit/stat-buttons";
 import { deleteCampaignAction, saveCampaignAction, sendCampaignAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const [lists, canSend, canDelete, canWrite] = await Promise.all([listLists(s), userCan(s, "marketing.campaign", "send"), userCan(s, "marketing.campaign", "delete"), userCan(s, "marketing.campaign", "write")]);
   const idField = <input type="hidden" name="id" value={c.id} />;
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Campaigns"), href: "/marketing" }, { label: c.name }]}>
         <div className="rec-head no-print"><div className="toolbar">
           {canSend && c.status === "draft" && <Form action={sendCampaignAction} submit={t("Send to {list}", { list: c.list_name })} className="">{idField}</Form>}
-          {canDelete && <Form action={deleteCampaignAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteCampaignAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div>{c.status === "sent" ? <span className="badge ok">{t("Sent")}</span> : <span className="badge info">{t("Draft")}</span>}</div>
       </ControlPanel>
       {c.status === "sent" && <StatButtons always stats={[{ label: t("Sent"), count: c.sent, href: "#" }, { label: t("Opened"), count: c.sent ? `${c.opened} (${Math.round((c.opened * 100) / c.sent)}%)` : "0", href: "#" }]} />}

@@ -12,7 +12,7 @@ export default async function MailTemplates() {
   const s = await requireGroup("base.security_admin");
   const list = await listTemplateTexts({ tenantId: s.tenantId, userId: s.userId });
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <p><Link href="/settings">← {t("Settings")}</Link></p>
       <h1>{t("Wording of emails")}</h1>
       <p className="lead">{t("The messages Meloo sends by itself. Change the words; the placeholders in curly brackets are filled in when each message is sent.")}</p>

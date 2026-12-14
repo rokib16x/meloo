@@ -47,6 +47,9 @@ export interface Mushak63 {
   buyer: { name: string; legal_name: string | null; bin: string | null; address: string | null };
   lines: MushakLine[];
   totals: { value: string; vat: string; total: string };
+  /** Cash rounding on the invoice, and the amount payable after it (the total when there is none). */
+  rounding: string;
+  payable: string;
   missing: string[];
 }
 
@@ -61,7 +64,7 @@ export async function mushak63(ctx: Ctx, invoiceId: string): Promise<Mushak63> {
     const seen = (await tx.query("SELECT 1 FROM (SELECT * FROM invoice WHERE ${scope}) i WHERE i.id = $1".replace("${scope}", scope.sql), [invoiceId, ...scope.params])).rowCount;
     if (!seen) throw new UserError("That invoice isn't available.");
     const i = (await tx.query(
-      `SELECT i.number, i.kind, i.status, i.posted_at::text AS issued_at, i.invoice_date::text AS invoice_date, i.due_date::text AS due_date, p.name, p.legal_name, p.tax_id, concat_ws(', ', p.address_line, p.city) AS address
+      `SELECT i.number, i.kind, i.status, i.rounding::text AS rounding, i.total::text AS payable, i.posted_at::text AS issued_at, i.invoice_date::text AS invoice_date, i.due_date::text AS due_date, p.name, p.legal_name, p.tax_id, concat_ws(', ', p.address_line, p.city) AS address
          FROM invoice i JOIN party p ON p.id = i.party_id WHERE i.id = $1`,
       [invoiceId],
     )).rows[0];
@@ -83,7 +86,7 @@ export async function mushak63(ctx: Ctx, invoiceId: string): Promise<Mushak63> {
     if (!seller.address) missing.push("your address");
     return {
       number: i.number, issued_at: i.issued_at ?? i.invoice_date, due_date: i.due_date, seller,
-      buyer: { name: i.name, legal_name: i.legal_name, bin: i.tax_id, address: i.address || null }, lines, totals: t, missing,
+      buyer: { name: i.name, legal_name: i.legal_name, bin: i.tax_id, address: i.address || null }, lines, totals: t, rounding: i.rounding ?? "0", payable: i.payable, missing,
     };
   });
 }

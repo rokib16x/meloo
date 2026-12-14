@@ -24,8 +24,10 @@ export const APP_NAV: Record<string, AppNav> = {
   "/discuss": withMenus("discuss", "#714b67", [{ label: "Chat", href: "/discuss" }]),
   "/todo": withMenus("todo", "#16a34a", [{ label: "My list", href: "/todo" }]),
   "/appointments": withMenus("appointments", "#0e7490", [
-    { label: "Bookings", href: "/appointments" },
-    { label: "Kinds of appointment", href: "/appointments/types" },
+    { label: "Appointments", href: "/appointments" },
+    { label: "Schedule", groups: [{ items: [{ label: "Upcoming bookings", href: "/appointments/bookings" }, { label: "To confirm", href: "/appointments/bookings?f=pending" }, { label: "My bookings", href: "/appointments/bookings?f=mine,upcoming" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "All bookings", href: "/appointments/bookings?f=" }, { label: "Answers", href: "/appointments/answers" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Closing days", href: "/appointments/closing" }, { label: "Google Calendar", href: "/appointments/types" }] }] },
   ]),
   "/dashboards": withMenus("dashboards", "#6d28d9", [{ label: "My boards", href: "/dashboards" }]),
   "/calendar": withMenus("calendar", "#a21caf", [
@@ -73,21 +75,36 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/projects/setup" }] }] },
   ]),
   "/hr": withMenus("people", "#c2410c", [
-    { label: "Directory", groups: [{ items: [{ label: "Employees", href: "/hr" }, { label: "Organisation chart", href: "/hr/org" }, { label: "Skills", href: "/hr/skills" }] }] },
-    { label: "Time off", href: "/hr/leave" },
+    { label: "Employees", groups: [{ items: [{ label: "Directory", href: "/hr" }, { label: "Organisation chart", href: "/hr/org" }, { label: "Skills", href: "/hr/skills" }, { label: "Certifications", href: "/hr/certifications" }] }] },
+    { label: "Departments", href: "/hr/departments" },
+    { label: "Time off", groups: [
+      { heading: "My time", items: [{ label: "My time off", href: "/hr/leave" }, { label: "My requests", href: "/hr/leave/requests?f=mine" }] },
+      { heading: "Management", items: [{ label: "Requests", href: "/hr/leave/requests" }, { label: "Allocations", href: "/hr/leave/allocations" }, { label: "Overview", href: "/hr/leave/overview" }] },
+    ] },
     { label: "Attendance", href: "/hr/attendance" },
     { label: "Reporting", groups: [
       { heading: "Headcount", items: [{ label: "By department", href: "/hr/reports/headcount-department" }, { label: "By job position", href: "/hr/reports/headcount-job" }, { label: "By manager", href: "/hr/reports/headcount-manager" }, { label: "By hiring year", href: "/hr/reports/headcount-year" }] },
       { heading: "Time off reports", items: [{ label: "By employee", href: "/hr/reports/leave-employee" }, { label: "By type", href: "/hr/reports/leave-type" }, { label: "By month", href: "/hr/reports/leave-month" }] },
       { heading: "Attendance reports", items: [{ label: "Hours worked", href: "/hr/reports/attendance" }] },
     ] },
-    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/hr/setup" }] }] },
+    { label: "Configuration", groups: [
+      { heading: "Employee", items: [{ label: "Job positions", href: "/hr/config/jobs" }, { label: "Employee types", href: "/hr/config/types" }, { label: "Work locations", href: "/hr/config/locations" }, { label: "Departure reasons", href: "/hr/config/reasons" }, { label: "Skills", href: "/hr/skills" }, { label: "Onboarding and offboarding", href: "/hr/config/plans" }] },
+      { heading: "Time management", items: [{ label: "Kinds of leave", href: "/hr/setup#leave-types" }, { label: "Public holidays and weekend", href: "/hr/setup#holidays" }, { label: "Mandatory days", href: "/hr/config/mandatory" }, { label: "Leave that builds up", href: "/hr/setup#accruals" }] },
+    ] },
   ]),
-  "/expenses": { icon: "expenses", color: "#b7791f", sections: [{ label: "Claims", href: "/expenses" }, { label: "New claim", href: "/expenses/new" }, { label: "Kinds of expense", href: "/expenses/categories" }] },
-  "/planning": { icon: "planning", color: "#4338ca", sections: [{ label: "Schedule", href: "/planning" }, { label: "Setup", href: "/planning/setup" }] },
+  "/expenses": withMenus("expenses", "#b7791f", [
+    { label: "My expenses", groups: [{ items: [{ label: "My expenses", href: "/expenses" }, { label: "Expenses to process", href: "/expenses?f=state:submitted" }, { label: "New claim", href: "/expenses/new" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "Expenses analysis", href: "/expenses/analysis" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Kinds of expense", href: "/expenses/categories" }] }] },
+  ]),
+  "/planning": withMenus("planning", "#4338ca", [
+    { label: "Schedule", groups: [{ items: [{ label: "By person", href: "/planning" }, { label: "By role", href: "/planning?g=role" }, { label: "Open shifts", href: "/planning?f=open" }] }] },
+    { label: "Planning", groups: [{ items: [{ label: "My shifts", href: "/planning?f=mine&view=list" }, { label: "All shifts", href: "/planning?view=list" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Roles", href: "/planning/setup" }, { label: "Shift templates", href: "/planning/setup#templates" }] }] },
+  ]),
   "/payroll": withMenus("payroll", "#9a3412", [
     { label: "Payslips", groups: [{ items: [{ label: "Payslips", href: "/payroll" }, { label: "Pay runs", href: "/payroll/runs" }] }] },
-    { label: "Contracts", href: "/payroll/contracts" },
+    { label: "Employees", groups: [{ items: [{ label: "Contracts", href: "/payroll/contracts" }, { label: "Payslip adjustments", href: "/payroll/adjustments" }] }] },
     { label: "Reporting", groups: [{ heading: "Payslip analysis", items: [{ label: "By month", href: "/payroll/reports/month" }, { label: "By employee", href: "/payroll/reports/employee" }, { label: "By department", href: "/payroll/reports/department" }, { label: "By pay component", href: "/payroll/reports/component" }] }] },
     { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/payroll/setup" }] }] },
   ]),
@@ -95,9 +112,9 @@ export const APP_NAV: Record<string, AppNav> = {
   "/knowledge": { icon: "knowledge", color: "#0f766e", sections: [{ label: "Articles", href: "/knowledge" }] },
   "/documents": { icon: "documents", color: "#475569", sections: [{ label: "Documents", href: "/documents" }, { label: "Trash", href: "/documents/trash" }, { label: "Setup", href: "/documents/setup" }] },
   "/recruitment": withMenus("recruitment", "#be185d", [
-    { label: "Applications", groups: [{ items: [{ label: "Applicants", href: "/recruitment" }, { label: "Openings", href: "/recruitment/openings" }] }] },
+    { label: "Applications", groups: [{ items: [{ label: "By job positions", href: "/recruitment" }, { label: "All applications", href: "/recruitment/applications" }, { label: "My applications", href: "/recruitment/applications?f=mine,active" }] }] },
     { label: "Reporting", groups: [{ heading: "Applicant analysis", items: [{ label: "By opening", href: "/recruitment/reports/opening" }, { label: "By stage", href: "/recruitment/reports/stage" }, { label: "By month", href: "/recruitment/reports/month" }, { label: "By source", href: "/recruitment/reports/source" }, { label: "By refusal reason", href: "/recruitment/reports/refusal" }] }] },
-    { label: "Configuration", groups: [{ items: [{ label: "Setup", href: "/recruitment/setup" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Job positions", href: "/recruitment/openings" }, { label: "Stages", href: "/recruitment/setup" }, { label: "Refuse reasons", href: "/recruitment/setup#reasons" }] }] },
   ]),
   "/subscriptions": { icon: "subscriptions", color: "#7c3aed", sections: [{ label: "Subscriptions", href: "/subscriptions" }, { label: "Churn", href: "/subscriptions/reports" }, { label: "Plans", href: "/subscriptions/plans" }] },
   "/helpdesk": withMenus("helpdesk", "#0369a1", [
@@ -129,7 +146,13 @@ export const APP_NAV: Record<string, AppNav> = {
       { heading: "Products", items: [{ label: "Templates", href: "/catalog/templates" }, { label: "Units", href: "/catalog/units" }] },
     ] },
   ]),
-  "/pos": { icon: "pos", color: "#2f9e44", sections: [{ label: "Registers", href: "/pos" }] },
+  "/pos": withMenus("pos", "#2f9e44", [
+    { label: "Dashboard", href: "/pos" },
+    { label: "Orders", groups: [{ items: [{ label: "Orders", href: "/pos/orders" }, { label: "Sessions", href: "/pos/sessions" }, { label: "Preparation display", href: "/pos/display" }, { label: "Customers", href: "/contacts" }] }] },
+    { label: "Products", href: "/catalog/products" },
+    { label: "Reporting", groups: [{ items: [{ label: "Sales only", href: "/pos/orders?kind=sale" }, { label: "Refunds", href: "/pos/orders?kind=refund" }, { label: "Sales details", href: "/pos/reports/sales" }, { label: "Session report", href: "/pos/sessions" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Registers", href: "/pos?registers=1" }, { label: "Customer screen slides", href: "/pos/slides" }] }] },
+  ]),
   "/restaurant": { icon: "restaurant", color: "#e8590c", sections: [{ label: "Floor", href: "/restaurant" }, { label: "Kitchen", href: "/restaurant/kitchen" }, { label: "Menu setup", href: "/restaurant/menu" }] },
   "/retail": { icon: "retail", color: "#d9480f", sections: [{ label: "Price lists", href: "/retail" }, { label: "Barcodes", href: "/retail/barcodes" }, { label: "Promotions", href: "/retail/promos" }, { label: "Loyalty", href: "/retail/loyalty" }, { label: "Gift cards", href: "/retail/giftcards" }] },
   "/pharmacy": { icon: "pharmacy", color: "#0ca678", sections: [{ label: "Prescriptions", href: "/pharmacy" }, { label: "Medicines", href: "/pharmacy/medicines" }, { label: "Dispensing log", href: "/pharmacy/log" }] },
@@ -149,7 +172,7 @@ export const APP_NAV: Record<string, AppNav> = {
   ]),
   "/sales": withMenus("sales", "#d6455d", [
     { label: "Orders", groups: [{ items: [
-      { label: "All quotes and orders", href: "/sales" }, { label: "Quotations", href: "/sales?f=status:draft" }, { label: "Orders", href: "/sales?f=status:confirmed,status:delivered,status:done" }, { label: "Customers", href: "/contacts" },
+      { label: "All quotes and orders", href: "/sales" }, { label: "Quotations", href: "/sales?f=status:draft" }, { label: "Orders", href: "/sales?f=status:confirmed,status:delivered,status:done" }, { label: "Customers", href: "/contacts?role=customer" },
     ] }] },
     { label: "Products", groups: [{ items: [{ label: "Products", href: "/catalog/products" }] }] },
     { label: "Reporting", groups: [{ items: [
@@ -168,21 +191,48 @@ export const APP_NAV: Record<string, AppNav> = {
     { label: "Configuration", groups: [{ items: [{ label: "Taxes and terms", href: "/billing/settings" }, { label: "Payment services", href: "/billing/payment-services" }, { label: "FX revaluation", href: "/billing/revaluation" }] }] },
   ]),
   "/accounting": withMenus("accounting", "#0e7a8a", [
-    { label: "Overview", href: "/accounting" },
+    { label: "Dashboard", href: "/accounting" },
+    { label: "Customers", groups: [{ items: [
+      { label: "Invoices", href: "/billing?type=customer" },
+      { label: "Credit notes", href: "/billing?type=customer&f=kind:out_refund" },
+      { label: "Payments", href: "/billing/payments?kind=in" },
+      { label: "Batch payments", href: "/billing/payments/run?kind=in" },
+      { label: "Follow-ups", href: "/billing/followups" },
+      { label: "Statements", href: "/billing/statements" },
+      { label: "Products", href: "/catalog/products" },
+      { label: "Customers", href: "/contacts?role=customer" },
+    ] }] },
+    { label: "Vendors", groups: [{ items: [
+      { label: "Bills", href: "/billing?type=supplier" },
+      { label: "Refunds", href: "/billing?type=supplier&f=kind:in_refund" },
+      { label: "Payments", href: "/billing/payments?kind=out" },
+      { label: "Payment run", href: "/billing/payments/run?kind=out" },
+      { label: "Products", href: "/catalog/products" },
+      { label: "Vendors", href: "/contacts?role=supplier" },
+    ] }] },
     { label: "Accounting", groups: [
-      { heading: "Transactions", items: [{ label: "Journal entries", href: "/accounting/entries" }, { label: "Journal items", href: "/accounting/items" }, { label: "Recurring", href: "/accounting/recurring" }] },
-      { heading: "Closing", items: [{ label: "Bank", href: "/accounting/reconcile" }, { label: "Year end", href: "/accounting/year-end" }] },
+      { heading: "Transactions", items: [{ label: "Journal entries", href: "/accounting/entries" }, { label: "Analytic items", href: "/accounting/analytic-items" }, { label: "Recurring entries", href: "/accounting/recurring" }] },
+      { heading: "Management", items: [{ label: "Assets", href: "/assets" }, { label: "Loans", href: "/accounting/loans" }] },
+      { heading: "Closing", items: [{ label: "Reconcile", href: "/accounting/reconcile" }, { label: "FX revaluation", href: "/billing/revaluation" }, { label: "VAT returns", href: "/accounting/tax-returns" }, { label: "Year end", href: "/accounting/year-end" }, { label: "Lock dates", href: "/accounting/settings" }] },
       { heading: "Regularization entries", items: [{ label: "Deferrals", href: "/accounting/deferrals" }] },
     ] },
+    { label: "Review", groups: [
+      { heading: "Control", items: [{ label: "Journal items", href: "/accounting/items" }, { label: "To review", href: "/accounting/items?review=1" }, { label: "Draft entries", href: "/accounting/entries?status=draft" }, { label: "Audit trail", href: "/accounting/audit" }, { label: "Journal audit", href: "/accounting/journal-audit" }] },
+      { heading: "To bill", items: [{ label: "Delivered, not invoiced", href: "/billing/reports/to-invoice" }, { label: "Received, not billed", href: "/billing/reports/to-bill" }] },
+      { heading: "Valuation", items: [{ label: "Inventory valuation", href: "/inventory/valuation" }, { label: "Unrealised currencies", href: "/billing/revaluation" }, { label: "Deferred revenues and expenses", href: "/accounting/deferrals" }] },
+    ] },
     { label: "Reporting", groups: [
-      { heading: "Statement reports", items: [{ label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }] },
-      { heading: "Ledgers", items: [{ label: "Trial balance", href: "/accounting/reports/trial-balance" }, { label: "Ledger", href: "/accounting/reports/ledger" }] },
-      { heading: "Partner reports", items: [{ label: "Partner ledger", href: "/accounting/reports/partner" }] },
-      { heading: "Management", items: [{ label: "Executive summary", href: "/accounting/reports/summary" }] },
+      { heading: "Statement reports", items: [{ label: "Balance sheet", href: "/accounting/reports/balance-sheet" }, { label: "Profit and loss", href: "/accounting/reports/profit-loss" }, { label: "Cash flow", href: "/accounting/reports/cash-flow" }, { label: "Executive summary", href: "/accounting/reports/summary" }, { label: "Depreciation schedule", href: "/assets/schedule" }] },
+      { heading: "Audit reports", items: [{ label: "General ledger", href: "/accounting/reports/ledger" }, { label: "Trial balance", href: "/accounting/reports/trial-balance" }] },
+      { heading: "Partner reports", items: [{ label: "Partner ledger", href: "/accounting/reports/partner" }, { label: "Customer statement", href: "/billing/statements" }, { label: "Aged receivable", href: "/billing/reports/aged?side=receivable" }, { label: "Aged payable", href: "/billing/reports/aged?side=payable" }] },
+      { heading: "Taxes", items: [{ label: "VAT", href: "/billing/reports/vat" }, { label: "Withholding", href: "/billing/reports/withholding" }] },
+      { heading: "Management", items: [{ label: "Invoice analysis", href: "/billing/reports/analysis?type=customer" }, { label: "Bill analysis", href: "/billing/reports/analysis?type=supplier" }, { label: "Analytic report", href: "/accounting/reports/analytic" }, { label: "Loans analysis", href: "/accounting/loans" }, { label: "Budget", href: "/accounting/budget" }] },
     ] },
     { label: "Configuration", groups: [
-      { heading: "Accounting", items: [{ label: "Accounts", href: "/accounting/accounts" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Budget", href: "/accounting/budget" }] },
-      { items: [{ label: "Settings", href: "/accounting/settings" }] },
+      { items: [{ label: "Settings", href: "/accounting/settings" }, { label: "Online payments", href: "/billing/payment-services" }] },
+      { heading: "Accounting", items: [{ label: "Chart of accounts", href: "/accounting/accounts" }, { label: "Taxes", href: "/billing/settings#taxes" }, { label: "Journals", href: "/accounting/journals" }, { label: "Currencies", href: "/accounting/currencies" }, { label: "Fiscal positions", href: "/billing/settings#fiscal-positions" }, { label: "Account tags", href: "/accounting/accounts" }, { label: "Fiscal year", href: "/accounting/settings#fiscal-year" }, { label: "Cash rounding", href: "/billing/settings#cash-rounding" }] },
+      { heading: "Analytic accounting", items: [{ label: "Tag categories", href: "/accounting/settings" }, { label: "Distribution models", href: "/accounting/analytic-models" }] },
+      { heading: "Invoicing", items: [{ label: "Payment terms", href: "/billing/settings#payment-terms" }, { label: "Incoterms", href: "/accounting/incoterms" }, { label: "Bank rules", href: "/accounting/reconcile/rules" }] },
     ] },
   ]),
   "/imports": { icon: "imports", color: "#2b6cb0", sections: [{ label: "Letters of credit", href: "/imports" }, { label: "Landed costs", href: "/imports/costs" }] },
@@ -191,11 +241,16 @@ export const APP_NAV: Record<string, AppNav> = {
   "/assets": { icon: "assets", color: "#6b6b2a", sections: [{ label: "Fixed assets", href: "/assets" }, { label: "Depreciation schedule", href: "/assets/schedule" }] },
   "/coldchain": { icon: "coldchain", color: "#1b1740", sections: [{ label: "Reports", href: "/coldchain" }] },
   "/apps": { icon: "apps", color: "#5e5a75", sections: [{ label: "Apps", href: "/apps" }] },
-  "/settings": {
-    icon: "settings",
-    color: "#5e5a75",
-    sections: [{ label: "General", href: "/settings" }, { label: "Users", href: "/settings/users" }, { label: "Roles", href: "/settings/roles" }, { label: "Sign-in policy", href: "/settings/policy" }, { label: "Outlets", href: "/settings/outlets" }, { label: "Audit", href: "/settings/audit" }, { label: "Outbox", href: "/settings/outbox" }, { label: "Field access", href: "/settings/field-rules" }, { label: "Extra details", href: "/settings/fields" }, { label: "Jobs", href: "/settings/jobs" }],
-  },
+  "/settings": withMenus("settings", "#5e5a75", [
+    { label: "General Settings", href: "/settings" },
+    { label: "Users and companies", groups: [{ items: [{ label: "Users", href: "/settings/users" }, { label: "Roles", href: "/settings/roles" }, { label: "Outlets and regions", href: "/settings/outlets" }] }] },
+    { label: "Security", groups: [{ items: [{ label: "Sign-in policy", href: "/settings/policy" }, { label: "Field access", href: "/settings/field-rules" }, { label: "Activity log", href: "/settings/audit" }] }] },
+    { label: "Technical", groups: [
+      { heading: "Automation", items: [{ label: "Automation rules", href: "/settings/automation" }, { label: "Extra details", href: "/settings/fields" }, { label: "Background jobs", href: "/settings/jobs" }] },
+      { heading: "Connections", items: [{ label: "API and webhooks", href: "/settings/api" }, { label: "Wording of emails", href: "/settings/mail" }, { label: "Outbox", href: "/settings/outbox" }] },
+    ] },
+    { label: "Appearance", href: "/settings/appearance" },
+  ]),
 };
 
 export const FALLBACK: AppNav = { icon: "apps", color: "#5e5a75", sections: [] };
@@ -208,3 +263,6 @@ export function appForPath(path: string): string | null {
   }
   return best;
 }
+
+/** Apps whose screens are shown inside another app's menus when that app is there too (invoicing lives inside accounting). */
+export const HOSTED_IN: Record<string, string> = { "/billing": "/accounting" };

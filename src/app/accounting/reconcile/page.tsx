@@ -7,6 +7,7 @@ import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { ImportForm } from "../../ui/import-form";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -25,7 +26,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
   const combos = new Map(await Promise.all(open.slice(0, 20).filter((l) => !cands.get(l.id)?.length).map(async (l) => [l.id, await suggestCombination(s, l.id).catch(() => null)] as const)));
   return (
     <main>
-      <h1>{t("Bank reconciliation")}</h1>
+      <ControlPanel crumbs={[{ label: t("Bank reconciliation") }]} />
       <p className="lead">{t("Upload the bank's statement, then match each line to the entry in your books. Lines that match one entry exactly are matched for you; the rest wait for a person.")}</p>
       {sp.error && <p role="alert" className="badge bad msg">{sp.error}</p>}
       {accounts.length === 0 ? <p className="muted">{t("No bank account yet. Add an account of type bank in Accounts.")}</p> : (

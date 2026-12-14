@@ -6,6 +6,7 @@ import { listFieldRules, ruleableFields } from "@/platform/security/fields";
 import { Form } from "../../ui/form";
 import { fieldRuleAction } from "../actions";
 import { getT } from "@/i18n/server";
+import { EditDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +38,13 @@ export default async function FieldRules({ searchParams }: { searchParams: Promi
               <tr key={f}>
                 <td className="mono">{f}</td><td>{label(r?.read_groups ?? [])}</td><td>{label(r?.write_groups ?? [])}</td>
                 <td>
-                  <details>
-                    <summary>{t("Change")}</summary>
+                  <RowMenu><EditDialog title={t("Change")} label={t("Edit")}>
                     <Form action={fieldRuleAction} submit={t("Save rule")}>
                       <input type="hidden" name="entity" value={entity} /><input type="hidden" name="field" value={f} />
                       <fieldset><legend>{t("Can see (leave empty for no limit)")}</legend><div className="checks">{groups.map((g) => <label key={g.key}><span><input type="checkbox" name="read" value={g.key} defaultChecked={r?.read_groups.includes(g.key)} /> {t(g.label)}</span></label>)}</div></fieldset>
                       <fieldset><legend>{t("Can change (leave empty for no limit)")}</legend><div className="checks">{groups.map((g) => <label key={g.key}><span><input type="checkbox" name="write" value={g.key} defaultChecked={r?.write_groups.includes(g.key)} /> {t(g.label)}</span></label>)}</div></fieldset>
                     </Form>
-                  </details>
+                  </EditDialog></RowMenu>
                 </td>
               </tr>
             );

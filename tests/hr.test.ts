@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  addHoliday, balances, cancelLeave, createAllocation, createEmployee, decideLeave, deleteAllocation, deleteEmployee, getEmployee, getPrivate, getWeekend, listEmployees, listHolidays, listLeave,
+  addHoliday, balances, cancelLeave, createAllocation, createEmployee, decideLeave, deleteAllocation, deleteEmployee, getEmployee, getPrivate, getWeekend, listDepartments, listEmployees, listHolidays, listLeave,
   listLeaveTypes, myEmployee, requestLeave, saveDepartment, saveJob, saveLeaveType, savePrivate, setEmployeeState, setWeekend, updateEmployee, whoIsOut,
 } from "../modules/hr/service";
 import { UserError } from "../src/platform/errors";
@@ -172,5 +172,66 @@ describe("allocations and people who leave", () => {
     await expect(deleteEmployee(hr, annEmp)).rejects.toThrow("Mark them as left");
     await setEmployeeState(hr, annEmp, "active");
     expect((await listHolidays(hr, 2026)).length).toBe(1);
+  });
+});
+
+describe("the employee profile", () => {
+  it("keeps a photo, job title, work mobile and tags, and the personal details HR records", async () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const e = await createEmployee(hr, { name: "Profile Person", jobTitle: "Sales manager", workMobile: "01700-000000", tags: ["Remote", "Driver"], photo: png });
+    const got = await getEmployee(hr, e.id);
+    expect(got.job_title).toBe("Sales manager");
+    expect(got.work_mobile).toBe("01700-000000");
+    expect(got.tags).toEqual(["Remote", "Driver"]);
+    expect(got.photo).toBe(png);
+    await savePrivate(hr, e.id, { legalName: "Profile P. Person", gender: "female", maritalStatus: "married", children: 2, nationality: "Bangladeshi", homeWorkDistance: "7.5", passportNo: "A1234567" } as never);
+    const priv = await getPrivate(hr, e.id);
+    expect(priv).toMatchObject({ legal_name: "Profile P. Person", gender: "female", marital_status: "married", children: 2, nationality: "Bangladeshi", home_work_distance: "7.5", passport_no: "A1234567" });
+    await updateEmployee(hr, e.id, { photo: "" });
+    expect((await getEmployee(hr, e.id)).photo).toBeNull();
+  });
+  it("refuses a photo that is not a picture, and more than ten tags", async () => {
+    await expect(createEmployee(hr, { name: "Bad Photo", photo: "https://example.com/x.png" })).rejects.toThrow(UserError);
+    await expect(createEmployee(hr, { name: "Many Tags", tags: Array.from({ length: 11 }, (_, i) => `t${i}`) })).rejects.toThrow(UserError);
+  });
+});
+
+describe("department managers", () => {
+  it("a department can have a manager, which can be changed or cleared, and listing shows their name", async () => {
+    const boss = await createEmployee(hr, { name: "Dept Boss" });
+    const dep = await saveDepartment(hr, { name: "Managed Dept", managerId: boss.id });
+    expect((await listDepartments(hr)).find((x) => x.id === dep.id)).toMatchObject({ manager_id: boss.id, manager_name: "Dept Boss" });
+    await saveDepartment(hr, { id: dep.id, name: "Managed Dept", managerId: "" });
+    expect((await listDepartments(hr)).find((x) => x.id === dep.id)?.manager_id).toBeNull();
+  });
+});
+
+describe("lists HR keeps and the department tree", () => {
+  it("work locations, employee types and departure reasons are kept, used on employees, and a reason is recorded when someone leaves", async () => {
+    const { saveWorkLocation, listWorkLocations, employeeTypes, departureReasons } = await import("../modules/hr/service");
+    await saveWorkLocation(hr, { name: "Head office", kind: "office", address: "Dhaka" });
+    const loc = (await listWorkLocations(hr)).find((x) => x.name === "Head office")!;
+    await employeeTypes.save(hr, { name: "Apprentice" });
+    const type = (await employeeTypes.list(hr)).find((x) => x.name === "Apprentice")!;
+    await departureReasons.save(hr, { name: "Moved abroad" });
+    const reason = (await departureReasons.list(hr)).find((x) => x.name === "Moved abroad")!;
+    const e = await createEmployee(hr, { name: "Leaver Person", workLocationId: loc.id, typeId: type.id });
+    expect(await getEmployee(hr, e.id)).toMatchObject({ work_location_name: "Head office", type_name: "Apprentice" });
+    await setEmployeeState(hr, e.id, "left", undefined, { reasonId: reason.id, note: "Family" });
+    expect(await getEmployee(hr, e.id)).toMatchObject({ state: "left", departure_reason_name: "Moved abroad", departure_note: "Family" });
+    await setEmployeeState(hr, e.id, "active");
+    expect((await getEmployee(hr, e.id)).departure_reason_id).toBeNull();
+    // Removing a location used by someone just clears it on them.
+    const { deleteWorkLocation } = await import("../modules/hr/service");
+    await deleteWorkLocation(hr, loc.id);
+    expect((await getEmployee(hr, e.id)).work_location_id).toBeNull();
+  });
+  it("departments nest, show their full name, and refuse a loop", async () => {
+    const top = await saveDepartment(hr, { name: "Tree Top" });
+    const mid = await saveDepartment(hr, { name: "Tree Mid", parentId: top.id });
+    const low = await saveDepartment(hr, { name: "Tree Low", parentId: mid.id });
+    expect((await listDepartments(hr)).find((x) => x.id === low.id)?.full_name).toBe("Tree Top / Tree Mid / Tree Low");
+    await expect(saveDepartment(hr, { id: top.id, name: "Tree Top", parentId: low.id })).rejects.toThrow("loop");
+    await expect(saveDepartment(hr, { id: top.id, name: "Tree Top", parentId: top.id })).rejects.toThrow(UserError);
   });
 });

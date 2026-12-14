@@ -6,6 +6,7 @@ import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { deleteCommissionPlanAction, saveCommissionPlanAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function CommissionPlansPage() {
     </>
   );
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Sales"), href: "/sales" }, { label: t("Commission plans") }]} />
       <p className="lead">{t("A plan pays a percentage of net sales. Each person is on one plan; putting them on another plan moves them.")}</p>
       {plans.map((p) => (
@@ -32,7 +33,7 @@ export default async function CommissionPlansPage() {
           {canEdit ? (
             <>
               <Form action={saveCommissionPlanAction} submit={t("Save")}>{fields(p)}</Form>
-              <Form action={deleteCommissionPlanAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={p.id} /></Form>
+              <RowMenu><Form action={deleteCommissionPlanAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={p.id} /></Form></RowMenu>
             </>
           ) : <p><b>{p.name}</b> · {Number(p.rate)}% · {p.members.map((m) => m.name).join(", ") || "—"}</p>}
         </div>

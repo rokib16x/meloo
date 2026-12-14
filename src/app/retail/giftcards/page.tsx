@@ -6,6 +6,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { issueGiftCardAction, toggleGiftCardAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -18,7 +19,7 @@ export default async function GiftCards() {
   const outlets = canIssue ? await outletChoices(s, catalogue, "retail.giftcard", "create").catch(() => []) : [];
   return (
     <main>
-      <h1>{t("Gift cards")}</h1>
+      <ControlPanel crumbs={[{ label: t("Gift cards") }]} />
       <p className="lead">{t("A card is sold for cash, card or mobile money, and spent at the till by typing its code. The money is held as what you owe until the card is spent. If you take cash for a card, put it in the safe, not in a till drawer.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Code")}</th><th>{t("For")}</th><th style={right}>{t("Left")}</th><th>{t("Sold")}</th><th /></tr></thead>

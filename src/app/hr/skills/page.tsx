@@ -5,6 +5,7 @@ import { orNotFound, userCan } from "../../ui/can";
 import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { deleteSkillAction, saveSkillAction } from "../actions";
+import { AddDialog, EditDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
   const chosen = skills.find((k) => k.id === sp.skill);
   const people = chosen ? await peopleWithSkill(s, chosen.id).catch(() => []) : [];
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("People"), href: "/hr" }, { label: t("Skills") }]} />
       <div className="grid">
         <div>
@@ -25,15 +26,17 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
             <li key={k.id}>
               <a href={`/hr/skills?skill=${k.id}`} className={chosen?.id === k.id ? "on" : ""}>{k.name}</a> <span className="muted">{t("{n} people", { n: k.people })}</span>{!k.is_active && <span className="badge"> {t("off")}</span>}
               {canEdit && (
-                <details><summary>{t("Change")}</summary>
-                  <Form action={saveSkillAction} submit={t("Save")} className="inline-row"><input type="hidden" name="id" value={k.id} /><input name="name" defaultValue={k.name} required maxLength={60} /><label className="inline"><input type="checkbox" name="isActive" defaultChecked={k.is_active} /> {t("In use")}</label></Form>
-                  {k.people === 0 && <Form action={deleteSkillAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={k.id} /></Form>}
-                </details>
+                <RowMenu>
+                  <EditDialog title={t("Change")} label={t("Edit")}>
+                    <Form action={saveSkillAction} submit={t("Save")} className="inline-row"><input type="hidden" name="id" value={k.id} /><input name="name" defaultValue={k.name} required maxLength={60} /><label className="inline"><input type="checkbox" name="isActive" defaultChecked={k.is_active} /> {t("In use")}</label></Form>
+                  </EditDialog>
+                  {k.people === 0 && (<Form action={deleteSkillAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={k.id} /></Form>)}
+                </RowMenu>
               )}
             </li>
           ))}</ul>
           {skills.length === 0 && <p className="muted">{t("No skills yet.")}</p>}
-          {canEdit && <div className="card"><Form action={saveSkillAction} submit={t("Add a skill")}><label>{t("Name")}<input name="name" required maxLength={60} /></label></Form></div>}
+          {canEdit && <AddDialog title={t("Add a skill")} trigger={t("New")} where="top"><Form action={saveSkillAction} submit={t("Add a skill")}><label>{t("Name")}<input name="name" required maxLength={60} /></label></Form></AddDialog>}
         </div>
         <div>
           {chosen ? (

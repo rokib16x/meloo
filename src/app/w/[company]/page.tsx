@@ -10,5 +10,5 @@ export default async function SiteHome({ params }: { params: Promise<{ company: 
   const site = await loadSite(company);
   const home = await publicHome(site.tenantId);
   if (!home) return <main><h1>{site.title}</h1></main>;
-  return <main style={{ maxWidth: 760 }}><h1>{home.title}</h1><ArticleView body={home.body} /></main>;
+  return <main><h1>{home.title}</h1><ArticleView body={home.body} /></main>;
 }

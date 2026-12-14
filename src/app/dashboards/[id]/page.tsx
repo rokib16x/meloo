@@ -6,6 +6,7 @@ import { Form } from "../../ui/form";
 import { userCan } from "../../ui/can";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { addTileAction, deleteBoardAction, moveTileAction, removeTileAction, updateBoardAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
             <input name="name" defaultValue={board.name} required maxLength={80} aria-label={t("Name")} />
             <label className="inline"><input type="checkbox" name="shared" defaultChecked={board.is_shared} /> {t("Share with everyone")}</label>
           </Form>
-          <Form action={deleteBoardAction} submit={t("Delete this board")} className="">{idField(board.id)}</Form>
+          <RowMenu><Form action={deleteBoardAction} submit={t("Delete this board")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField(board.id)}</Form></RowMenu>
         </details>
       )}
       <div className="tile-grid">

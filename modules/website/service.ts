@@ -99,14 +99,16 @@ export async function savePost(ctx: Ctx, raw: z.input<typeof postInput>): Promis
   if (!slug) throw new UserError("The web address needs letters or digits.");
   const id = await withTenant(ctx.tenantId, async (tx) => {
     const v: Record<string, unknown> = { slug, title: d.title, summary: d.summary ?? null, ...(d.body !== undefined ? { body: d.body } : {}) };
+    // The database's clock, not this server's: the public pages compare with now(), and the two clocks can differ by a little.
+    const dbNow = async () => (await tx.query("SELECT now() AS n")).rows[0].n as Date;
     if (d.id) {
       if (d.publish !== undefined) {
         const cur = (await tx.query("SELECT published_at FROM web_post WHERE id = $1", [d.id])).rows[0];
-        v.published_at = d.publish ? (cur?.published_at ?? new Date().toISOString()) : null;
+        v.published_at = d.publish ? (cur?.published_at ?? (await dbNow())) : null;
       }
       return (await updateRow<{ id: string }>(tx, ctx, catalogue, POST, d.id, v)).id;
     }
-    return (await insertRow<{ id: string }>(tx, ctx, catalogue, POST, { ...v, author_id: ctx.userId, published_at: d.publish ? new Date().toISOString() : null })).id;
+    return (await insertRow<{ id: string }>(tx, ctx, catalogue, POST, { ...v, author_id: ctx.userId, published_at: d.publish ? await dbNow() : null })).id;
   }).catch(friendly);
   return (await listPosts(ctx)).find((p) => p.id === id)!;
 }

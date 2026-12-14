@@ -8,6 +8,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { projectAction } from "./actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -23,7 +24,7 @@ export default async function Projects() {
   const [clients, outlets] = canNew ? await Promise.all([listParties(s, { pageSize: 200 }), outletChoices(s, catalogue, "interior.project", "create")]) : [{ rows: [] }, []];
   return (
     <main>
-      <h1>{t("Projects")}</h1>
+      <ControlPanel crumbs={[{ label: t("Projects") }]} />
       {pipe && (
         <div className="grid">
           <section className="card"><h3>{t("Quoted")}</h3><p className="num big-number">{pipe.sent_value}</p><p className="muted">{t("value of original quotations sent")}</p></section>

@@ -35,6 +35,13 @@ export const MAIL_TEMPLATES: Record<string, TemplateDef> = {
     subject: "Your account statement, {from} to {to}",
     body: "Hello {name},\n\nHere is your account with us from {from} to {to}:\n\n{statement}\n\nBalance now: {closing}\nOf which overdue: {overdue}\n\nIf anything looks wrong, reply to this message and we will check it.\n",
   },
+  invoice: {
+    label: "Invoice",
+    about: "Sent with a customer invoice or credit note from its page.",
+    vars: ["name", "company", "document", "number", "date", "due", "lines", "total", "owed", "message", "link"],
+    subject: "{document} {number} from {company}",
+    body: "Hello {name},\n\n{message}{document} {number} is dated {date} and due {due}:\n\n{lines}\n\nTotal: {total}\nStill to pay: {owed}\n\n{link}Thank you for your business.\n",
+  },
   followup: {
     label: "Overdue reminder",
     about: "Sent to a customer with overdue invoices.",

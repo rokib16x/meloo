@@ -3,22 +3,24 @@ import { listMoves } from "@modules/accounting/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
-export default async function EntriesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
+export default async function EntriesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string; journal?: string }> }) {
   const sp = await searchParams;
   const s = await requireSession();
   const t = await getT();
   const status = sp.status === "draft" || sp.status === "posted" ? sp.status : undefined;
   const page = Math.max(Number(sp.page) || 1, 1);
-  const { rows, total } = await orNotFound(listMoves(s, { q: sp.q, status, page }));
+  const journalId = /^[0-9a-f-]{36}$/i.test(sp.journal ?? "") ? sp.journal : undefined;
+  const { rows, total } = await orNotFound(listMoves(s, { q: sp.q, status, page, journalId }));
   const canAdd = await userCan(s, "accounting.move", "create");
   const pages = Math.max(Math.ceil(total / 25), 1);
-  const link = (p: number) => `/accounting/entries?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(status ? { status } : {}), page: String(p) })}`;
+  const link = (p: number) => `/accounting/entries?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(status ? { status } : {}), ...(journalId ? { journal: journalId } : {}), page: String(p) })}`;
   return (
     <main>
-      <h1>{t("Journal entries")}</h1>
+      <ControlPanel crumbs={[{ label: t("Journal entries") }]} />
       <form className="toolbar" action="/accounting/entries">
         <input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search number, reference or note")} aria-label={t("Search")} style={{ minWidth: 260 }} />
         <select name="status" defaultValue={status ?? ""} aria-label={t("Status")}>

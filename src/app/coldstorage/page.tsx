@@ -7,6 +7,8 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { addRoomAction } from "./actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,7 @@ export default async function ColdHome() {
   const outlets = canRoom ? await outletChoices(s, catalogue, "coldstorage.room", "create") : [];
   return (
     <main>
-      <h1>{t("Cold storage")}</h1>
+      <ControlPanel crumbs={[{ label: t("Cold storage") }]} />
       {canSign && <p><Link className="btn" href="/coldstorage/new">{t("New contract")}</Link></p>}
       <div className="scroll">
         <table className="data">
@@ -39,13 +41,13 @@ export default async function ColdHome() {
       <h2>{t("Rooms")}</h2>
       <div className="chips">{rooms.map((r) => <span className="chip" key={r.id}>{r.name}{r.capacity_kg ? " · " + t("{n} kg", { n: Number(r.capacity_kg) }) : ""}</span>)}</div>
       {canRoom && (
-        <div className="card" style={{ maxWidth: 440, marginTop: 12 }}>
+        <AddDialog title={t("Add room")} trigger={t("New")} where="top">
           <Form action={addRoomAction} submit={t("Add room")}>
             <label>{t("Name")}<input name="name" required /></label>
             <label>{t("Capacity (kg)")}<input name="capacityKg" inputMode="decimal" /></label>
             <label>{t("Outlet")}<select name="outletId">{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
           </Form>
-        </div>
+        </AddDialog>
       )}
     </main>
   );

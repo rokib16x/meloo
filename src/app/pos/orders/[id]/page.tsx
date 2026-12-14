@@ -21,7 +21,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const sessions = canRefund ? (await listSessions(s, { limit: 50 })).filter((x) => x.status === "open" && x.outlet_id === o.outlet_id) : [];
   const refundable = o.lines.filter((l) => Number(l.qty) - Number(l.refunded_qty) > 0);
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <PageHeader printable back={{ href: `/pos/shifts/${o.session_id}`, label: t("Shift") }} title={o.kind === "refund" ? t("Refund {number}", { number: o.number }) : t("Receipt {number}", { number: o.number })} sub={<>{when(o.created_at)}{o.refund_of && <> · {t("refund of")} <Link href={`/pos/orders/${o.refund_of}`}>{t("the sale")}</Link></>}</>} />
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Item")}</th><th style={right}>{t("Qty")}</th><th style={right}>{t("Price")}</th><th style={right}>{t("Disc %")}</th><th style={right}>{t("Amount")}</th></tr></thead>
@@ -30,6 +30,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <tr><td colSpan={4}>{t("Subtotal")}</td><td className="num" style={right}>{o.subtotal}</td></tr>
           <tr><td colSpan={4}>{t("VAT")}</td><td className="num" style={right}>{o.tax_total}</td></tr>
           <tr><td colSpan={4}>{t("Total")}</td><td className="num" style={right}>{o.total}</td></tr>
+          {Number(o.tip) > 0 && <tr><td colSpan={4}>{t("Tip")}</td><td className="num" style={right}>{o.tip}</td></tr>}
         </tfoot>
       </table></div>
       <p className="no-print"><Link href={`/pos/orders/${o.id}/receipt`}>{t("Print on a receipt printer (80 mm)")}</Link></p>

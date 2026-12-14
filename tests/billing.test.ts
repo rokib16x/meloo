@@ -212,7 +212,7 @@ describe("cancelling and credit notes", () => {
     await expect(cancelInvoice(boss, j.id)).rejects.toThrow("Un-apply");
   });
 
-  it("a credit note corrects a posted invoice, is applied automatically, and can't exceed what is owed", async () => {
+  it("a credit note corrects a posted invoice, is applied automatically, and can't credit more than the invoice", async () => {
     const i = await postInvoice(clerk, (await inv(clerk, [{ description: "z", qty: "1", unitPrice: "1000", taxRate: "15" }])).id);
     await expect(saveInvoice(clerk, { kind: "out_refund", outletId: hq, partyId: cust, invoiceDate: TODAY, lines: [{ description: "r", qty: "1", unitPrice: "1" }] })).rejects.toThrow("which invoice");
     await expect(saveInvoice(clerk, { kind: "out_refund", outletId: hq, partyId: cust2, invoiceDate: TODAY, originalInvoiceId: i.id, lines: [{ description: "r", qty: "1", unitPrice: "1" }] })).rejects.toThrow("same customer");
@@ -222,7 +222,8 @@ describe("cancelling and credit notes", () => {
     const e = await getMove(boss, cn.move_id!);
     expect(e.lines.map((l) => [l.account_code, l.debit, l.credit])).toEqual([["1100", "0.00", "230.00"], ["4000", "200.00", "0.00"], ["2100", "30.00", "0.00"]]);
     const big = await saveInvoice(clerk, { kind: "out_refund", outletId: hq, partyId: cust, invoiceDate: TODAY, originalInvoiceId: i.id, lines: [{ description: "too much", qty: "1", unitPrice: "5000" }] });
-    await expect(postInvoice(clerk, big.id)).rejects.toThrow("larger than what is still owed");
+    // Credit notes can't add up to more than the invoice (a credit note beyond what is still owed is tested with refunds).
+    await expect(postInvoice(clerk, big.id)).rejects.toThrow("more than the invoice");
     // Cancelling the credit note takes its allocation away again.
     await cancelInvoice(boss, cn.id);
     expect((await getInvoice(clerk, i.id)).residual).toBe("1150.00");

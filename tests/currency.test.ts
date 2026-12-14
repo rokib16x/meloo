@@ -143,3 +143,24 @@ describe("period-end revaluation", () => {
     void bill;
   });
 });
+
+describe("revaluing credit left on a foreign credit note", () => {
+  it("moves the customer's credit to the closing rate, as a loss when the currency rises", async () => {
+    const { revalueForeignBalances } = await import("../modules/billing/revaluation");
+    const { draftCreditNote } = await import("../modules/billing/service");
+    const c3 = (await createParty(boss, { name: "Credit Abroad", isCustomer: true })).id;
+    await setRate(boss, { code: "USD", date: "2026-04-01", rate: "100" });
+    const inv = await invoice("out_invoice", c3, "2026-04-02", "100", "USD"); // 10,000 at 100
+    await pay("in", c3, "2026-04-02", inv.total, "USD", "100", inv.id);
+    const cn = await draftCreditNote(boss, inv.id, { date: "2026-04-03" });
+    await postInvoice(boss, cn.id); // the whole 100 dollars (plus tax) is now credit for the customer
+    expect((await getInvoice(boss, cn.id)).residual).toBe(inv.total);
+    await setRate(boss, { code: "USD", date: "2026-04-20", rate: "120" });
+    await revalueForeignBalances(boss, { asOf: "2026-04-25" });
+    // We owe the customer more in taka now: their balance goes further into credit by the rise on what is left.
+    const before = Number(inv.total) * 100;
+    const after = Number(inv.total) * 120;
+    expect(Number((await partyBalances(boss, "receivable", "2026-04-25")).find((x) => x.party_name === "Credit Abroad")?.balance)).toBe(-after);
+    expect(Number((await partyBalances(boss, "receivable", "2026-04-26")).find((x) => x.party_name === "Credit Abroad")?.balance)).toBe(-before);
+  });
+});

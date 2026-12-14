@@ -18,7 +18,7 @@ export default async function CountSheet({ params }: { params: Promise<{ id: str
   const open = session.status === "open";
   const [canApply, pick] = await Promise.all([userCan(s, "inventory.move", "adjust"), open ? loadPickers(s) : Promise.resolve(null)]);
   return (
-    <main style={{ maxWidth: 820 }}>
+    <main>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/inventory/counts">{t("← Counts")}</Link></nav>
       <h1>{session.number} · {session.location_name}</h1>
       <p className="lead">{open ? t("Enter what you counted. Leave a line empty if you did not count it: it is left alone.") : t("This count is {status}.", { status: t(session.status) })}</p>

@@ -11,6 +11,7 @@ import { ControlPanel } from "../../ui/kit/control-panel";
 import { Chatter } from "../../ui/kit/chatter";
 import { LinesEditor } from "../lines-editor";
 import { billNowAction, closeAction, deleteSubscriptionAction, pauseAction, resumeAction, saveSubscriptionAction, startAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,8 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
           {canBill && sub.state === "active" && <Form action={billNowAction} submit={t("Invoice next period now")} className="">{idField}</Form>}
           {canWrite && sub.state === "active" && <Form action={pauseAction} submit={t("Pause")} className="">{idField}</Form>}
           {canWrite && sub.state === "paused" && <Form action={resumeAction} submit={t("Resume")} className="">{idField}</Form>}
-          {canWrite && live && <Form action={closeAction} submit={t("Close")} className="inline-row">{idField}<select name="reasonId" aria-label={t("Why is it closing?")}><option value="">{t("Why is it closing?")}</option>{reasons.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select><input name="reason" maxLength={150} placeholder={t("A few words (optional)")} aria-label={t("A few words (optional)")} /></Form>}
-          {canDelete && draft && <Form action={deleteSubscriptionAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canWrite && live && <Form action={closeAction} submit={t("Close")} className="inline-row" tone="ghost">{idField}<select name="reasonId" aria-label={t("Why is it closing?")}><option value="">{t("Why is it closing?")}</option>{reasons.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select><input name="reason" maxLength={150} placeholder={t("A few words (optional)")} aria-label={t("A few words (optional)")} /></Form>}
+          {canDelete && draft && <RowMenu><Form action={deleteSubscriptionAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div><StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "active", label: t("Active") }, { key: "paused", label: t("Paused") }, { key: "closed", label: t("Closed") }]} current={sub.state} /></div>
       </ControlPanel>
       <p className="lead"><strong>{sub.customer_name}</strong> · {sub.plan_name} · {t("{amount} each period", { amount: sub.amount })}{sub.state === "active" ? ` · ${t("next invoice {date}", { date: sub.next_invoice_date })}` : ""}</p>

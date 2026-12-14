@@ -46,6 +46,12 @@ export default async function MushakPage({ params }: { params: Promise<{ id: str
               <td className="num" style={right}>{Number(l.qty)}{l.unit ? ` ${l.unit}` : ""}</td><td className="num" style={right}>{Number(l.unit_price).toFixed(2)}</td><td className="num" style={right}>{l.value}</td><td className="num" style={right}>{Number(l.vat_rate)}%</td><td className="num" style={right}>{l.vat}</td><td className="num" style={right}>{l.total}</td></tr>
           ))}
           <tr className="ghead"><td colSpan={4}>{t("Total")}</td><td className="num" style={right}>{m.totals.value}</td><td /><td className="num" style={right}>{m.totals.vat}</td><td className="num" style={right}>{m.totals.total}</td></tr>
+          {Number(m.rounding) !== 0 && (
+            <>
+              <tr><td colSpan={7}>{t("Rounding")}</td><td className="num" style={right}>{m.rounding}</td></tr>
+              <tr className="ghead"><td colSpan={7}>{t("Amount payable")}</td><td className="num" style={right}>{m.payable}</td></tr>
+            </>
+          )}
         </tbody>
       </table></div>
       <p className="muted">{t("Name and signature of the person in charge")}: ______________________</p>

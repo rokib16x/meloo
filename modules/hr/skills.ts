@@ -114,3 +114,24 @@ export async function removeResumeLine(ctx: Ctx, id: string): Promise<void> {
     await tx.query("DELETE FROM hr_resume_line WHERE id = $1", [id]);
   });
 }
+
+export interface CertificateRow { id: string; employee_id: string; employee_name: string; department_name: string | null; title: string; organisation: string | null; date_from: string | null; date_to: string | null; status: "valid" | "expiring" | "expired" | "no_expiry" }
+
+/** Every certificate in the company's resumes, with whether it is still valid. The resume line's end date is the expiry. */
+export async function listCertificates(ctx: Ctx, f: { status?: CertificateRow["status"][]; q?: string } = {}): Promise<CertificateRow[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, RESUME, "read");
+    const params: unknown[] = [];
+    const w = ["r.kind = 'certificate'", "e.state = 'active'"];
+    if (f.q?.trim()) {
+      const p = `$${params.push(`%${f.q.trim().replace(/[\\%_]/g, "\\$&")}%`)}`;
+      w.push(`(r.title ILIKE ${p} OR e.name ILIKE ${p} OR r.organisation ILIKE ${p})`);
+    }
+    const status = `CASE WHEN r.date_to IS NULL THEN 'no_expiry' WHEN r.date_to < current_date THEN 'expired' WHEN r.date_to < current_date + 60 THEN 'expiring' ELSE 'valid' END`;
+    if (f.status?.length) w.push(`${status} = ANY($${params.push(f.status)}::text[])`);
+    return (await tx.query(
+      `SELECT r.id, r.employee_id, e.name AS employee_name, d.name AS department_name, r.title, r.organisation, r.date_from::text, r.date_to::text, ${status} AS status
+         FROM hr_resume_line r JOIN hr_employee e ON e.id = r.employee_id LEFT JOIN hr_department d ON d.id = e.department_id
+        WHERE ${w.join(" AND ")} ORDER BY r.date_to NULLS LAST, e.name LIMIT 500`, params)).rows as CertificateRow[];
+  });
+}

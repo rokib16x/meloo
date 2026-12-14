@@ -6,6 +6,8 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../ui/form";
 import { orNotFound, userCan } from "../ui/can";
 import { addVehicleAction, toggleVehicleAction } from "./actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,7 @@ export default async function FleetHome({ searchParams }: { searchParams: Promis
   const status = new Map(vans.map((v) => [v.id, v.status]));
   return (
     <main>
-      <h1>{t("Vans and profit")}</h1>
+      <ControlPanel crumbs={[{ label: t("Vans and profit") }]} />
       <form className="toolbar" action="/fleet">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>
@@ -46,7 +48,7 @@ export default async function FleetHome({ searchParams }: { searchParams: Promis
       {canAdd && (
         <>
           <h2>{t("Add a van")}</h2>
-          <div className="card" style={{ maxWidth: 480 }}>
+          <AddDialog title={t("Add van")} trigger={t("New")} where="top">
             <Form action={addVehicleAction} submit={t("Add van")}>
               <label>{t("Registration")}<input name="regNo" required /></label>
               <label>{t("Name")}<input name="name" /></label>
@@ -55,7 +57,7 @@ export default async function FleetHome({ searchParams }: { searchParams: Promis
               <label>{t("Purchased on")}<input name="purchasedOn" type="date" /></label>
               <label>{t("Outlet")}<select name="outletId">{outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
             </Form>
-          </div>
+          </AddDialog>
         </>
       )}
     </main>

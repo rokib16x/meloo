@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Tx } from "@/platform/db/pool";
 import { withTenant } from "@/platform/db/tx";
-import { getRow, insertRow } from "@/platform/data/crud";
+import { deleteRow, getRow, insertRow, updateRow } from "@/platform/data/crud";
 import { nextNumber } from "@/platform/data/numbering";
 import { check, decimal, quantity, uuid } from "@/platform/data/validate";
 import { emit } from "@/platform/events";
@@ -11,6 +11,7 @@ import { catalogue } from "../index";
 import { checkoutTx, type PosOrderView } from "../pos/service";
 
 const TABLE = "restaurant.table";
+const FLOOR = "restaurant.floor";
 const TAB = "restaurant.tab";
 const TICKET = "restaurant.ticket";
 const MENU = "restaurant.menu";
@@ -19,7 +20,8 @@ const RECIPE = "restaurant.recipe";
 export type Station = "kitchen" | "bar";
 export interface ChosenOption { id: string; name: string; extra: string }
 
-export interface Table { id: string; outlet_id: string; name: string; seats: number; is_active: boolean }
+export interface Table { id: string; outlet_id: string; name: string; seats: number; is_active: boolean; floor_id: string | null; pos_x: number; pos_y: number; width: number; height: number; shape: "square" | "round"; color: number }
+export interface Floor { id: string; outlet_id: string; name: string; sequence: number }
 export interface Tab {
   id: string; outlet_id: string; table_id: string | null; number: string; status: "open" | "paid" | "void"; guests: number; note: string | null;
   opened_by: string; opened_at: string; closed_at: string | null; pos_order_id: string | null;
@@ -52,10 +54,67 @@ const sql = async (tx: Tx, expr: string, params: unknown[]): Promise<string> => 
 
 // ---------------------------------------------------------------- tables
 
-export async function createTable(ctx: Ctx, input: { outletId: string; name: string; seats?: number | string }): Promise<Table> {
-  const d = check(z.object({ outletId: uuid("Choose the outlet."), name: z.string().trim().min(1, "Enter a name.").max(40), seats: z.coerce.number().int().min(1, "Seats must be at least 1.").max(100).default(2) }), input, UserError);
-  return withTenant(ctx.tenantId, (tx) => insertRow<Table>(tx, ctx, catalogue, TABLE, { outlet_id: d.outletId, name: d.name, seats: d.seats })).catch(friendly);
+export async function createTable(ctx: Ctx, input: { outletId: string; name: string; seats?: number | string; floorId?: string | null }): Promise<Table> {
+  const d = check(z.object({ outletId: uuid("Choose the outlet."), name: z.string().trim().min(1, "Enter a name.").max(40), seats: z.coerce.number().int().min(1, "Seats must be at least 1.").max(100).default(2), floorId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)).or(z.null().transform(() => undefined)) }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    // A new table goes in the first free spot of a grid, so it never lands on top of another one.
+    const taken = (await tx.query("SELECT pos_x, pos_y FROM rest_table WHERE outlet_id = $1 AND floor_id IS NOT DISTINCT FROM $2::uuid AND is_active", [d.outletId, d.floorId ?? null])).rows as { pos_x: number; pos_y: number }[];
+    let n = 0, x = 20, y = 20;
+    for (; n < 200; n++) { x = 20 + (n % 6) * 130; y = 20 + Math.floor(n / 6) * 130; if (!taken.some((p) => Math.abs(p.pos_x - x) < 100 && Math.abs(p.pos_y - y) < 100)) break; }
+    return insertRow<Table>(tx, ctx, catalogue, TABLE, { outlet_id: d.outletId, name: d.name, seats: d.seats, floor_id: d.floorId ?? null, pos_x: x, pos_y: y });
+  }).catch(friendly);
 }
+
+const tableEdit = z.object({
+  name: z.string().trim().min(1, "Enter a name.").max(40).optional(),
+  seats: z.coerce.number().int().min(1, "Seats must be at least 1.").max(100).optional(),
+  floorId: z.string().uuid().nullable().optional(),
+  posX: z.coerce.number().int().min(0).max(4000).optional(),
+  posY: z.coerce.number().int().min(0).max(4000).optional(),
+  width: z.coerce.number().int().min(50).max(400).optional(),
+  height: z.coerce.number().int().min(50).max(400).optional(),
+  shape: z.enum(["square", "round"]).optional(),
+  color: z.coerce.number().int().min(0).max(5).optional(),
+});
+/** Change what a table is called, how many it seats, and how it looks on the floor. */
+export async function updateTable(ctx: Ctx, id: string, raw: z.input<typeof tableEdit>): Promise<Table> {
+  const d = check(tableEdit, raw, UserError);
+  const v: Record<string, unknown> = {};
+  const set = (k: string, x: unknown) => { if (x !== undefined) v[k] = x; };
+  set("name", d.name); set("seats", d.seats); set("floor_id", d.floorId); set("pos_x", d.posX); set("pos_y", d.posY); set("width", d.width); set("height", d.height); set("shape", d.shape); set("color", d.color);
+  return withTenant(ctx.tenantId, (tx) => updateRow<Table>(tx, ctx, catalogue, TABLE, id, v)).catch(friendly);
+}
+/** Save where several tables were dragged to, in one go. */
+export async function saveLayout(ctx: Ctx, items: { id: string; x: number; y: number; w?: number; h?: number }[]): Promise<void> {
+  const list = check(z.array(z.object({ id: z.string().uuid(), x: z.coerce.number().int().min(0).max(4000), y: z.coerce.number().int().min(0).max(4000), w: z.coerce.number().int().min(50).max(400).optional(), h: z.coerce.number().int().min(50).max(400).optional() })).max(300), items, UserError);
+  await withTenant(ctx.tenantId, async (tx) => {
+    for (const i of list) await updateRow(tx, ctx, catalogue, TABLE, i.id, { pos_x: i.x, pos_y: i.y, ...(i.w ? { width: i.w } : {}), ...(i.h ? { height: i.h } : {}) });
+  }).catch(friendly);
+}
+/** A table with history can't be deleted, so taking one away just stops using it. */
+export async function archiveTable(ctx: Ctx, id: string): Promise<void> {
+  await withTenant(ctx.tenantId, async (tx) => {
+    if ((await tx.query("SELECT 1 FROM rest_tab WHERE table_id = $1 AND status = 'open'", [id])).rowCount) throw new UserError("Close the tab on this table first.");
+    await updateRow(tx, ctx, catalogue, TABLE, id, { is_active: false });
+  }).catch(friendly);
+}
+
+export async function listFloors(ctx: Ctx): Promise<Floor[]> {
+  return withTenant(ctx.tenantId, async (tx) => {
+    await assertCan(tx, ctx, catalogue, FLOOR, "read");
+    const scope = await scopedWhere(tx, ctx, catalogue, FLOOR, "read");
+    return (await tx.query(`SELECT * FROM rest_floor WHERE ${scope.sql} ORDER BY sequence, name`, scope.params)).rows as Floor[];
+  });
+}
+export async function saveFloor(ctx: Ctx, input: { id?: string; outletId?: string; name: string }): Promise<Floor> {
+  const d = check(z.object({ id: z.string().uuid().optional(), outletId: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a name.").max(40) }), input, UserError);
+  return withTenant(ctx.tenantId, async (tx) => {
+    if (d.id) return updateRow<Floor>(tx, ctx, catalogue, FLOOR, d.id, { name: d.name });
+    if (!d.outletId) throw new UserError("Choose the outlet.");
+    return insertRow<Floor>(tx, ctx, catalogue, FLOOR, { outlet_id: d.outletId, name: d.name, sequence: ((await tx.query("SELECT COALESCE(max(sequence), 0) + 1 AS n FROM rest_floor WHERE outlet_id = $1", [d.outletId])).rows[0].n as number) });
+  }).catch(friendly);
+}
+export const deleteFloor = (ctx: Ctx, id: string) => withTenant(ctx.tenantId, (tx) => deleteRow(tx, ctx, catalogue, FLOOR, id)).catch(friendly);
 
 export interface TableRow extends Table { tab_id: string | null; tab_number: string | null; opened_at: string | null; guests: number | null }
 
@@ -391,6 +450,19 @@ export async function voidTab(ctx: Ctx, tabId: string): Promise<void> {
 // ---------------------------------------------------------------- kitchen
 
 const NEXT: Record<string, string> = { new: "preparing", preparing: "ready", ready: "served" };
+
+/** Put a ticket in any of the three columns: forwards, or back a step when it was moved by mistake. Serving a ticket is a separate step. */
+export async function setTicketStatus(ctx: Ctx, ticketId: string, status: "new" | "preparing" | "ready"): Promise<{ status: string }> {
+  if (!["new", "preparing", "ready"].includes(status)) throw new UserError("Choose a column.");
+  return withTenant(ctx.tenantId, async (tx) => {
+    const k = await getRow<{ id: string; outlet_id: string; status: string }>(tx, ctx, catalogue, TICKET, ticketId);
+    await assertCanActAt(tx, ctx, catalogue, TICKET, "write", k.outlet_id);
+    if (k.status === "served") throw new UserError("That ticket is already served.");
+    if (k.status === status) return { status };
+    await tx.query("UPDATE rest_ticket SET status = $2, ready_at = CASE WHEN $2 = 'ready' THEN now() ELSE NULL END WHERE id = $1", [ticketId, status]);
+    return { status };
+  });
+}
 
 export async function listTickets(ctx: Ctx, f: { station?: Station } = {}): Promise<TicketView[]> {
   return withTenant(ctx.tenantId, async (tx) => {

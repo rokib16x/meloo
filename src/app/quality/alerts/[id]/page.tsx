@@ -9,6 +9,7 @@ import { StatusBar } from "../../../ui/page-header";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { Chatter } from "../../../ui/kit/chatter";
 import { deleteAlertAction, setAlertStageAction, updateAlertAction } from "../../alert-actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function AlertPage({ params }: { params: Promise<{ id: stri
           {canWrite && a.stage === "new" && stageBtn("in_progress", t("Start working on it"))}
           {canWrite && open && stageBtn("solved", t("Mark as solved"))}
           {canWrite && !open && stageBtn("in_progress", t("Reopen"))}
-          {canDelete && <Form action={deleteAlertAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canDelete && <RowMenu><Form action={deleteAlertAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div><StatusBar steps={[{ key: "new", label: t("New") }, { key: "in_progress", label: t("In progress") }, { key: "solved", label: t("Solved") }]} current={a.stage} /></div>
       </ControlPanel>
       <p className="lead"><strong>{a.title}</strong>{a.product_name ? ` · ${a.product_name}` : ""}{a.lot_code ? ` · ${t("batch {code}", { code: a.lot_code })}` : ""}</p>

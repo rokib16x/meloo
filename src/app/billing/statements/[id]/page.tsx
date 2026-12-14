@@ -21,7 +21,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const canSend = await userCan(s, "billing.invoice", "write");
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <nav className="crumbs no-print" aria-label={t("Breadcrumb")}><Link href="/billing/statements">← {t("Customer statements")}</Link></nav>
       <h1>{t("Statement for {name}", { name: st.party.name })}</h1>
       <form className="toolbar no-print" action={`/billing/statements/${id}`}>
@@ -34,7 +34,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
         <thead><tr><th>{t("Date")}</th><th>{t("Document")}</th><th>{t("Number")}</th><th style={right}>{t("Charged")}</th><th style={right}>{t("Paid or credited")}</th><th style={right}>{t("Balance")}</th></tr></thead>
         <tbody>
           <tr className="ghead"><td colSpan={5}>{t("Balance on {date}", { date: st.from })}</td><td className="num" style={right}>{st.opening}</td></tr>
-          {st.rows.map((r, i) => <tr key={i}><td>{r.date}</td><td>{r.type === "Invoice" ? t("Invoice") : r.type === "Payment" ? t("Payment") : t("Credit note")}</td><td>{r.number}</td><td className="num" style={right}>{r.debit !== "0.00" ? r.debit : ""}</td><td className="num" style={right}>{r.credit !== "0.00" ? r.credit : ""}</td><td className="num" style={right}>{r.balance}</td></tr>)}
+          {st.rows.map((r, i) => <tr key={i}><td>{r.date}</td><td>{r.type === "Invoice" ? t("Invoice") : r.type === "Payment" ? t("Payment") : r.type === "Refund" ? t("Refund") : t("Credit note")}</td><td>{r.number}</td><td className="num" style={right}>{r.debit !== "0.00" ? r.debit : ""}</td><td className="num" style={right}>{r.credit !== "0.00" ? r.credit : ""}</td><td className="num" style={right}>{r.balance}</td></tr>)}
           <tr className="ghead"><td colSpan={5}>{t("Balance on {date}", { date: st.to })}</td><td className="num" style={right}>{st.closing}</td></tr>
         </tbody>
       </table></div>

@@ -6,6 +6,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { pushDraftAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const BADGE = { draft: "info", pushed: "ok", cancelled: "bad" } as const;
@@ -18,7 +19,7 @@ export default async function Pushes() {
   const [products, outlets, groups] = canCreate ? await Promise.all([listProducts(s, { pageSize: 500 }), listChainOutlets(s), listGroups(s)]) : [{ rows: [] }, [], []];
   return (
     <main>
-      <h1>{t("Price pushes")}</h1>
+      <ControlPanel crumbs={[{ label: t("Price pushes") }]} />
       <p className="lead">{t("Draft new prices for some outlets, check them, then push. From the start date each outlet's till charges the new price. A price list or a manager's own price still comes first.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Change")}</th><th>{t("From")}</th><th>{t("Prices")}</th><th>{t("Outlets")}</th><th>{t("Status")}</th></tr></thead>

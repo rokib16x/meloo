@@ -105,7 +105,9 @@ export async function removeFile(ctx: Ctx, cat: Catalogue, id: string): Promise<
 export async function purgeRemovedFiles(tenantId: string): Promise<number> {
   const rows = await withTenant(tenantId, async (tx) => (await tx.query("SELECT id, storage_key FROM file WHERE deleted_at < now() - interval '7 days'")).rows);
   for (const r of rows) {
-    await fileStore().remove(r.storage_key);
+    // A receipt copied onto the parts of a split claim shares its bytes: keep them while another row still points at them.
+    const shared = await withTenant(tenantId, async (tx) => (await tx.query("SELECT 1 FROM file WHERE storage_key = $1 AND id <> $2 LIMIT 1", [r.storage_key, r.id])).rowCount);
+    if (!shared) await fileStore().remove(r.storage_key);
     await withTenant(tenantId, (tx) => tx.query("DELETE FROM file WHERE id = $1", [r.id]));
   }
   return rows.length;

@@ -8,6 +8,7 @@ import { userCan } from "../../../ui/can";
 import { Form } from "../../../ui/form";
 import { ControlPanel } from "../../../ui/kit/control-panel";
 import { deleteEquipmentAction, deletePlanAction, savePlanAction, saveEquipmentAction } from "../../actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,9 @@ export default async function EquipmentDetail({ params }: { params: Promise<{ id
   const idField = <input type="hidden" name="id" value={e.id} />;
   const stage = { new: t("New"), in_progress: t("In progress"), repaired: t("Repaired"), scrapped: t("Scrapped") };
   return (
-    <main style={{ maxWidth: 860 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Maintenance"), href: "/maintenance" }, { label: t("Equipment"), href: "/maintenance/equipment" }, { label: e.name }]}>
-        <div className="rec-head no-print"><div className="toolbar">{canDelete && <Form action={deleteEquipmentAction} submit={t("Delete")} className="">{idField}</Form>}</div></div>
+        <div className="rec-head no-print"><div className="toolbar">{canDelete && <RowMenu><Form action={deleteEquipmentAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}</div></div>
       </ControlPanel>
       {canEdit && <div className="card"><Form action={saveEquipmentAction} submit={t("Save")}>{idField}
         <label>{t("Name")}<input name="name" required maxLength={120} defaultValue={e.name} /></label>
@@ -48,16 +49,16 @@ export default async function EquipmentDetail({ params }: { params: Promise<{ id
                 <input name="nextDue" type="date" defaultValue={p.next_due} aria-label={t("Next due")} />
                 <label className="inline"><input type="checkbox" name="isActive" defaultChecked={p.is_active} /> {t("In use")}</label>
               </Form>
-              <Form action={deletePlanAction} submit={t("Delete")} className=""><input type="hidden" name="planId" value={p.id} /></Form>
+              <RowMenu><Form action={deletePlanAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="planId" value={p.id} /></Form></RowMenu>
             </>
           ) : <p>{p.title} · {t("every {n} days", { n: p.every_days })} · {p.next_due}</p>}
         </div>
       ))}
-      {canEdit && <div className="card"><Form action={savePlanAction} submit={t("Add a plan")}>{idField}
+      {canEdit && <AddDialog title={t("Add a plan")} trigger={t("Add a plan")} where="inline"><Form action={savePlanAction} submit={t("Add a plan")}>{idField}
         <label>{t("What to do")}<input name="title" required maxLength={160} /></label>
         <label>{t("Every (days)")}<input name="everyDays" type="number" min={1} defaultValue={30} required /></label>
         <label>{t("First due")}<input name="nextDue" type="date" required /></label>
-      </Form></div>}
+      </Form></AddDialog>}
       <h2>{t("History")}</h2>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Request")}</th><th>{t("Stage")}</th><th>{t("Raised")}</th><th>{t("Hours")}</th></tr></thead>

@@ -2,6 +2,7 @@ import { coldchainReport } from "@modules/pack_coldchain/reports";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound } from "../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function ColdchainReports({ searchParams }: { searchParams:
   const r = await orNotFound(coldchainReport(s, { from, to }));
   return (
     <main>
-      <h1>{t("Cold chain reports")}</h1>
+      <ControlPanel crumbs={[{ label: t("Cold chain reports") }]} />
       <form className="toolbar" action="/coldchain">
         <label>{t("From")} <input type="date" name="from" defaultValue={from} /></label>
         <label>{t("To")} <input type="date" name="to" defaultValue={to} /></label>

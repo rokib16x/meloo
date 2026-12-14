@@ -6,6 +6,7 @@ import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { deleteEventAction, respondAction, updateEventAction } from "../actions";
 import { EventForm } from "../event-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
   const tone = { invited: "info", accepted: "ok", declined: "bad", tentative: "warn" };
   const fmt = (iso: string) => new Date(iso).toISOString().slice(0, ev.all_day ? 10 : 16).replace("T", " ");
   return (
-    <main style={{ maxWidth: 720 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Calendar"), href: "/calendar" }, { label: ev.title }]} />
       {busy && <p className="note">{t("Already busy then: {names}", { names: busy })}</p>}
       <p className="lead">{fmt(ev.starts_at)} → {fmt(ev.ends_at)}{ev.location ? ` · ${ev.location}` : ""} · {t("organised by {name}", { name: ev.organizer_name })}{ev.visibility === "private" ? ` · ${t("private")}` : ""}</p>
@@ -40,7 +41,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
         <>
           <h2>{t("Change this meeting")}</h2>
           <div className="card"><EventForm action={updateEventAction} event={ev} colleagues={colleagues} me={s.userId} submit={t("Save")} /></div>
-          <Form action={deleteEventAction} submit={t("Delete meeting")} className="inline-row"><input type="hidden" name="id" value={ev.id} />{ev.series_id && <select name="scope" defaultValue="one" aria-label={t("Delete")}><option value="one">{t("This meeting only")}</option><option value="following">{t("This and the following meetings")}</option></select>}</Form>
+          <RowMenu><Form action={deleteEventAction} submit={t("Delete meeting")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={ev.id} />{ev.series_id && <select name="scope" defaultValue="one" aria-label={t("Delete")}><option value="one">{t("This meeting only")}</option><option value="following">{t("This and the following meetings")}</option></select>}</Form></RowMenu>
         </>
       )}
     </main>

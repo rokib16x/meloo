@@ -9,6 +9,7 @@ import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { openLcAction } from "../../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function NewLc() {
   return (
     <main style={{ maxWidth: 520 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports">{t("← Letters of credit")}</Link></nav>
-      <h1>{t("Open a letter of credit")}</h1>
+      <ControlPanel crumbs={[{ label: t("Open a letter of credit") }]} />
       <div className="card">
         <Form action={openLcAction} submit={t("Open LC")}>
           <label>{t("LC number")}<input name="lcNo" required /></label>

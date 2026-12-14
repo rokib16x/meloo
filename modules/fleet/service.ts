@@ -250,10 +250,10 @@ export async function completeTrip(ctx: Ctx, id: string, opts: { paidJournalId?:
     let costMove: string | null = null;
     if (mine.length) {
       const journal = opts.paidJournalId
-        ? (await tx.query("SELECT code, kind FROM journal WHERE id = $1 AND is_active", [opts.paidJournalId])).rows[0]
-        : (await tx.query("SELECT code, kind FROM journal WHERE kind = 'cash' AND is_active ORDER BY code LIMIT 1")).rows[0];
+        ? (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE id = $1 AND is_active", [opts.paidJournalId])).rows[0]
+        : (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE kind = 'cash' AND is_active ORDER BY code LIMIT 1")).rows[0];
       if (!journal || (journal.kind !== "bank" && journal.kind !== "cash")) throw new UserError("Choose the bank or cash journal the costs were paid from.");
-      const money = journal.kind === "bank" ? settings.bank : settings.cash;
+      const money = journal.default_account_id ?? (journal.kind === "bank" ? settings.bank : settings.cash);
       const account = (k: string) => ({ fuel: settings.fuel_expense, toll: settings.toll_expense, other: settings.purchase_expense })[k];
       if (!money || mine.some((c) => !account(c.kind))) throw new UserError("The fuel, toll, expense or cash accounts aren't set. Check Accounting settings.");
       const total = (await tx.query("SELECT COALESCE(sum(a::numeric), 0)::numeric(20, 2)::text AS t FROM unnest($1::text[]) a", [mine.map((c) => c.amount)])).rows[0].t as string;
@@ -312,10 +312,10 @@ export async function completeTrip(ctx: Ctx, id: string, opts: { paidJournalId?:
 // ---------------------------------------------------------------- crew advances and payments
 
 async function cashAccount(tx: Tx, journalId: string): Promise<{ code: string; account: string }> {
-  const j = (await tx.query("SELECT code, kind FROM journal WHERE id = $1 AND is_active", [journalId])).rows[0];
+  const j = (await tx.query("SELECT code, kind, default_account_id FROM journal WHERE id = $1 AND is_active", [journalId])).rows[0];
   if (!j || (j.kind !== "bank" && j.kind !== "cash")) throw new UserError("Choose a bank or cash journal.");
   const s = await settingsTx(tx);
-  const account = j.kind === "bank" ? s.bank : s.cash;
+  const account = j.default_account_id ?? (j.kind === "bank" ? s.bank : s.cash);
   if (!account) throw new UserError("The bank or cash account isn't set. Check Accounting settings.");
   return { code: j.code, account };
 }
@@ -418,9 +418,9 @@ export async function vanProfit(ctx: Ctx, f: { from: string; to: string }): Prom
        )
        SELECT v.id AS vehicle_id, v.reg_no, v.name,
               (SELECT count(*)::int FROM trip t WHERE t.vehicle_id = v.id AND t.status = 'done' AND t.trip_date BETWEEN $${lines.params.length + 1} AND $${lines.params.length + 2}) AS trips,
-              COALESCE(sum(pl.credit - pl.debit) FILTER (WHERE a.type = 'income'), 0)::numeric(20, 2)::text AS income,
-              COALESCE(sum(pl.debit - pl.credit) FILTER (WHERE a.type = 'expense'), 0)::numeric(20, 2)::text AS expense,
-              (COALESCE(sum(pl.credit - pl.debit) FILTER (WHERE a.type = 'income'), 0) - COALESCE(sum(pl.debit - pl.credit) FILTER (WHERE a.type = 'expense'), 0))::numeric(20, 2)::text AS profit
+              COALESCE(sum((pl.credit - pl.debit) * t.share / 100) FILTER (WHERE a.type = 'income'), 0)::numeric(20, 2)::text AS income,
+              COALESCE(sum((pl.debit - pl.credit) * t.share / 100) FILTER (WHERE a.type = 'expense'), 0)::numeric(20, 2)::text AS expense,
+              (COALESCE(sum((pl.credit - pl.debit) * t.share / 100) FILTER (WHERE a.type = 'income'), 0) - COALESCE(sum((pl.debit - pl.credit) * t.share / 100) FILTER (WHERE a.type = 'expense'), 0))::numeric(20, 2)::text AS profit
          FROM vehicle v
          LEFT JOIN move_line_tag t ON t.value_id = v.tag_value_id
          LEFT JOIN pl ON pl.id = t.line_id

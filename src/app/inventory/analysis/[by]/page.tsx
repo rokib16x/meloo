@@ -25,7 +25,7 @@ export default async function AnalysisPage({ params, searchParams }: { params: P
   const showValue = rows.some((r) => r.value_in !== null);
   const right = { textAlign: "right" } as const;
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Inventory"), href: "/inventory" }, { label: `${t("Moves analysis")}: ${names[by]}` }]}>
         <p className="toolbar">{PERIODS.map((d) => <Link key={d} href={`/inventory/analysis/${by}${d ? `?days=${d}` : ""}`} className={`chip${days === d ? " on" : ""}`}>{period(d)}</Link>)}</p>
       </ControlPanel>

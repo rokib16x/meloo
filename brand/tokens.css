@@ -39,6 +39,8 @@
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --primary: var(--meloo-indigo);
   --primary-hover: var(--meloo-indigo-600);
+  --primary-solid: var(--primary);          /* fills that carry --on-primary text (buttons, avatar, selected chips) */
+  --primary-solid-hover: var(--primary-hover);
   --on-primary: #ffffff;
   --accent: var(--meloo-melon);
   --on-accent: var(--meloo-ink);
@@ -71,7 +73,9 @@
   --scrim: rgb(0 0 0 / .55);
   --primary: #8f83ff;
   --primary-hover: #a69cff;
-  --on-primary: #0b0a1f;
+  --primary-solid: #6355e8;   /* deep enough for white text; --primary stays light for links and icons */
+  --primary-solid-hover: #7467ee;
+  --on-primary: #ffffff;
   --accent: #ff7f6d;
   --on-accent: #12102b;
   --focus: #a69cff;
@@ -84,7 +88,7 @@
     --bg: #0f1218; --surface: #171b23; --surface-2: #1c212b; --border: #2a303c; --border-strong: #3a4252;
     --text: #e8eaf0; --text-muted: #9aa3b5;
     --fill: rgb(255 255 255 / .06); --glass: rgb(23 27 35 / .92); --glass-border: rgb(255 255 255 / .1); --scrim: rgb(0 0 0 / .55);
-    --primary: #8f83ff; --primary-hover: #a69cff; --on-primary: #0b0a1f;
+    --primary: #8f83ff; --primary-hover: #a69cff; --primary-solid: #6355e8; --primary-solid-hover: #7467ee; --on-primary: #ffffff;
     --accent: #ff7f6d; --on-accent: #12102b; --focus: #a69cff;
     --ok: #4fd1a0; --warn: #f2b45a; --bad: #ff7c70; --info: #7db0ff;
     --ok-100: #12382b; --warn-100: #3d2f12; --bad-100: #43201e; --info-100: #142a4d;

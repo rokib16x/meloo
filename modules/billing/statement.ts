@@ -11,7 +11,10 @@ import { agedBalances } from "./service";
 const INVOICE = "billing.invoice";
 const PAYMENT = "billing.payment";
 
-export interface StatementRow { date: string; number: string; type: "Invoice" | "Credit note" | "Payment"; description: string | null; debit: string; credit: string; balance: string }
+/** Payments on the customer's side: money received, and refunds paid back to them. */
+const CUSTOMER_PAYMENT = `COALESCE(p.partner_type, CASE p.kind WHEN 'in' THEN 'customer' ELSE 'supplier' END) = 'customer'`;
+
+export interface StatementRow { date: string; number: string; type: "Invoice" | "Credit note" | "Payment" | "Refund"; description: string | null; debit: string; credit: string; balance: string }
 export interface Statement {
   party: { id: string; name: string; email: string | null };
   from: string;
@@ -46,8 +49,9 @@ export async function customerStatement(ctx: Ctx, partyId: string, period: { fro
                 CASE WHEN i.kind = 'out_refund' THEN round(i.total * i.fx_rate, 2) ELSE 0 END AS credit, i.created_at
            FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind IN ('out_invoice', 'out_refund')
          UNION ALL
-         SELECT p.payment_date, p.number, 'Payment', p.ref, 0, round(p.amount * p.fx_rate, 2), p.created_at
-           FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.party_id = $1 AND p.status = 'posted' AND p.kind = 'in'
+         SELECT p.payment_date, p.number, CASE WHEN p.kind = 'in' THEN 'Payment' ELSE 'Refund' END, p.ref,
+                CASE WHEN p.kind = 'out' THEN round(p.amount * p.fx_rate, 2) ELSE 0 END, CASE WHEN p.kind = 'in' THEN round(p.amount * p.fx_rate, 2) ELSE 0 END, p.created_at
+           FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.party_id = $1 AND p.status = 'posted' AND ${CUSTOMER_PAYMENT}
        ), opening AS (SELECT COALESCE(sum(debit - credit), 0) AS o FROM ev WHERE d < $2::date),
        inrange AS (SELECT * FROM ev WHERE d BETWEEN $2::date AND $3::date)
        SELECT (SELECT o FROM opening)::numeric(20,2)::text AS opening, i.d::text AS date, i.number, i.type, i.description, i.debit::numeric(20,2)::text AS debit, i.credit::numeric(20,2)::text AS credit,
@@ -63,7 +67,7 @@ export async function customerStatement(ctx: Ctx, partyId: string, period: { fro
              SELECT CASE WHEN i.kind = 'out_invoice' THEN round(i.total * i.fx_rate, 2) ELSE -round(i.total * i.fx_rate, 2) END AS x
                FROM (SELECT * FROM invoice WHERE ${inv.sql}) i WHERE i.party_id = $1 AND i.status = 'posted' AND i.kind IN ('out_invoice', 'out_refund') AND i.invoice_date < $2::date
              UNION ALL
-             SELECT -round(p.amount * p.fx_rate, 2) FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.party_id = $1 AND p.status = 'posted' AND p.kind = 'in' AND p.payment_date < $2::date
+             SELECT CASE WHEN p.kind = 'in' THEN -1 ELSE 1 END * round(p.amount * p.fx_rate, 2) FROM (SELECT * FROM payment WHERE ${pay.sql}) p WHERE p.party_id = $1 AND p.status = 'posted' AND ${CUSTOMER_PAYMENT} AND p.payment_date < $2::date
            ) q WHERE $3::date IS NOT NULL`,
           [partyId, p.from, p.to, ...inv.params, ...pay.params],
         )

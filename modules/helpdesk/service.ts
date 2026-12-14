@@ -16,7 +16,7 @@ const TEAM = "helpdesk.team";
 const STAGE = "helpdesk.stage";
 const SLA = "helpdesk.sla";
 
-export interface Stage { id: string; name: string; seq: number; is_closing: boolean }
+export interface Stage { id: string; name: string; seq: number; is_closing: boolean; color: string | null }
 export interface Team { id: string; name: string; assignment: "manual" | "balanced"; is_active: boolean }
 export interface Sla { id: string; name: string; team_id: string | null; min_priority: number; kind: "first_response" | "resolution"; target_hours: string; is_active: boolean }
 export interface Ticket {
@@ -39,14 +39,15 @@ const optId = z.union([uuid(), z.literal(""), z.null()]).transform((v) => v || n
 export const listStages = (ctx: Ctx) =>
   withTenant(ctx.tenantId, async (tx) => {
     await assertCan(tx, ctx, catalogue, STAGE, "read");
-    return (await tx.query("SELECT id, name, seq, is_closing FROM helpdesk_stage ORDER BY seq, name")).rows as Stage[];
+    return (await tx.query("SELECT id, name, seq, is_closing, color FROM helpdesk_stage ORDER BY seq, name")).rows as Stage[];
   });
-export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; isClosing?: boolean }): Promise<Stage> {
-  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(60), seq: z.number().int().min(0).max(10000).optional(), isClosing: z.boolean().optional() }), input, UserError);
+export async function saveStage(ctx: Ctx, input: { id?: string; name: string; seq?: number; isClosing?: boolean; color?: string | null }): Promise<Stage> {
+  const d = check(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1, "Enter a stage name.").max(60), seq: z.number().int().min(0).max(10000).optional(), isClosing: z.boolean().optional(), color: z.preprocess((v) => (v === "" ? null : v), z.enum(["primary", "info", "ok", "warn", "bad", "accent", "neutral"]).nullable()).optional() }), input, UserError);
   return withTenant(ctx.tenantId, async (tx) => {
     const vals: Record<string, unknown> = { name: d.name };
     if (d.seq !== undefined) vals.seq = d.seq;
     if (d.isClosing !== undefined) vals.is_closing = d.isClosing;
+    if (d.color !== undefined) vals.color = d.color;
     if (d.id) return updateRow<Stage>(tx, ctx, catalogue, STAGE, d.id, vals);
     const next = (await tx.query("SELECT COALESCE(max(seq), 0) + 10 AS n FROM helpdesk_stage")).rows[0].n;
     return insertRow<Stage>(tx, ctx, catalogue, STAGE, { seq: next, ...vals });

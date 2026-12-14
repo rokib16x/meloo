@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bookSlot, cancelWithToken, listBookings, publicSlots, saveType } from "../modules/appointments/service";
+import { bookSlot, cancelBooking, cancelWithToken, confirmBooking, listBookings, publicSlots, saveType } from "../modules/appointments/service";
 import { authUrl, connectWithCode, disconnectGoogle, googleStatus, makeState, readState, type Fetcher } from "../modules/appointments/google";
 import { listRoles, setUserRoles } from "../src/platform/identity/admin";
 import { installModules } from "../src/platform/modules/installer";
@@ -104,5 +104,21 @@ describe("Google Calendar", () => {
     expect(b.status).toBe("confirmed");
     expect(b.google_event_id).toBeNull();
     expect((await googleStatus(boss)).error).toMatch(/limits/);
+  });
+  it("invites the guest on Google only once a booking waiting for confirmation is confirmed", async () => {
+    const byHand = (await saveType(boss, { name: "Site visit", slug: "visit", staffId: boss.userId, durationMinutes: 30, minNoticeHours: 4, maxDaysAhead: 60, addMeet: true, autoConfirm: false, hours: [{ weekday: 1, start: "09:00", end: "11:00" }] })).id;
+    const { f, calls } = fakeGoogle();
+    const at = (hm: string) => new Date(Date.parse(`${monday}T${hm}:00+06:00`)).toISOString();
+    expect((await bookSlot(t, byHand, { name: "Ivy", email: "ivy@guest.test", startsAt: at("09:30") }, BASE, f)).status).toBe("pending");
+    expect(calls.some((c) => c.method === "POST" && c.url.includes("/events"))).toBe(false);
+    const ivy = (await listBookings(boss)).find((x) => x.name === "Ivy")!;
+    await confirmBooking(boss, ivy.id, f);
+    expect(calls.filter((c) => c.method === "POST" && c.url.includes("/events"))).toHaveLength(1);
+    expect((await listBookings(boss)).find((x) => x.name === "Ivy")).toMatchObject({ status: "confirmed", google_event_id: "g-evt-1" });
+    // Declining one that was never confirmed has nothing to remove from Google.
+    await bookSlot(t, byHand, { name: "Jay", email: "jay@guest.test", startsAt: at("10:30") }, BASE, f);
+    const jay = (await listBookings(boss)).find((x) => x.name === "Jay")!;
+    await cancelBooking(boss, jay.id, f);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 });

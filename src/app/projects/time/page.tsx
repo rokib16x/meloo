@@ -8,6 +8,7 @@ import { ControlPanel } from "../../ui/kit/control-panel";
 import { currentTimer } from "@modules/projects/timer";
 import { Elapsed } from "../../ui/kit/elapsed";
 import { logTimeAction, deleteTimeAction, discardTimerAction, startTimerAction, stopTimerAction } from "../actions";
+import { DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
       {mine.rows.length > 0 && (
         <>
           <h2>{t("This week's entries")}</h2>
-          <div className="scroll"><table className="data"><tbody>{mine.rows.map((h) => <tr key={h.id}><td>{h.work_date}</td><td>{h.project_name}</td><td>{h.task_title ?? ""}</td><td>{h.description ?? ""}</td><td className="num" style={right}>{h.hours}</td><td>{h.invoice_id ? <span className="badge ok">{t("Invoiced")}</span> : <form action={deleteTimeAction}><input type="hidden" name="id" value={h.id} /><button className="btn ghost small" type="submit">{t("Remove")}</button></form>}</td></tr>)}</tbody></table></div>
+          <div className="scroll"><table className="data"><tbody>{mine.rows.map((h) => <tr key={h.id}><td>{h.work_date}</td><td>{h.project_name}</td><td>{h.task_title ?? ""}</td><td>{h.description ?? ""}</td><td className="num" style={right}>{h.hours}</td><td>{h.invoice_id ? <span className="badge ok">{t("Invoiced")}</span> : <RowMenu><DeleteForm action={deleteTimeAction} label={t("Remove")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={h.id} /></DeleteForm></RowMenu>}</td></tr>)}</tbody></table></div>
         </>
       )}
     </main>

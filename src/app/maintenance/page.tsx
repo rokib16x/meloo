@@ -21,7 +21,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const tone = { new: "info", in_progress: "warn", repaired: "ok", scrapped: "bad" };
   const PRIORITY = [t("Low"), t("Medium"), t("High"), t("Urgent")];
   return (
-    <main style={{ maxWidth: 1000 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Maintenance") }]}>
         <form className="toolbar" action="/maintenance"><input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search request or equipment")} aria-label={t("Search")} />{sp.all === "1" && <input type="hidden" name="all" value="1" />}{sp.mine === "1" && <input type="hidden" name="mine" value="1" />}<button className="btn ghost" type="submit">{t("Search")}</button></form>
       </ControlPanel>

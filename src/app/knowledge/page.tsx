@@ -15,7 +15,7 @@ export default async function KnowledgePage({ searchParams }: { searchParams: Pr
   const state = parseSearch(spec, await searchParams);
   const [tree, favs, found, canAdd] = await orNotFound(Promise.all([articleTree(s), favouriteArticles(s), searchArticles(s, state.q), userCan(s, "knowledge.article", "create")]));
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <ControlPanel crumbs={[{ label: t("Knowledge") }]} actions={canAdd && <Link className="btn" href="/knowledge/new">{t("New article")}</Link>} search={{ base: "/knowledge", spec, state, placeholder: t("Search articles") }} />
       {state.q ? (
         <div className="card">

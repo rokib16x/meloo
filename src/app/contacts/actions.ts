@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createParty, deleteParty, updateParty, type PartyInput } from "@modules/contacts/service";
+import { createParty, deleteParty, saveAddress, setAddressActive, updateParty, type PartyInput } from "@modules/contacts/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { UserError } from "@/platform/errors";
@@ -71,4 +71,27 @@ export async function invitePortalAction(f: FormData): Promise<void> {
     throw e;
   }
   redirect(`/contacts/${id}?portal=1`);
+}
+
+export async function saveAddressAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await saveAddress(s, { id: str(f, "id") || undefined, partyId: str(f, "partyId"), kind: (str(f, "kind") || "delivery") as "delivery", label: str(f, "label"), addressLine: str(f, "addressLine"), city: str(f, "city"), country: str(f, "country") || "BD", phone: str(f, "phone") });
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath(`/contacts/${str(f, "partyId")}`);
+  return { ok: true, message: t("Address saved.") };
+}
+export async function setAddressActiveAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  try {
+    await setAddressActive(s, str(f, "id"), str(f, "active") === "1");
+  } catch (e) {
+    return failure(e);
+  }
+  revalidatePath(`/contacts/${str(f, "partyId")}`);
+  return { ok: true, message: str(f, "active") === "1" ? t("Address restored.") : t("Address archived.") };
 }

@@ -19,7 +19,7 @@ export default async function SharedQuotePage({ params }: { params: Promise<{ to
   if (!q) notFound();
   const extras = q.lines.filter((l) => l.is_optional);
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <h1>{t("Quote {number}", { number: q.number })}</h1>
       <p className="lead">{t("{company} · for {customer}", { company: q.company, customer: q.customer })}{q.valid_until ? ` · ${t("valid until {date}", { date: q.valid_until })}` : ""}</p>
       <div className="scroll"><table className="data">

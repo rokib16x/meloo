@@ -18,7 +18,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   const canDelete = await userCan(s, "sales.template", "delete");
   const [{ rows: customers }, outlets] = await Promise.all([listParties(s, { role: "customer", pageSize: 300 }), outletChoices(s, catalogue, "sales.order", "create")]);
   return (
-    <main style={{ maxWidth: 760 }}>
+    <main>
       <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href="/sales">← {t("Quotes and orders")}</Link></nav>
       <h1>{t("Quotation templates")}</h1>
       <p className="lead">{t("Start a quote from a saved one. The lines are priced today for the customer you choose. Save a template from any quote with \"Save this quote as a template\".")}</p>

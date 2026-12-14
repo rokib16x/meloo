@@ -6,6 +6,7 @@ import { orNotFound } from "../ui/can";
 import { Form } from "../ui/form";
 import { ControlPanel } from "../ui/kit/control-panel";
 import { createBoardAction } from "./actions";
+import { AddDialog } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,12 @@ export default async function DashboardsPage() {
       <h2>{t("My boards")}</h2>
       <div className="board-grid">{mine.map(card)}{mine.length === 0 && <p className="muted">{t("You have no boards yet. Make one below.")}</p>}</div>
       {shared.length > 0 && <><h2>{t("Shared with everyone")}</h2><div className="board-grid">{shared.map(card)}</div></>}
-      <div className="card" style={{ maxWidth: 420, marginTop: 16 }}>
+      <AddDialog title={t("Create a board")} trigger={t("New")} where="top">
         <Form action={createBoardAction} submit={t("Create a board")}>
           <label>{t("Name")}<input name="name" required maxLength={80} placeholder={t("Morning check")} /></label>
           <label className="inline"><input type="checkbox" name="shared" /> {t("Share with everyone")}</label>
         </Form>
-      </div>
+      </AddDialog>
     </main>
   );
 }

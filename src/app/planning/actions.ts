@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { applyTemplate, deleteTemplate, saveTemplate, claimOpenShift, copyWeek, createSlot, deleteRole, deleteSlot, publishSlots, saveRole } from "@modules/planning/service";
+import { applyTemplate, deleteTemplate, saveTemplate, claimOpenShift, copyWeek, createShifts, deleteRole, deleteSlot, publishSlots, releaseShift, saveRole, updateSlot } from "@modules/planning/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { failure, type Result } from "../ui/result";
@@ -17,17 +17,42 @@ async function run(work: () => Promise<unknown>, ok: string): Promise<Result> {
   revalidatePath("/planning", "layout");
   return { ok: true, message: ok };
 }
-const iso = (v: string) => (v ? new Date(v).toISOString() : "");
+// The schedule shows times in UTC, so a time typed without a zone is read as UTC too (not the server's own zone).
+const iso = (v: string) => (v ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : `${v.length === 16 ? `${v}:00` : v}Z`).toISOString() : "");
 
+const shiftFields = (f: FormData) => ({
+  employeeId: str(f, "employeeId"), roleId: str(f, "roleId"), startsAt: iso(str(f, "startsAt")), endsAt: iso(str(f, "endsAt")), note: str(f, "note"),
+  allowRelease: f.get("allowRelease") === "on",
+});
+
+/** Add a shift; with "repeat" ticked, the same shift every N days or weeks up to a last day. */
 export async function createSlotAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => createSlot(s, { employeeId: str(f, "employeeId"), roleId: str(f, "roleId"), startsAt: iso(str(f, "startsAt")), endsAt: iso(str(f, "endsAt")), note: str(f, "note") }), t("Saved."));
+  const repeat = f.get("repeat") === "on" ? { every: Number(str(f, "every") || 1), unit: (str(f, "unit") === "day" ? "day" : "week") as "day" | "week", until: str(f, "until") } : null;
+  try {
+    const r = await createShifts(s, { ...shiftFields(f), repeat });
+    revalidatePath("/planning", "layout");
+    if (!repeat) return { ok: true, message: t("Saved.") };
+    return { ok: true, message: t("{made} shifts made, {skipped} skipped because of clashes or time off.", { made: r.made, skipped: r.skipped }) };
+  } catch (e) {
+    return failure(e);
+  }
 }
-export async function deleteSlotAction(f: FormData): Promise<void> {
+export async function updateSlotAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
-  await deleteSlot(s, str(f, "id")).catch(() => undefined);
-  revalidatePath("/planning", "layout");
+  const t = await getT();
+  return run(() => updateSlot(s, str(f, "id"), shiftFields(f)), t("Saved. Publish again so staff see the change."));
+}
+export async function deleteSlotAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteSlot(s, str(f, "id"), { following: str(f, "following") === "1" }), t("Deleted."));
+}
+export async function releaseShiftAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => releaseShift(s, str(f, "id")), t("Given back. It is an open shift now."));
 }
 export async function claimSlotAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
@@ -53,7 +78,8 @@ export async function copyWeekAction(_p: Result, f: FormData): Promise<Result> {
 export async function saveRoleAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();
   const t = await getT();
-  return run(() => saveRole(s, { id: str(f, "id") || undefined, name: str(f, "name"), isActive: str(f, "id") ? f.get("isActive") === "on" : true }), t("Saved."));
+  const color = f.has("color") ? (str(f, "color") === "" ? null : Number(str(f, "color"))) : undefined;
+  return run(() => saveRole(s, { id: str(f, "id") || undefined, name: str(f, "name"), isActive: str(f, "id") ? f.get("isActive") === "on" : true, color }), t("Saved."));
 }
 export async function deleteRoleAction(_p: Result, f: FormData): Promise<Result> {
   const s = await requireSession();

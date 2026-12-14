@@ -3,6 +3,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { subscribeAction, unsubscribeAction } from "./actions";
 import { getT } from "@/i18n/server";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export default async function ReportEmails() {
   const mine = await mySubscriptions(s);
   return (
     <main style={{ maxWidth: 640 }}>
-      <h1>{t("Reports by email")}</h1>
+      <ControlPanel crumbs={[{ label: t("Reports by email") }]} />
       <p className="lead">{t("Get a report in your inbox every day or every week. It is built from what you are allowed to see.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Report")}</th><th>{t("How often")}</th><th>{t("Last sent")}</th><th /></tr></thead>

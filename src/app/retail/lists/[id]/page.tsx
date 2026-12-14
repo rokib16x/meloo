@@ -7,6 +7,7 @@ import { Form } from "../../../ui/form";
 import { PageHeader } from "../../../ui/page-header";
 import { orNotFound, userCan } from "../../../ui/can";
 import { assignListAction, removePriceAction, setPriceAction, toggleListAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -33,7 +34,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
             <tr key={p.id}>
               <td>{p.product_name} <span className="muted">{p.sku}</span></td>
               <td className="num" style={right}>{Number(p.min_qty)}</td><td className="num" style={right}><strong>{Number(p.price)}</strong></td><td className="num" style={right}>{Number(p.base_price)}</td>
-              <td>{canEdit && <Form action={removePriceAction} submit={t("Remove")} className=""><input type="hidden" name="id" value={p.id} /></Form>}</td>
+              <td>{canEdit && <RowMenu><Form action={removePriceAction} submit={t("Remove")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={p.id} /></Form></RowMenu>}</td>
             </tr>
           ))}
           {prices.length === 0 && <tr><td colSpan={5} className="muted">{t("No prices yet.")}</td></tr>}

@@ -15,6 +15,7 @@ import { CustomFieldsCard } from "../../../ui/custom-fields";
 import { Attachments } from "../../../ui/attachments";
 import { LeadForm } from "../../lead-form";
 import { convertLeadAction, deleteLeadAction, loseLeadAction, mergeLeadsAction, restoreLeadAction, saveLeadAction, winLeadAction } from "../../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -45,8 +46,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <select name="reasonId" aria-label={t("Why was it lost?")}><option value="">{t("Reason…")}</option>{reasons.filter((r) => r.is_active).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
               </Form>
             )}
-            {canWrite && !open && <Form action={restoreLeadAction} submit={t("Reopen")} className="">{idField}</Form>}
-            {canDelete && <Form action={deleteLeadAction} submit={t("Delete")} className="">{idField}</Form>}
+            {canWrite && !open && <Form action={restoreLeadAction} submit={t("Reopen")} className="" tone="ghost">{idField}</Form>}
+            {canDelete && <RowMenu><Form action={deleteLeadAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
           </div>
           {lead.kind === "opportunity"
             ? <StatusBar steps={stages.map((x) => ({ key: x.id, label: x.name }))} current={lead.stage_id ?? ""} cancelled={lead.state === "lost"} />

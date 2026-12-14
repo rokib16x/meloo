@@ -9,8 +9,10 @@ import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
 import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
-import { deleteEntryAction, postEntryAction, reverseEntryAction } from "../../actions";
+import { deleteEntryAction, postEntryAction, reverseEntryAction, reviewMoveAction } from "../../actions";
+import { moveReview } from "@modules/accounting/setup";
 import { EntryForm } from "../../entry-form";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +23,12 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
   const move = await getMove(s, id).catch(() => notFound());
   const draft = move.status === "draft";
   const [canPost, canReverse] = await Promise.all([userCan(s, "accounting.move", "post"), userCan(s, "accounting.move", "reverse")]);
+  const review = draft ? null : await moveReview(s, id).catch(() => null);
   const [accounts, journals, dims, parties, outlets] = draft
     ? await Promise.all([listAccounts(s), listJournals(s), listDimensions(s), listParties(s, { pageSize: 500 }), outletChoices(s, catalogue, "accounting.move", "create")])
     : [[], [], [], { rows: [] }, []];
   return (
-    <main style={{ maxWidth: 1100 }}>
+    <main>
       <PageHeader back={{ href: "/accounting/entries", label: t("Journal entries") }} title={move.number ?? t("Draft entry")} sub={<>{move.move_date} · {move.journal_code}{move.ref ? ` · ${move.ref}` : ""}</>}
         status={<StatusBar steps={[{ key: "draft", label: t("Draft") }, { key: "posted", label: t("Posted") }]} current={move.status} cancelled={undefined} />} />
       {draft ? (
@@ -50,7 +53,7 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
                   <td>{l.party_name}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.debit) ? l.debit : ""}</td>
                   <td className="num" style={{ textAlign: "right" }}>{Number(l.credit) ? l.credit : ""}</td>
-                  <td><div className="chips">{l.tags.map((tg) => <span className="chip" key={tg.dimension_id}>{tg.dimension}: {tg.value}</span>)}</div></td>
+                  <td><div className="chips">{l.tags.map((tg) => <span className="chip" key={`${tg.dimension_id}-${tg.value_id}`}>{tg.dimension}: {tg.value}{Number(tg.share) !== 100 ? ` ${Number(tg.share)}%` : ""}</span>)}</div></td>
                 </tr>
               ))}
             </tbody>
@@ -60,7 +63,13 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
       )}
       <div className="toolbar">
         {draft && canPost && <Form action={postEntryAction} submit={t("Post entry")} className=""><input type="hidden" name="id" value={move.id} /></Form>}
-        {draft && <Form action={deleteEntryAction} submit={t("Delete draft")} className=""><input type="hidden" name="id" value={move.id} /></Form>}
+        {draft && <RowMenu><Form action={deleteEntryAction} submit={t("Delete draft")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={move.id} /></Form></RowMenu>}
+        {!draft && review && <span className="badge ok">{t("Reviewed by {name} on {date}", { name: review.reviewed_by, date: review.reviewed_at.slice(0, 10) })}</span>}
+        {!draft && canPost && (
+          <Form action={reviewMoveAction} submit={review ? t("Take off review mark") : t("Mark as reviewed")} className="" tone={review ? "ghost" : "primary"}>
+            <input type="hidden" name="id" value={move.id} /><input type="hidden" name="reviewed" value={review ? "0" : "1"} />
+          </Form>
+        )}
         {!draft && canReverse && !move.reverses_move_id && (
           <Form action={reverseEntryAction} submit={t("Reverse entry")} className="">
             <input type="hidden" name="id" value={move.id} />

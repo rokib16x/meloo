@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { invoiceAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -16,7 +17,7 @@ export default async function Due() {
   const canInvoice = await userCan(s, "interior.project", "manage");
   return (
     <main>
-      <h1>{t("Installments due")}</h1>
+      <ControlPanel crumbs={[{ label: t("Installments due") }]} />
       <p className="lead">{t("Installments whose moment has come (accepted, phase finished, date reached, or handover) and have not been invoiced yet.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Project")}</th><th>{t("Client")}</th><th>{t("Installment")}</th><th>{t("Because")}</th><th style={right}>{t("Amount (before tax)")}</th><th /></tr></thead>

@@ -8,6 +8,7 @@ import { getT } from "@/i18n/server";
 import { outletChoices } from "@/platform/org/outlets";
 import { userCan } from "../../../ui/can";
 import { EntryForm } from "../../entry-form";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,9 @@ export default async function NewEntry() {
   if (!(await userCan(s, "accounting.move", "create"))) notFound();
   const [accounts, journals, dims, parties, outlets] = await Promise.all([listAccounts(s), listJournals(s), listDimensions(s), listParties(s, { pageSize: 500 }), outletChoices(s, catalogue, "accounting.move", "create")]);
   return (
-    <main style={{ maxWidth: 1100 }}>
+    <main>
       <nav className="crumbs" aria-label={t("Breadcrumb")}><Link href="/accounting/entries">← {t("Journal entries")}</Link></nav>
-      <h1>{t("New journal entry")}</h1>
+      <ControlPanel crumbs={[{ label: t("New journal entry") }]} />
       <div className="card">
         <EntryForm
           journals={journals.filter((j) => j.is_active).map((j) => ({ id: j.id, label: `${j.code} · ${j.name}` }))}

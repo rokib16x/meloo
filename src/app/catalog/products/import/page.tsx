@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { userCan } from "../../../ui/can";
 import { ImportForm } from "../../../ui/import-form";
 import { importProductsAction } from "../../import-actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function ImportProducts() {
   return (
     <main style={{ maxWidth: 640 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/catalog/products">{t("← Products")}</Link></nav>
-      <h1>{t("Import products")}</h1>
+      <ControlPanel crumbs={[{ label: t("Import products") }]} />
       <div className="card">
         <ImportForm action={importProductsAction} columns={t("sku, name, unit (required); barcode, kind, category, sale_price, cost, tracking, active")} />
       </div>

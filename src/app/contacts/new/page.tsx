@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { userCan } from "../../ui/can";
 import { ContactForm } from "../contact-form";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function NewContact() {
   return (
     <main style={{ maxWidth: 560 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/contacts">{t("← Contacts")}</Link></nav>
-      <h1>{t("New contact")}</h1>
+      <ControlPanel crumbs={[{ label: t("New contact") }]} />
       <div className="card"><ContactForm /></div>
     </main>
   );

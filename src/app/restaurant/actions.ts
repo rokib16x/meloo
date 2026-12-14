@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  addLine, addModifier, advanceTicket, attachGroup, createModifierGroup, createTable, moveTab, openTab, payTab, saveRecipe, saveServiceCharge, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
+  addLine, addModifier, advanceTicket, archiveTable, setTicketStatus, attachGroup, createModifierGroup, createTable, deleteFloor, moveTab, saveFloor, saveLayout, updateTable, openTab, payTab, saveRecipe, saveServiceCharge, sendToKitchen, setLineQty, setStation, voidLine, voidTab,
 } from "@modules/restaurant/service";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
@@ -37,7 +37,7 @@ export async function openTabAction(_p: Result, f: FormData) {
 export async function addTableAction(_p: Result, f: FormData) {
   const s = await requireSession();
   const t = await getT();
-  return run(() => createTable(s, { outletId: str(f, "outletId"), name: str(f, "name"), seats: str(f, "seats") || "2" }), t("Table added."));
+  return run(() => createTable(s, { outletId: str(f, "outletId"), name: str(f, "name"), seats: str(f, "seats") || "2", floorId: str(f, "floorId") }), t("Table added."));
 }
 export async function addGroupAction(_p: Result, f: FormData) {
   const s = await requireSession();
@@ -111,6 +111,16 @@ export async function payAction(input: { tabId: string; sessionId: string; metho
   const s = await requireSession();
   return call(() => payTab(s, { tabId: input.tabId, sessionId: input.sessionId, lineIds: input.lineIds?.length ? input.lineIds : undefined, payments: [{ method: input.method, amount: input.amount }] }));
 }
+export async function dragTicketAction(ticketId: string, to: string): Promise<{ ok: boolean }> {
+  const s = await requireSession();
+  try {
+    await setTicketStatus(s, ticketId, to as "new");
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/restaurant", "layout");
+  return { ok: true };
+}
 export async function advanceAction(ticketId: string): Promise<Out> {
   const s = await requireSession();
   return call(() => advanceTicket(s, ticketId));
@@ -120,4 +130,36 @@ export async function serviceChargeAction(_p: Result, f: FormData) {
   const s = await requireSession();
   const t = await getT();
   return run(() => saveServiceCharge(s, { pct: str(f, "pct") || "0", productId: str(f, "productId") }), t("Saved."));
+}
+
+// ---- the floor plan (called from the plan's edit mode)
+export async function saveTableAction(id: string, edit: { name?: string; seats?: number; shape?: "square" | "round"; color?: number; width?: number; height?: number; floorId?: string | null }): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => updateTable(s, id, edit), t("Saved."));
+}
+export async function saveLayoutAction(items: { id: string; x: number; y: number; w?: number; h?: number }[]): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveLayout(s, items), t("Layout saved."));
+}
+export async function addTableToFloorAction(outletId: string, floorId: string | null, name: string, seats: number): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => createTable(s, { outletId, floorId, name, seats }), t("Table added."));
+}
+export async function archiveTableAction(id: string): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => archiveTable(s, id), t("Table removed."));
+}
+export async function saveFloorAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => saveFloor(s, { id: str(f, "id") || undefined, outletId: str(f, "outletId") || undefined, name: str(f, "name") }), t("Saved."));
+}
+export async function deleteFloorAction(_p: Result, f: FormData): Promise<Result> {
+  const s = await requireSession();
+  const t = await getT();
+  return run(() => deleteFloor(s, str(f, "id")), t("Deleted."));
 }

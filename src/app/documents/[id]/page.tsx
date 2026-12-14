@@ -10,6 +10,7 @@ import { Chatter } from "../../ui/kit/chatter";
 import { Attachments } from "../../ui/attachments";
 import { DocForm } from "../doc-form";
 import { deleteDocumentAction, restoreDocumentAction, revokeShareAction, saveDocumentAction, shareDocumentAction, trashDocumentAction } from "../actions";
+import { RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       <ControlPanel crumbs={[{ label: t("Documents"), href: "/documents" }, { label: d.name }]}>
         <div className="rec-head no-print"><div className="toolbar">
           {canWrite && !d.trashed_at && <Form action={trashDocumentAction} submit={t("Move to trash")} className="">{idField}</Form>}
-          {canWrite && d.trashed_at && <Form action={restoreDocumentAction} submit={t("Restore")} className="">{idField}</Form>}
-          {canDelete && d.trashed_at && <Form action={deleteDocumentAction} submit={t("Delete for good")} className="">{idField}</Form>}
+          {canWrite && d.trashed_at && <Form action={restoreDocumentAction} submit={t("Restore")} className="" tone="ghost">{idField}</Form>}
+          {canDelete && d.trashed_at && <RowMenu><Form action={deleteDocumentAction} submit={t("Delete for good")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div></div>
       </ControlPanel>
       {d.trashed_at && <p><span className="badge bad">{t("In the trash")}</span></p>}

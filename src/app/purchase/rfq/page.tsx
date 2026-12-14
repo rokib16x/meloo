@@ -3,6 +3,7 @@ import { listRfqs } from "@modules/purchase/rfq";
 import { getT } from "@/i18n/server";
 import { requireSession } from "@/platform/auth/next";
 import { orNotFound, userCan } from "../../ui/can";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -14,7 +15,7 @@ export default async function RfqList() {
   const canAdd = await userCan(s, "purchase.rfq", "create");
   return (
     <main>
-      <h1>{t("Price requests")}</h1>
+      <ControlPanel crumbs={[{ label: t("Price requests") }]} />
       <p className="lead">{t("Ask several suppliers for a price on the same list, enter what they answer, compare, and turn the best into a draft order.")}</p>
       {canAdd && <p><Link className="btn" href="/purchase/rfq/new">{t("New price request")}</Link></p>}
       <div className="scroll"><table className="data">

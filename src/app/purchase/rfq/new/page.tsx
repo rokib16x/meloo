@@ -7,6 +7,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../../ui/form";
 import { userCan } from "../../../ui/can";
 import { createRfqAction } from "../../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function NewRfq() {
   return (
     <main style={{ maxWidth: 640 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/purchase/rfq">← {t("Price requests")}</Link></nav>
-      <h1>{t("New price request")}</h1>
+      <ControlPanel crumbs={[{ label: t("New price request") }]} />
       <div className="card">
         <Form action={createRfqAction} submit={t("Create the request")}>
           <fieldset><legend>{t("What you want to buy")}</legend>

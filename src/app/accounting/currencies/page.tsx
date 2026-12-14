@@ -4,6 +4,7 @@ import { getT } from "@/i18n/server";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { addCurrencyAction, setRateAction, toggleCurrencyAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -17,7 +18,7 @@ export default async function Currencies() {
   const foreign = rows.filter((r) => !r.is_base && r.is_active);
   return (
     <main>
-      <h1>{t("Currencies")}</h1>
+      <ControlPanel crumbs={[{ label: t("Currencies") }]} />
       <p className="lead">{t("Your books are kept in {code}. An invoice or payment in another currency is converted at that day's rate (or the latest rate before it). When a payment settles an invoice at a different rate, the difference is booked as an exchange gain or loss.", { code: rows.find((r) => r.is_base)?.code ?? "" })}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Currency")}</th><th style={right}>{t("Latest rate")}</th><th>{t("As of")}</th><th /></tr></thead>

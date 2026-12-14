@@ -5,6 +5,8 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { createPromoAction, deletePromoAction, togglePromoAction } from "../actions";
+import { DeleteForm, RowMenu } from "@/app/ui/kit/dialogs";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 const right = { textAlign: "right" } as const;
@@ -17,7 +19,7 @@ export default async function Promos() {
   const products = canEdit ? (await listProducts(s, { pageSize: 500 })).rows : [];
   return (
     <main>
-      <h1>{t("Promotions")}</h1>
+      <ControlPanel crumbs={[{ label: t("Promotions") }]} />
       <p className="lead">{t("A percentage or an amount off one product, for a period, from a minimum quantity. The till applies the best one on top of the price list. A price typed by hand is never changed.")}</p>
       <div className="scroll"><table className="data">
         <thead><tr><th>{t("Name")}</th><th>{t("Product")}</th><th style={right}>{t("Off")}</th><th style={right}>{t("From qty")}</th><th>{t("When")}</th><th /></tr></thead>
@@ -29,7 +31,7 @@ export default async function Promos() {
               <td>{p.starts_on || p.ends_on ? t("{from} to {to}", { from: p.starts_on ?? "…", to: p.ends_on ?? "…" }) : t("always")}</td>
               <td style={{ whiteSpace: "nowrap" }}>{canEdit && <>
                 <form action={togglePromoAction} style={{ display: "inline" }}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={p.is_active ? "no" : "yes"} /><button className="btn ghost" type="submit">{p.is_active ? t("Turn off") : t("Turn on")}</button></form>{" "}
-                <form action={deletePromoAction} style={{ display: "inline" }}><input type="hidden" name="id" value={p.id} /><button className="btn ghost" type="submit">{t("Delete")}</button></form></>}</td>
+                <RowMenu><DeleteForm action={deletePromoAction} label={t("Delete")} confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={p.id} /></DeleteForm></RowMenu></>}</td>
             </tr>
           ))}
           {promos.length === 0 && <tr><td colSpan={6} className="muted">{t("No promotions yet.")}</td></tr>}

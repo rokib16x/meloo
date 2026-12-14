@@ -5,6 +5,7 @@ import { requireSession } from "@/platform/auth/next";
 import { Form } from "../../ui/form";
 import { orNotFound, userCan } from "../../ui/can";
 import { menuAction, menuItemsAction } from "../actions";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function Menus() {
   );
   return (
     <main>
-      <h1>{t("Menus")}</h1>
+      <ControlPanel crumbs={[{ label: t("Menus") }]} />
       <p className="lead">{t("An outlet on a menu can sell only what is on it, and its till shows only those items. Outlets with no menu sell everything.")}</p>
       <div className="grid">
         {menus.map((m) => (

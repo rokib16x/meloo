@@ -22,7 +22,7 @@ export default async function RfqPage({ params, searchParams }: { params: Promis
   const [canEdit, canAward] = await Promise.all([userCan(s, "purchase.rfq", "write"), userCan(s, "purchase.order", "create")]);
   const outlets = open && canAward ? await outletChoices(s, catalogue, "purchase.order", "create").catch(() => []) : [];
   return (
-    <main style={{ maxWidth: 900 }}>
+    <main>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/purchase/rfq">← {t("Price requests")}</Link></nav>
       <h1>{v.rfq.number} <span className="badge info">{t(v.rfq.status)}</span></h1>
       {v.rfq.note && <p className="lead">{v.rfq.note}</p>}

@@ -17,6 +17,7 @@ import { ProjectForm } from "../project-form";
 import { TaskForm } from "../task-form";
 import { KanbanDnd } from "../../ui/kit/kanban-dnd";
 import { dragTaskAction, createTaskAction, deleteMilestoneAction, deleteProjectAction, invoiceTimeAction, moveTaskAction, reachMilestoneAction, saveMilestoneAction, saveProjectAction, setProjectStateAction } from "../actions";
+import { AddDialog, RowMenu } from "@/app/ui/kit/dialogs";
 
 export const dynamic = "force-dynamic";
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
@@ -42,8 +43,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           {canManage && billing && open && project.billable && Number(stats.unbilled_hours) > 0 && (
             <Form action={invoiceTimeAction} submit={t("Invoice the hours ({amount})", { amount: stats.unbilled_amount })} className="">{idField}<input name="taxRate" inputMode="decimal" placeholder={t("Tax % on the invoice")} style={{ width: 130 }} /></Form>
           )}
-          {canManage && <Form action={setProjectStateAction} submit={open ? t("Close project") : t("Reopen project")} className="">{idField}<input type="hidden" name="state" value={open ? "closed" : "active"} /></Form>}
-          {canManage && taskCount === 0 && hours?.total === 0 && <Form action={deleteProjectAction} submit={t("Delete")} className="">{idField}</Form>}
+          {canManage && <Form action={setProjectStateAction} submit={open ? t("Close project") : t("Reopen project")} className="" tone="ghost">{idField}<input type="hidden" name="state" value={open ? "closed" : "active"} /></Form>}
+          {canManage && taskCount === 0 && hours?.total === 0 && <RowMenu><Form action={deleteProjectAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div>{!open && <span className="badge">{t("Closed")}</span>}</div>
       </ControlPanel>
       <StatButtons always stats={[
@@ -58,7 +59,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <h2>{t("Tasks")}</h2>
           <KanbanDnd move={dragTaskAction}>
             {board.map((c) => (
-              <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id}>
+              <section className="kcol" key={c.stage.id} aria-label={c.stage.name} data-col={c.stage.id} data-color={c.stage.color ?? undefined}>
                 <header><b>{c.stage.name}</b><span>{c.tasks.length} · {c.hours} h</span></header>
                 {c.tasks.map((x) => {
                   const here = stages.findIndex((st) => st.id === x.stage_id);
@@ -90,15 +91,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   <td>{m.name}</td><td>{m.due_date ?? ""}</td><td className="num" style={{ textAlign: "right" }}>{m.done} / {m.tasks}</td>
                   <td>{m.reached_at ? <span className="badge ok">{t("Reached")}</span> : m.late ? <span className="badge bad">{t("Late")}</span> : <span className="badge info">{t("Open")}</span>}</td>
                   <td>{canManage && (<>
-                    <Form action={reachMilestoneAction} submit={m.reached_at ? t("Reopen") : t("Mark reached")} className=""><input type="hidden" name="id" value={m.id} /><input type="hidden" name="reached" value={m.reached_at ? "no" : "yes"} /></Form>
-                    <Form action={deleteMilestoneAction} submit={t("Delete")} className=""><input type="hidden" name="id" value={m.id} /></Form>
+                    <Form action={reachMilestoneAction} submit={m.reached_at ? t("Reopen") : t("Mark reached")} className="" tone="ghost"><input type="hidden" name="id" value={m.id} /><input type="hidden" name="reached" value={m.reached_at ? "no" : "yes"} /></Form>
+                    <RowMenu><Form action={deleteMilestoneAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}><input type="hidden" name="id" value={m.id} /></Form></RowMenu>
                   </>)}</td>
                 </tr>
               ))}
               {milestones.length === 0 && <tr><td colSpan={5} className="muted">{t("No milestones yet.")}</td></tr>}
             </tbody>
           </table></div>
-          {canManage && open && <div className="card"><Form action={saveMilestoneAction} submit={t("Add a milestone")}><input type="hidden" name="projectId" value={project.id} /><label>{t("Name")}<input name="name" required maxLength={120} /></label><label>{t("Due")}<input name="dueDate" type="date" /></label></Form></div>}
+          {canManage && open && <AddDialog title={t("Add a milestone")} trigger={t("Add a milestone")} where="inline"><Form action={saveMilestoneAction} submit={t("Add a milestone")}><input type="hidden" name="projectId" value={project.id} /><label>{t("Name")}<input name="name" required maxLength={120} /></label><label>{t("Due")}<input name="dueDate" type="date" /></label></Form></AddDialog>}
           {canTask && open && <div className="card" style={{ marginTop: 12 }}><h3>{t("Add a task")}</h3><TaskForm action={createTaskAction} projectId={project.id} stages={stages} people={people} submit={t("Add task")} /></div>}
           {hours && hours.rows.length > 0 && (
             <>

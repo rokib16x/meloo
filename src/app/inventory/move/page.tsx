@@ -4,6 +4,7 @@ import { Form } from "../../ui/form";
 import { orNotFound } from "../../ui/can";
 import { adjustAction, issueAction, transferAction } from "../actions";
 import { LocationSelect, ProductSelect, loadPickers } from "../pickers";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export default async function MovePage() {
   const { products, places } = await orNotFound(loadPickers(s));
   return (
     <main style={{ maxWidth: 520 }}>
-      <h1>{t("Issue, move or count")}</h1>
+      <ControlPanel crumbs={[{ label: t("Issue, move or count") }]} />
 
       <h2>{t("Issue to a customer")}</h2>
       <div className="card">

@@ -8,6 +8,7 @@ import { withTenant } from "@/platform/db/tx";
 import { outletChoices } from "@/platform/org/outlets";
 import { userCan } from "../../../ui/can";
 import { CostForm } from "../../cost-form";
+import { ControlPanel } from "@/app/ui/kit/control-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function NewCost() {
   return (
     <main style={{ maxWidth: 640 }}>
       <nav className="crumbs" aria-label="Breadcrumb"><Link href="/imports/costs">{t("← Landed costs")}</Link></nav>
-      <h1>{t("New landed cost")}</h1>
+      <ControlPanel crumbs={[{ label: t("New landed cost") }]} />
       <div className="card"><CostForm receipts={receipts.map((r) => ({ id: r.id, label: `${r.number} (${r.po})` }))} lcs={lcs} outlets={outlets} /></div>
     </main>
   );
