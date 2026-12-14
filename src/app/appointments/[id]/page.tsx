@@ -1,4 +1,5 @@
-import { getType, listStaffChoices, type Question, type QuestionKind } from "@modules/appointments/service";
+import Link from "next/link";
+import { getType, listResources, listStaffChoices, type Question, type QuestionKind } from "@modules/appointments/service";
 import { requireSession } from "@/platform/auth/next";
 import { getT } from "@/i18n/server";
 import { orNotFound, userCan } from "../../ui/can";
@@ -6,7 +7,7 @@ import { Form } from "../../ui/form";
 import { ControlPanel } from "../../ui/kit/control-panel";
 import { StatButtons } from "../../ui/kit/stat-buttons";
 import { AddDialog, EditDialog, RowMenu } from "@/app/ui/kit/dialogs";
-import { deleteQuestionAction, deleteTypeAction, saveQuestionAction, setTypeActiveAction } from "../actions";
+import { createShareLinkAction, deleteQuestionAction, deleteTypeAction, saveQuestionAction, setTypeActiveAction } from "../actions";
 import { CopyLink } from "../copy-link";
 import { bookingBase } from "../links";
 import { TypeForm } from "../type-form";
@@ -19,7 +20,8 @@ export default async function AppointmentType({ params }: { params: Promise<{ id
   const s = await requireSession();
   const t = await getT();
   const [k, canEdit, canDelete, base] = await orNotFound(Promise.all([getType(s, id), userCan(s, "appointments.type", "write"), userCan(s, "appointments.type", "delete"), bookingBase(s.tenantId)]));
-  const people = canEdit ? await listStaffChoices(s) : k.staff;
+  const [people, resources, canBook] = await Promise.all([canEdit ? listStaffChoices(s) : k.staff, canEdit ? listResources(s) : [], userCan(s, "appointments.booking", "create")]);
+  const onKind = k.staff.some((p) => p.id === s.userId);
   const url = `${base}/${k.slug}`;
   const KIND: Record<QuestionKind, string> = {
     char: t("Single line text"), text: t("Multi-line text"), phone: t("Phone number"), select: t("Dropdown (one answer)"), radio: t("Radio (one answer)"), checkbox: t("Checkboxes (several answers)"),
@@ -38,7 +40,20 @@ export default async function AppointmentType({ params }: { params: Promise<{ id
     <main>
       <ControlPanel crumbs={[{ label: t("Appointments"), href: "/appointments" }, { label: k.name }]}>
         <div className="rec-head no-print"><div className="toolbar">
+          {k.is_active && (canBook || onKind) && <Link className="btn" href={`/appointments/book?type=${k.id}`}>{t("Book for a customer")}</Link>}
           {k.is_active && <a className="btn ghost" href={url} target="_blank" rel="noreferrer">{t("Preview")}</a>}
+          {k.is_active && (canEdit || onKind) && k.book_on === "staff" && (
+            <AddDialog title={t("Share a link with one person preselected")} trigger={t("Share")} where="inline">
+              <Form action={createShareLinkAction} submit={t("Make the link")}>
+                <input type="hidden" name="typeId" value={k.id} />
+                <label>{t("With")}<select name="staffId" defaultValue={onKind ? s.userId : ""}>
+                  {canEdit && <option value="">{t("Anyone")}</option>}
+                  {k.staff.filter((p) => canEdit || p.id === s.userId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select></label>
+                <p className="muted small">{t("The link appears under Shared links, with how many bookings came through it.")}</p>
+              </Form>
+            </AddDialog>
+          )}
           {canEdit && <Form action={setTypeActiveAction} submit={k.is_active ? t("Unpublish") : t("Publish")} className="" tone={k.is_active ? "ghost" : "primary"}>{idField}<input type="hidden" name="active" value={k.is_active ? "0" : "1"} /></Form>}
           {canDelete && <RowMenu><Form action={deleteTypeAction} submit={t("Delete")} className="danger" tone="ghost" confirm={t("Delete this? This can't be undone.")}>{idField}</Form></RowMenu>}
         </div></div>
@@ -48,10 +63,11 @@ export default async function AppointmentType({ params }: { params: Promise<{ id
           { label: t("Upcoming bookings"), count: k.upcoming, href: `/appointments/bookings?type=${k.id}&f=upcoming` },
           { label: t("To confirm"), count: k.to_confirm, href: `/appointments/bookings?type=${k.id}&f=pending` },
           { label: t("All bookings"), count: "", href: `/appointments/bookings?type=${k.id}&f=` },
+          ...(k.ask_rating || k.ratings ? [{ label: t("Rating"), count: k.avg_rating ? `${k.avg_rating} ★` : "—", href: `/appointments/ratings` }] : []),
         ]} always />
         <h1 className="sheet-title"><small>{k.is_active ? t("Published") : t("Not published")}</small>{k.name}</h1>
         <div className="appt-link"><span className="muted">{t("Booking page")}</span><code>{url}</code>{k.is_active ? <CopyLink url={url} /> : <span className="badge">{t("Publish it to take bookings.")}</span>}</div>
-        {canEdit ? <TypeForm k={k} people={people} /> : (
+        {canEdit ? <TypeForm k={k} people={people} resources={resources} /> : (
           <dl className="appt-answers">
             <dt>{t("Staff")}</dt><dd>{k.staff.map((p) => p.name).join(", ")}</dd>
             <dt>{t("Length (minutes)")}</dt><dd>{k.duration_minutes}</dd>

@@ -22,8 +22,8 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
       { key: "upcoming", label: t("Upcoming"), group: "when" },
       { key: "pending", label: t("To confirm"), group: "status" }, { key: "confirmed", label: t("Confirmed"), group: "status" }, { key: "cancelled", label: t("Cancelled"), group: "status" },
     ],
-    fields: [{ key: "customer", label: t("Customer") }, { key: "type", label: t("Appointment") }, { key: "staff", label: t("Staff") }],
-    groupBy: [{ key: "type", label: t("Appointment") }, { key: "staff", label: t("Staff") }, { key: "status", label: t("Status") }, { key: "day", label: t("Day") }],
+    fields: [{ key: "customer", label: t("Customer") }, { key: "type", label: t("Appointment") }, { key: "staff", label: t("Staff") }, { key: "resource", label: t("Resource") }],
+    groupBy: [{ key: "type", label: t("Appointment") }, { key: "staff", label: t("Staff") }, { key: "resource", label: t("Resource") }, { key: "status", label: t("Status") }, { key: "day", label: t("Day") }],
     views: ["list"],
     defaults: ["upcoming"],
   };
@@ -37,7 +37,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   const [rows, canWrite] = await orNotFound(Promise.all([
     listBookings(s, {
       upcoming, typeId: kind?.id, mine: on("mine"), statuses: (["pending", "confirmed", "cancelled"] as BookingStatus[]).filter(on),
-      customers: [...termValues(state, "customer"), ...(state.q ? [state.q] : [])], types: termValues(state, "type"), staff: termValues(state, "staff"), limit: 500,
+      customers: [...termValues(state, "customer"), ...(state.q ? [state.q] : [])], types: termValues(state, "type"), staff: termValues(state, "staff"), resources: termValues(state, "resource"), limit: 500,
     }),
     userCan(s, "appointments.booking", "write"),
   ]));
@@ -45,7 +45,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   const fmt = (b: Booking, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: b.timezone }).format(new Date(b.starts_at));
   const when = (b: Booking) => fmt(b, { weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const day = (b: Booking) => new Intl.DateTimeFormat("en-CA", { timeZone: b.timezone }).format(new Date(b.starts_at));
-  const groupOf = (b: Booking) => ({ type: b.type_name, staff: b.staff_name, status: STATUS[b.status][0], day: day(b) } as Record<string, string>)[state.groupBy ?? ""] ?? "";
+  const groupOf = (b: Booking) => ({ type: b.type_name, staff: b.staff_name, resource: b.resource_name ?? "—", status: STATUS[b.status][0], day: day(b) } as Record<string, string>)[state.groupBy ?? ""] ?? "";
   const grouped = !!state.groupBy;
   const keys = grouped ? [...new Set(rows.map(groupOf))] : [""];
   const groups = keys.sort((a, b) => (upcoming ? a.localeCompare(b) : b.localeCompare(a))).map((g) => ({ name: g, rows: rows.filter((r) => !grouped || groupOf(r) === g) }));
@@ -55,7 +55,9 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   const handled = rows.filter((r) => open(r) && mayHandle(r));
   return (
     <main>
-      <ControlPanel crumbs={[{ label: t("Appointments"), href: "/appointments" }, ...(kind ? [{ label: kind.name, href: `/appointments/${kind.id}` }] : []), { label: t("Bookings") }]} search={{ base, spec, state, placeholder: t("Search bookings") }} />
+      <ControlPanel crumbs={[{ label: t("Appointments"), href: "/appointments" }, ...(kind ? [{ label: kind.name, href: `/appointments/${kind.id}` }] : []), { label: t("Bookings") }]} search={{ base, spec, state, placeholder: t("Search bookings") }}
+        actions={<Link className="btn" href={kind ? `/appointments/book?type=${kind.id}` : "/appointments/book"}>{t("New")}</Link>} />
+      {typeof raw.booked === "string" && <p className="badge ok" role="status">{t("Booked. We emailed the customer.")}</p>}
       {rows.length === 0 ? (
         <div className="empty-teach">
           <h3>{t("No bookings match this search.")}</h3>
@@ -73,11 +75,14 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   <tr key={b.id} data-id={b.id}>
                     {handled.length > 0 && (open(b) && mayHandle(b) ? <RowCheck id={b.id} /> : <td />)}
                     <td className="num">{when(b)}<br /><small className="muted">{b.timezone}</small></td>
-                    <td><b>{b.name}</b>
+                    <td><b>{b.name}</b>{b.seats > 1 && <span className="muted"> · {t("{n} people", { n: b.seats })}</span>}
+                      {b.guests.length > 0 && <div className="muted small">{t("Guests: {list}", { list: b.guests.join(", ") })}</div>}
+                      {b.booked_by_name && <div className="muted small">{t("Booked by {name}", { name: b.booked_by_name })}</div>}
+                      {b.rating && <div className="small" aria-label={t("Rating")}>{"★".repeat(b.rating)}{"☆".repeat(5 - b.rating)}{b.rating_note ? ` ${b.rating_note}` : ""}</div>}
                       {b.note && <div className="muted small">{b.note}</div>}
                       {b.answers.length > 0 && <dl className="appt-answers">{b.answers.map((a, i) => <div key={i} style={{ display: "contents" }}><dt>{a.question}</dt><dd>{a.answer}</dd></div>)}</dl>}
                     </td>
-                    <td>{b.type_name}</td><td>{b.staff_name}</td>
+                    <td>{b.type_name}</td><td>{b.resource_name ?? b.staff_name}</td>
                     <td>{b.email}{b.phone ? <><br />{b.phone}</> : null}{b.meet_url && <><br /><a href={b.meet_url} target="_blank" rel="noreferrer">{t("Video link")}</a></>}</td>
                     <td><span className={`badge ${STATUS[b.status][1]}`}>{STATUS[b.status][0]}</span></td>
                     <td className="appt-acts">

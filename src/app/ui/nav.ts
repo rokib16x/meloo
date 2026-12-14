@@ -25,9 +25,9 @@ export const APP_NAV: Record<string, AppNav> = {
   "/todo": withMenus("todo", "#16a34a", [{ label: "My list", href: "/todo" }]),
   "/appointments": withMenus("appointments", "#0e7490", [
     { label: "Appointments", href: "/appointments" },
-    { label: "Schedule", groups: [{ items: [{ label: "Upcoming bookings", href: "/appointments/bookings" }, { label: "To confirm", href: "/appointments/bookings?f=pending" }, { label: "My bookings", href: "/appointments/bookings?f=mine,upcoming" }] }] },
-    { label: "Reporting", groups: [{ items: [{ label: "All bookings", href: "/appointments/bookings?f=" }, { label: "Answers", href: "/appointments/answers" }] }] },
-    { label: "Configuration", groups: [{ items: [{ label: "Closing days", href: "/appointments/closing" }, { label: "Google Calendar", href: "/appointments/types" }] }] },
+    { label: "Schedule", groups: [{ items: [{ label: "Week board", href: "/appointments/schedule" }, { label: "Upcoming bookings", href: "/appointments/bookings" }, { label: "To confirm", href: "/appointments/bookings?f=pending" }, { label: "My bookings", href: "/appointments/bookings?f=mine,upcoming" }, { label: "Book for a customer", href: "/appointments/book" }, { label: "Shared links", href: "/appointments/links" }] }] },
+    { label: "Reporting", groups: [{ items: [{ label: "Bookings analysis", href: "/appointments/reports" }, { label: "All bookings", href: "/appointments/bookings?f=" }, { label: "Ratings", href: "/appointments/ratings" }, { label: "Answers", href: "/appointments/answers" }] }] },
+    { label: "Configuration", groups: [{ items: [{ label: "Resources", href: "/appointments/resources" }, { label: "Closing days", href: "/appointments/closing" }, { label: "Google Calendar", href: "/appointments/types" }] }] },
   ]),
   "/dashboards": withMenus("dashboards", "#6d28d9", [{ label: "My boards", href: "/dashboards" }]),
   "/calendar": withMenus("calendar", "#a21caf", [

@@ -29,6 +29,7 @@ export async function bookAction(_p: Result, f: FormData): Promise<Result> {
     token = (await bookSlot(tenantId, type.id, {
       startsAt: String(f.get("startsAt") ?? ""), name: String(f.get("name") ?? ""), email: String(f.get("email") ?? ""), phone: String(f.get("phone") ?? ""), note: String(f.get("note") ?? ""),
       staffId: String(f.get("staffId") ?? ""), answers,
+      guests: String(f.get("guests") ?? ""), seats: (Number(f.get("seats")) || undefined) as number | undefined, link: String(f.get("link") ?? "") || undefined,
     }, base)).token;
   } catch (e) {
     return failure(e);

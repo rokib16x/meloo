@@ -25,7 +25,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <div className="card">
         <p><b>{b.type_name}</b> · {b.company}</p>
         <p>{when} ({b.timezone})</p>
-        <p className="muted">{t("With {name}", { name: b.staff_name })}{b.location ? ` · ${b.location}` : ""}</p>
+        <p className="muted">{b.resource_name ?? t("With {name}", { name: b.staff_name })}{b.seats > 1 ? ` · ${t("{n} people", { n: b.seats })}` : ""}{b.location ? ` · ${b.location}` : ""}</p>
+        {b.guests.length > 0 && <p className="muted small">{t("Guests: {list}", { list: b.guests.join(", ") })}</p>}
         {b.meet_url && b.status === "confirmed" && <p><a href={b.meet_url} target="_blank" rel="noreferrer">{t("Join the video call")}</a></p>}
         {b.status === "pending" && <p className="badge warn">{t("Waiting for confirmation. We will email you when it is confirmed.")}</p>}
         {b.status === "confirmed" && b.confirmation && <p style={{ whiteSpace: "pre-line" }}>{b.confirmation}</p>}

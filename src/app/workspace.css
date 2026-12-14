@@ -476,3 +476,10 @@ table.data tr:has(> td.sel input:checked) > td { background: var(--row-selected)
 }
 :where(body[data-app]) .appt-acts { white-space: nowrap; }
 :where(body[data-app]) .appt-acts form { display: inline-block; margin-left: 4px; }
+:where(body[data-app]) .appt-board th[scope="row"] { text-align: left; min-width: 140px; vertical-align: top; }
+:where(body[data-app]) .appt-board td { vertical-align: top; min-width: 120px; }
+:where(body[data-app]) .appt-board th.today { color: var(--primary); }
+:where(body[data-app]) .appt-board td.closed { background: var(--fill); }
+:where(body[data-app]) .appt-chip { margin: 0 0 4px; padding: 4px 8px; border-left: 3px solid var(--primary); border-radius: var(--radius); background: var(--surface-2); font-size: 0.8125rem; line-height: 1.35; }
+:where(body[data-app]) .appt-chip.warn { border-left-color: var(--warn); background: var(--warn-100); }
+:where(body[data-app]) .appt-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 12px; }
