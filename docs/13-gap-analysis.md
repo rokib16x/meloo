@@ -331,11 +331,21 @@ Built in this pass:
 - **Visitor side:** introduction, "Anyone" or a named person, a request page while waiting for confirmation, the confirmation message and video link once confirmed, and the cancel link stops working inside the cancellation window (the server refuses too, not only the page).
 - **Reporting > Answers** (group by question, answer or appointment) and **Configuration > Closing days** (company-wide days with no bookings).
 
-Still missing against the reference:
-- Resources (tables, courts, rooms) with capacity and several bookings per slot; manual-confirmation thresholds by percentage of capacity.
-- Date-limited and flexible ("custom slots") schedules and one-off calendar links; shared links with preselected staff; guests on a booking.
-- Reminders by email or SMS before the appointment (needs a scheduled job runner); ratings after it; payment at booking; CRM lead creation from a booking; the website/portal embedding.
-- Staff create a booking for a customer from the back office; bookings shown as a calendar view (they are on each person's calendar as meetings).
+Built in the second pass (closes the app):
+- **Resources** (Configuration > Resources): tables, courts or rooms with a capacity, archived rather than deleted once used. A kind can be booked on resources instead of a person: each booking gets the smallest free resource with room for the party. With "Manage capacity" several bookings share a resource until it is full, and past a set percentage new bookings wait for confirmation. Without it, one booking takes the whole resource.
+- **Schedules:** weekly hours can be limited to a date range, or a kind can offer only a list of times ("custom slots"); the public page then shows only the days that have one.
+- **Shared links** (Schedule > Shared links, My links by default): Share on a kind makes a link with one person preselected, even on kinds that assign automatically, and counts the bookings that came through it. A one-off link offers a few chosen times to one customer: it is a copy of the kind kept off the booking pages, each time disappears once booked, and deleting the link switches it off.
+- **Guests:** the customer may add up to the kind's limit (0 to 10) of email addresses; each guest gets the booking, the reminder and any confirmation.
+- **Reminders** by email a set number of hours before (each booking is reminded once, and not when it was made inside the window). **Ratings:** once the appointment is over the customer gets a private link to give one to five stars and a comment (valid 30 days); Reporting > Ratings shows the average and spread per kind, and each rating sits on the booking. Both run as a scheduled job every five minutes.
+- **CRM lead from a booking** (a kind setting): the Appointments + CRM link module makes a lead owned by the person the booking is with, with the answers in its description. It installs itself when both apps are present.
+- **Back office:** Book for a customer (Schedule menu, New on the bookings list, and on each kind) offers any free time inside the hours without the visitor's notice and booking-window limits; managers book anyone, members only with themselves. The week board (Schedule > Week board) shows bookings per person or per resource, with closing days shaded. Reporting > Bookings analysis counts bookings by kind, person, resource, month, weekday or status, with confirmed, waiting, cancelled and the people coming.
+- **Visitor side:** /book/<company> lists every published kind; parties choose their size first on resource kinds; the confirmation page names the table and the party.
+
+Left out on purpose:
+- SMS reminders: the platform has no SMS channel. Reminders go by email.
+- Payment at booking: online payments do not yet report back when a payment is settled, so a paid booking could not be confirmed reliably. Bookings that need a deposit use "confirm by hand" and an invoice.
+- Embedding the booking page inside another website: framing is refused for every page (it guards against click-jacking). Websites link to /book/<company> instead.
+- A month calendar of bookings: they already appear on each person's calendar as meetings, and the week board covers the per-resource view.
 
 ### Planning, compared screen by screen (2026-12-14)
 
@@ -405,7 +415,7 @@ Still missing against the reference:
 | **Website / shop** | Menu editor, redirects, ribbons, page views and visitors reports, SEO per page | P3 |
 | **Contacts** | Industries, countries, states and country groups as setup lists | P3 |
 | **Discuss** | Call history, canned responses, channel roles | P3 |
-| **Appointments** | Resources and staff schedules, booking answers and ratings reports, closing days | P3 |
+| **Appointments** | Done: resources with capacity, custom and date-limited schedules, shared and one-off links, guests, reminders, ratings, CRM leads, booking for a customer, week board, bookings analysis. Left out with reasons under "Appointments, compared screen by screen": SMS, payment at booking, embedding | Done |
 | **Knowledge, Documents, Sign, Dashboards** | Spreadsheet templates, sign fields and tags, dashboard sections and share links | P3 |
 
 ### Not copied, on purpose
